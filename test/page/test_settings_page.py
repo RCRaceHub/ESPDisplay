@@ -116,6 +116,20 @@ class SettingsPageTest(unittest.TestCase):
         expect(rows.first.get_by_role("button", name="Remove")).to_be_disabled()  # the only one left to show
         self.assertEqual(self.save()["profiles"][0]["views"], ["clock", "now-next"])  # kept, for changing back
 
+    def test_a_screen_listed_twice_is_changed_by_its_place(self):
+        self.load({"profiles": [profile(views=["clock", "now-next", "clock"])]})
+        self.page.locator("#views .row", has_text="3. Clock").get_by_role("button", name="Up").click()
+        self.assertEqual(self.save()["profiles"][0]["views"], ["clock", "clock", "now-next"])
+        self.page.locator("#views .row", has_text="2. Clock").get_by_role("button", name="Remove").click()
+        self.assertEqual(self.save()["profiles"][0]["views"], ["clock", "now-next"])
+
+    def test_an_unknown_source_is_read_as_rc_results(self):  # as the display does
+        self.load({"profiles": [profile(source="RCTC"), profile(name="B", source=None)]})
+        expect(self.page.locator("[data-k=source]")).to_have_value("rc-results")
+        self.page.select_option("#active", "1")
+        expect(self.page.locator("[data-k=source]")).to_have_value("rc-results")
+        self.assertEqual([p["source"] for p in self.save()["profiles"]], ["rc-results"] * 2)
+
     def test_the_page_and_the_display_have_the_same_lists(self):
         code = (ROOT / "lib/core/src/config.cpp").read_text()
         ids = dict(re.findall(r'\{View::(\w+), "([\w-]+)"\}', code))

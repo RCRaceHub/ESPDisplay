@@ -35,7 +35,7 @@ The menu and the settings offer only the screens the profile's system has the da
 | | RC-Results (RC-Timing) | RCTC |
 |---|---|---|
 | **Live race** | Laps, best laps, gaps and time raced | Laps, last laps, gaps and time left. Says when the race is stopped |
-| **Now and next** | Class on track, number of the next race, countdown to the start | Class and round on track and next, time left |
+| **Now and next** | Class and round on track, time raced, number of the next race. Between races, the next class and a countdown | Class and round on track and next, time left |
 | **Last result** | Laps, best laps and gaps | Laps, best laps and gaps |
 | **Clock** | Time and date | Time and date |
 

@@ -52,9 +52,9 @@ const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const NAMES={'now-next':'Now and next','live':'Live race','last-result':'Last result','clock':'Clock'};
 // The screens each source has the data for, as in lib/core/src/config.cpp, and what they show with it.
 const SHOWS={
-  'rc-results':{live:'Laps, best laps, gaps and time raced','now-next':'Class on track, number of the next race, countdown to the start',
+  'rc-results':{live:'Laps, best laps, gaps and time raced','now-next':'Class and round on track, time raced, number of the next race. Between races, the next class and a countdown',
     'last-result':'Laps, best laps and gaps',clock:'Time and date'},
-  rctc:{live:'Laps, last laps, gaps and time left','now-next':'Class and round on track and next, time left',
+  rctc:{live:'Laps, last laps, gaps and time left, and when the race is stopped','now-next':'Class and round on track and next, time left',
     'last-result':'Laps, best laps and gaps',clock:'Time and date'}};
 // What a settings file may leave out. The same as in lib/core/src/config.h.
 const PROFILE={name:'New profile',source:'rc-results',venueId:0,meetingId:0,siteUrl:'',rctcUrl:'',eventId:0,
@@ -67,6 +67,7 @@ function complete(n){
   const {brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours}=n.display??{};
   return {version:2,display:{brightness,upsideDown,invertColours},networks:n.networks??[],active,
     profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;
+      if(!SHOWS[r.source])r.source=PROFILE.source;
       r.views=Array.isArray(r.views)?r.views.filter(v=>NAMES[v]):[];if(!r.views.length)r.views=[...PROFILE.views];return r})};
 }
 const p=()=>c.profiles[c.active];
@@ -85,11 +86,11 @@ function draw(){
   all('[data-k]').forEach(i=>show(i,p()[i.dataset.k]));
   all('[data-g]').forEach(i=>show(i,c.display[i.dataset.g]));
   // Screens this source can't show stay in the profile, unseen, for when the source is changed back.
-  const box=$('#views'),on=p().views,can=SHOWS[p().source],shown=on.filter(v=>can[v]);box.replaceChildren();
+  const box=$('#views'),on=p().views,can=SHOWS[p().source],shown=[...on.keys()].filter(k=>can[on[k]]);box.replaceChildren();
   const add=(v,text,...buttons)=>row(box,text,...buttons).firstChild.append(el('small',can[v]));
-  shown.forEach((v,i)=>{const take=()=>on.splice(on.indexOf(v),1);
-    const up=el('button','Up',()=>{take();on.splice(on.indexOf(shown[i-1]),0,v);draw()});up.disabled=!i;
-    const off=el('button','Remove',()=>{take();draw()});off.disabled=shown.length<2;add(v,(i+1)+'. '+NAMES[v],up,off)});
+  shown.forEach((k,i)=>{const v=on[k];
+    const up=el('button','Up',()=>{on.splice(shown[i-1],0,...on.splice(k,1));draw()});up.disabled=!i;
+    const off=el('button','Remove',()=>{on.splice(k,1);draw()});off.disabled=shown.length<2;add(v,(i+1)+'. '+NAMES[v],up,off)});
   Object.keys(can).filter(v=>!on.includes(v)).forEach(v=>add(v,NAMES[v],el('button','Add',()=>{on.push(v);draw()})));
   const nets=$('#nets');nets.replaceChildren();
   c.networks.forEach((n,i)=>row(nets,n.ssid,el('button','Forget',()=>{c.networks.splice(i,1);draw()})));
