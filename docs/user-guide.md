@@ -31,13 +31,22 @@ Tap anywhere for the menu, then tap what you want to see:
 |---|---|
 | Live race, Now and next, Last result, Clock | Shows that screen and stays on it, even when a race starts |
 | Automatic | Goes to the live race when one is on the grid or running. The rest of the time it steps through the screens you picked in the settings. This is how it starts each time it is switched on |
-| Settings | Switch profile, set up another WiFi network, or see the settings page's address |
+| Settings | Change the settings below, or see the settings page's address |
 
 The current choice is blue. Tap **Close** to leave the menu without changing anything; it closes by itself after 20 seconds.
 
 [All the screens](screens.md) are shown with pictures.
 
 ## Settings
+
+There are two places to change the settings, and both change the same [settings file](settings-file.md):
+
+- **On the display**, tap the screen, then **Settings**. Each tap is saved straight away.
+  - **Profile** switches between your saved profiles.
+  - **Screens** is for the profile in use. Tap a screen to add or remove it; the number is its turn. The other tiles step through their choices.
+  - **Display** has the brightness, and turns the picture or its colours round.
+  - **WiFi setup** restarts the display, ready to join another network.
+- **On a phone or laptop** on the same WiFi, open the address at the top of **Settings**. It has everything, including what needs typing. Press **Save** when you're done.
 
 | Setting | What it does |
 |---|---|
@@ -51,8 +60,7 @@ The current choice is blue. Tap **Close** to leave the menu without changing any
 | Go to the live race while one is on | For **Automatic**. Turn off to keep stepping through your screens |
 | Seconds on each screen | For **Automatic**: 3 to 600 |
 | Drivers listed | 0 shows as many as fit |
-| Brightness | Saved per profile |
-| Invert the colours, Turn the picture upside down | For the whole display, not one profile |
+| Brightness, Invert the colours, Turn the picture upside down | For the whole display, whichever profile is in use |
 
 **Backup** downloads the settings as a file, without WiFi passwords. Load it on another display to copy your profiles.
 
@@ -63,7 +71,7 @@ Anyone on the same WiFi can open the settings page and change things. It never s
 | What you see | Try |
 |---|---|
 | Nothing at all | A different cable, USB-A at the power end. If the computer sees the board but the screen stays dark, run `python dev.py monitor`, press the board's reset button and look for "Screen not recognised" |
-| Colours like a photo negative | Tick **Invert the colours** in the settings |
+| Colours like a photo negative | Tap the screen, then **Settings**, **Display**, **Invert colours** |
 | Touches land in the wrong place | Please open an issue with the board's exact name and which corner you touched |
 | WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
 | `rc-display.local` doesn't open | Tap the screen, then **Settings**, and use the address at the top |

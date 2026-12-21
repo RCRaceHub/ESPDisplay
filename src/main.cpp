@@ -19,9 +19,9 @@ static Config config;
 
 static std::string address() { return std::string("http://") + WiFi.localIP().toString().c_str(); }
 static void applyDisplaySettings() {
-  lcd.setRotation(config.upsideDown ? 3 : 1);  // landscape either way
-  lcd.invertDisplay(config.invertColours);
-  lcd.setBrightness(config.profile().brightness * 255 / 100);
+  lcd.setRotation(config.display.upsideDown ? 3 : 1);  // landscape either way
+  lcd.invertDisplay(config.display.invertColours);
+  lcd.setBrightness(config.display.brightness * 255 / 100);
 }
 static bool useConfig(const Config& c);
 

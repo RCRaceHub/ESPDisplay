@@ -1,0 +1,44 @@
+#pragma once
+#include <string>
+#include <vector>
+
+#include "config.h"
+#include "scheduler.h"
+
+// What the touch menu offers, and what each choice does to the settings.
+enum class Page { None, Views, Settings, Profiles, Screens, Display };
+
+enum class Action {
+  Open,       // arg: a Page
+  ShowView,   // arg: a View
+  Automatic,
+  SetUpWifi,
+  // These change the settings; see applyChange.
+  UseProfile,  // arg: its index
+  ToggleView,  // arg: a View
+  ToggleFollowRace,
+  NextDwell,
+  NextRows,
+  Dimmer,
+  Brighter,
+  ToggleUpsideDown,
+  ToggleInvert,
+};
+
+struct MenuItem {
+  std::string text;
+  Action action;
+  int arg = 0;
+  std::string value = "";  // shown at the right
+  bool selected = false;
+};
+
+struct Menu {
+  std::string title;
+  int columns = 1;
+  std::vector<MenuItem> items;
+};
+
+Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network);
+// False when the item leaves the settings as they are.
+bool applyChange(Config& c, const MenuItem& item);

@@ -36,7 +36,7 @@ build/lgfx/%.cpp.o: $(LGFX)/%.cpp
 
 build/preview_views: tools/preview/main.cpp $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ tools/preview/main.cpp \
-		lib/ui/src/views.cpp $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
+		lib/ui/src/views.cpp lib/ui/src/menu.cpp $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
 # Taps through the menu on a screen in memory.
 .PHONY: test-app

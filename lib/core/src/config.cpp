@@ -31,6 +31,11 @@ Config defaultConfig() {
   return c;
 }
 
+bool sameSource(const Profile& a, const Profile& b) {
+  return a.source == b.source && a.venueId == b.venueId && a.meetingId == b.meetingId && a.siteUrl == b.siteUrl &&
+         a.rctcUrl == b.rctcUrl && a.eventId == b.eventId;
+}
+
 static std::string cleanUrl(std::string url) {
   url = trim(url);
   if (!url.empty() && url.find("://") == std::string::npos) url = "http://" + url;
@@ -74,29 +79,35 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
     p.followRace = o["followRace"] | true;
     p.dwellSec = clamp(o["dwellSec"] | 10, 3, 600);
     p.rows = clamp(o["rows"] | 0, 0, 30);
-    p.brightness = clamp(o["brightness"] | 80, 5, 100);
     c.profiles.push_back(p);
   }
   if (c.profiles.empty()) c.profiles = defaultConfig().profiles;
-  c.invertColours = doc["invertColours"] | false;
-  c.upsideDown = doc["upsideDown"] | false;
   c.active = doc["active"] | 0;
   if (c.active >= c.profiles.size()) c.active = 0;
+  // Version 1 kept the brightness in each profile, and the other two beside "active".
+  JsonObjectConst display = doc["display"];
+  int oldBrightness = doc["profiles"][c.active]["brightness"] | c.display.brightness;
+  c.display.brightness = clamp(display["brightness"] | oldBrightness, 5, 100);
+  c.display.upsideDown = display["upsideDown"] | (doc["upsideDown"] | false);
+  c.display.invertColours = display["invertColours"] | (doc["invertColours"] | false);
   out = c;
   return true;
 }
 
 std::string configToJson(const Config& c, bool withPasswords) {
   JsonDocument doc;
-  doc["active"] = c.active;
-  doc["invertColours"] = c.invertColours;
-  doc["upsideDown"] = c.upsideDown;
+  doc["version"] = 2;
+  JsonObject display = doc["display"].to<JsonObject>();
+  display["brightness"] = c.display.brightness;
+  display["upsideDown"] = c.display.upsideDown;
+  display["invertColours"] = c.display.invertColours;
   JsonArray nets = doc["networks"].to<JsonArray>();
   for (auto& n : c.networks) {
     JsonObject o = nets.add<JsonObject>();
     o["ssid"] = n.ssid;
     if (withPasswords) o["password"] = n.password;
   }
+  doc["active"] = c.active;
   JsonArray profiles = doc["profiles"].to<JsonArray>();
   for (auto& p : c.profiles) {
     JsonObject o = profiles.add<JsonObject>();
@@ -112,7 +123,6 @@ std::string configToJson(const Config& c, bool withPasswords) {
     o["followRace"] = p.followRace;
     o["dwellSec"] = p.dwellSec;
     o["rows"] = p.rows;
-    o["brightness"] = p.brightness;
   }
   std::string out;
   serializeJson(doc, out);

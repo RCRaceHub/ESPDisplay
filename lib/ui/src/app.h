@@ -33,14 +33,11 @@ class App {
   void draw(const Snapshot& data, const std::string& status, uint32_t now);
 
  private:
-  enum class Page { None, Views, Settings };  // of the menu
-
   template <class Draw>
   void show(Draw draw);
   Menu menu() const;
   void open(Page page, uint32_t now);
-  void chooseView(int item, uint32_t now);
-  void chooseSetting(int item, uint32_t now);
+  void choose(const MenuItem& item, uint32_t now);
 
   LovyanGFX& lcd_;
   LGFX_Sprite band_;
@@ -50,6 +47,7 @@ class App {
   Snapshot data_;
   Page page_ = Page::None;
   uint32_t openedAt_ = 0;
+  bool notSaved_ = false;  // the last change made from the menu
   bool welcoming_ = false;
   uint32_t welcomeUntil_ = 0;
   bool down_ = false;

@@ -71,7 +71,9 @@ bool readSettings(Config& c) {
 
 void useConfig(const Config& c) {
   std::lock_guard<std::mutex> hold(lock);
+  bool same = !config.profiles.empty() && sameSource(config.profile(), c.profile());
   config = c;
+  if (same) return;
   version++;
   shared = Snapshot();
   status = "Loading " + c.profile().name;

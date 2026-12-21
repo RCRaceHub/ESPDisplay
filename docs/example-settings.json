@@ -1,0 +1,41 @@
+{
+  "version": 2,
+  "display": {
+    "brightness": 80,
+    "upsideDown": false,
+    "invertColours": false
+  },
+  "networks": [
+    { "ssid": "Track WiFi" },
+    { "ssid": "Phone hotspot" }
+  ],
+  "active": 0,
+  "profiles": [
+    {
+      "name": "Glasgow RC",
+      "source": "rc-results",
+      "venueId": 1057,
+      "meetingId": 0,
+      "siteUrl": "",
+      "rctcUrl": "",
+      "eventId": 0,
+      "views": ["now-next", "last-result", "clock"],
+      "followRace": true,
+      "dwellSec": 10,
+      "rows": 0
+    },
+    {
+      "name": "RCTC",
+      "source": "rctc",
+      "venueId": 0,
+      "meetingId": 0,
+      "siteUrl": "",
+      "rctcUrl": "http://192.168.1.50:8080",
+      "eventId": 0,
+      "views": ["now-next", "live", "last-result"],
+      "followRace": true,
+      "dwellSec": 15,
+      "rows": 5
+    }
+  ]
+}

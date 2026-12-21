@@ -1,0 +1,31 @@
+# The settings file
+
+Everything you can change is in one JSON file, kept on the display. The touch menu, the settings page and **Backup** all work on this same file. [example-settings.json](example-settings.json) is a complete one.
+
+To write or edit one on a computer, start from the example or from **Download settings**, then use **Load settings** and **Save** on the settings page. Anything you leave out gets its default, and numbers out of range are moved into range.
+
+| | Default | Where it can be changed | |
+|---|---|---|---|
+| `version` | 2 | | The layout of the file. Files from before it had one still load |
+| **`display`** | | | For the whole display |
+| `brightness` | 80 | Menu, page | 5 to 100 |
+| `upsideDown` | false | Menu, page | For a stand that holds the board the other way up |
+| `invertColours` | false | Menu, page | For a board that looks like a photo negative |
+| **`networks`** | none | | WiFi networks. It joins one it can find |
+| `ssid` | | WiFi setup, page | The network's name |
+| `password` | | WiFi setup, page | Left out of downloads. Without it, the display keeps the password it already has for that network |
+| **`active`** | 0 | Menu, page | The profile in use, counting from 0 |
+| **`profiles`** | Glasgow RC, RCTC | | At least one |
+| `name` | New profile | Page | |
+| `source` | rc-results | Page | `rc-results` or `rctc` |
+| `venueId` | 0 | Page | RC-Results: the club's number |
+| `meetingId` | 0 | Page | RC-Results: 0 finds today's meeting |
+| `siteUrl` | empty | Page | RC-Results: only for the mock race day |
+| `rctcUrl` | empty | Page | RCTC: such as `http://192.168.1.50:8080` |
+| `eventId` | 0 | Page | RCTC: 0 follows the event that is on |
+| `views` | now-next, last-result, clock | Menu, page | What **Automatic** steps through, in order: `live`, `now-next`, `last-result`, `clock` |
+| `followRace` | true | Menu, page | Whether **Automatic** goes to the live race while one is on |
+| `dwellSec` | 10 | Menu, page | Seconds on each screen, 3 to 600 |
+| `rows` | 0 | Menu, page | Drivers listed, up to 30. 0 shows as many as fit |
+
+A downloaded file has no WiFi passwords in it. If you add them by hand, keep that copy to yourself.

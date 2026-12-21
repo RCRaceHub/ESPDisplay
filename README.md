@@ -31,6 +31,7 @@ Then follow the screen to set up WiFi. No board yet? `python dev.py simulate` ru
 ## Documentation
 
 - **[User guide](docs/user-guide.md)**: choosing a board, setting up, settings, and fixing problems
+- **[Settings file](docs/settings-file.md)**: everything you can change, with an example
 - **[Screens](docs/screens.md)**: a picture of everything it can show
 - **[Developer guide](docs/development.md)**: building and deploying from your PC, the simulator, the mock race day, and how the code fits together
 

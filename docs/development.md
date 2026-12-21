@@ -90,7 +90,7 @@ Every pull request is built by GitHub, which also runs the tests, follows the mo
 lib/core          reading RC-Results and RCTC, settings, choosing the screen; no hardware
   follower        what to fetch and when, for one profile
   rcresults, rctc turn pages and JSON into a Snapshot (model.h)
-lib/ui            drawing (views) and touch (app), scaled to any screen size
+lib/ui            drawing (views), the menu's choices (menu) and touch (app), scaled to any screen size
 src               the device: panel, WiFi, fetching, storage, settings page
 tools/simulator   the same lib/core and lib/ui in a window
 tools/mock        the mock race day
@@ -101,5 +101,7 @@ test/host         tests, with saved pages in fixtures/
 A fetching task on one core follows the meeting, so a slow server never holds up the screen or touch on the other. The Cheap Yellow Display has too little memory for a full-screen buffer, so each frame is drawn in 40-line bands. That is why the drawing code holds no state.
 
 The saved RC-Results pages are real ones with the drivers' names replaced. Do the same with any you add.
+
+**Another setting:** add it to `Config` or `Profile` in `lib/core/src/config.h`, read and write it in `config.cpp`, then add it to `docs/example-settings.json`, [settings-file.md](settings-file.md), the settings page in `src/page.h`, and, if it needs no typing, `lib/ui/src/menu.cpp`.
 
 **Another board:** define `Display` for it in `src/board.h` and add an environment to `platformio.ini`. **Another data source:** turn it into a `Snapshot`, and add it to `Follower`.

@@ -95,11 +95,22 @@ static void screens(int w, int h) {
   auto menu = [&](const char* name, const Menu& m) {
     save(name, w, h, [&](LovyanGFX& g, int top) { drawMenu(g, w, h, top, m); });
   };
+  Config config = defaultConfig();
   Scheduler scheduler;
-  menu("menu", viewMenu(scheduler));
+  auto page = [&](Page p) { return makeMenu(p, config, scheduler, "http://192.168.1.77", "Track WiFi"); };
+  menu("menu", page(Page::Views));
   scheduler.choose(View::Live);
-  menu("menu-chosen", viewMenu(scheduler));
-  menu("menu-settings", settingsMenu("http://192.168.1.77", "Track WiFi", defaultConfig()));
+  menu("menu-chosen", page(Page::Views));
+  menu("menu-settings", page(Page::Settings));
+  menu("menu-profiles", page(Page::Profiles));
+  menu("menu-screens", page(Page::Screens));
+  menu("menu-display", page(Page::Display));
+  config.profiles[0].name = "Glasgow RC, club championship";
+  for (const char* name : {"Phone hotspot", "Bury Metro", "Test"}) {
+    config.profiles.push_back(config.profiles[0]);
+    config.profiles.back().name = name;
+  }
+  menu("menu-profiles-many", page(Page::Profiles));
 }
 
 int main() {

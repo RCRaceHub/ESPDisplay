@@ -257,39 +257,14 @@ void drawMenu(LovyanGFX& g, int w, int h, int top, const Menu& menu) {
     const MenuItem& item = menu.items[i];
     int x = c.px(6) + colW * (i % menu.columns), y = menuTop(h) + rowH * (i / menu.columns);
     c.box(x, y, colW - gap, rowH - gap, item.selected ? kBlue : kPanel, c.px(5));
-    c.text(item.text, x + c.px(10), y + (rowH - gap) / 2, 13, kText, middle_left, colW - gap - c.px(20));
+    int mid = y + (rowH - gap) / 2, room = colW - gap - c.px(20);
+    if (!item.value.empty()) {
+      // A long value, such as a profile's name, leaves at least half of the room for the label.
+      room -= c.text(item.value, x + colW - gap - c.px(10), mid, 12, item.selected ? kText : kDim, middle_right, room / 2);
+      room -= c.px(6);
+    }
+    c.text(item.text, x + c.px(10), mid, std::max(10.f, c.fit(item.text, 13, room * 19 / 20)), kText, middle_left, room);
   }
-}
-
-const std::vector<View>& menuViews() {
-  static const std::vector<View> views = {View::Live, View::NowNext, View::LastResult, View::Clock};
-  return views;
-}
-
-static const char* viewName(View v) {
-  switch (v) {
-    case View::Live: return "Live race";
-    case View::NowNext: return "Now and next";
-    case View::LastResult: return "Last result";
-    case View::Clock: return "Clock";
-  }
-  return "";
-}
-
-Menu viewMenu(const Scheduler& s) {
-  Menu m{"Choose a screen", 2, {}};
-  for (View v : menuViews()) m.items.push_back({viewName(v), s.isChosen(v)});
-  m.items.push_back({"Automatic", s.isAutomatic()});
-  m.items.push_back({"Settings", false});
-  return m;
-}
-
-Menu settingsMenu(const std::string& address, const std::string& network, const Config& c) {
-  Menu m{address + "  on " + network, 1, {}};
-  for (size_t i = 0; i < c.profiles.size(); i++) m.items.push_back({c.profiles[i].name, i == c.active});
-  m.items.push_back({"WiFi setup", false});
-  m.items.push_back({"Back", false});
-  return m;
 }
 
 std::vector<std::string> connectingLines() { return {"Connecting", "Looking for a saved WiFi network"}; }

@@ -36,9 +36,9 @@ small{display:block;opacity:.7}
 <label><input data-k="followRace" type="checkbox">Go to the live race while one is on</label>
 <label>Seconds on each screen<input data-k="dwellSec" type="number" min="3" max="600"></label>
 <label>Drivers listed<input data-k="rows" type="number" min="0" max="30"><small>0 shows as many as fit</small></label>
-<label>Brightness<input data-k="brightness" type="range" min="5" max="100"></label>
 </div>
 <h2>Display</h2>
+<label>Brightness<input data-g="brightness" type="range" min="5" max="100"></label>
 <label><input data-g="invertColours" type="checkbox">Invert the colours<small>Tick this if the screen looks like a photo negative</small></label>
 <label><input data-g="upsideDown" type="checkbox">Turn the picture upside down</label>
 <h2>WiFi networks</h2><div id="nets"></div>
@@ -50,10 +50,23 @@ small{display:block;opacity:.7}
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const NAMES={'now-next':'Now and next','live':'Live race','last-result':'Last result','clock':'Clock'};
-let c;
+// What a settings file may leave out. The same as in lib/core/src/config.h.
+const PROFILE={name:'New profile',source:'rc-results',venueId:0,meetingId:0,siteUrl:'',rctcUrl:'',eventId:0,
+  views:['now-next','last-result','clock'],followRace:true,dwellSec:10,rows:0};
+let c,seen;
+// Fills in the gaps, and brings a file from before the settings had a version up to date.
+function complete(n){
+  if(!Array.isArray(n?.profiles)||!n.profiles.length)throw Error('no profiles');
+  const active=n.profiles[n.active]?n.active:0;
+  const {brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours}=n.display??{};
+  return {version:2,display:{brightness,upsideDown,invertColours},networks:n.networks??[],active,
+    profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;return r})};
+}
 const p=()=>c.profiles[c.active];
 const el=(tag,text,click)=>{const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;return e};
 function row(box,text,...buttons){const r=el('div','');r.className='row';r.append(el('span',text),...buttons);box.append(r);return r}
+const show=(i,v)=>i.type=='checkbox'?i.checked=v:i.value=v;
+const read=i=>i.type=='checkbox'?i.checked:i.type=='number'||i.type=='range'?+i.value:i.value;
 function labels(){
   $('#active').replaceChildren(...c.profiles.map((q,i)=>new Option(q.name,i,false,i==c.active)));
   all('[data-for]').forEach(d=>d.hidden=d.dataset.for!=p().source);
@@ -62,8 +75,8 @@ function labels(){
 function draw(){
   labels();
   $('#del').disabled=c.profiles.length<2;
-  all('[data-k]').forEach(i=>{const v=p()[i.dataset.k];i.type=='checkbox'?i.checked=v:i.value=v});
-  all('[data-g]').forEach(i=>i.checked=c[i.dataset.g]);
+  all('[data-k]').forEach(i=>show(i,p()[i.dataset.k]));
+  all('[data-g]').forEach(i=>show(i,c.display[i.dataset.g]));
   const box=$('#views'),on=p().views;box.replaceChildren();
   on.forEach((v,i)=>{const up=el('button','Up',()=>{on.splice(i-1,0,...on.splice(i,1));draw()});up.disabled=!i;
     const off=el('button','Remove',()=>{on.splice(i,1);draw()});off.disabled=on.length<2;row(box,(i+1)+'. '+NAMES[v],up,off)});
@@ -71,8 +84,8 @@ function draw(){
   const nets=$('#nets');nets.replaceChildren();
   c.networks.forEach((n,i)=>row(nets,n.ssid,el('button','Forget',()=>{c.networks.splice(i,1);draw()})));
 }
-all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=i.type=='checkbox'?i.checked:i.type=='number'||i.type=='range'?+i.value:i.value;labels()});
-all('[data-g]').forEach(i=>i.onchange=()=>c[i.dataset.g]=i.checked);
+all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=read(i);labels()});
+all('[data-g]').forEach(i=>i.onchange=()=>c.display[i.dataset.g]=read(i));
 $('#active').onchange=e=>{c.active=+e.target.value;draw()};
 $('#add').onclick=()=>{c.profiles.push({...structuredClone(p()),name:p().name+' copy'});c.active=c.profiles.length-1;draw()};
 $('#del').onclick=()=>{c.profiles.splice(c.active,1);c.active=0;draw()};
@@ -81,12 +94,15 @@ $('#addnet').onclick=()=>{const s=$('#ssid').value;if(!s)return;c.networks=c.net
 $('#export').onclick=()=>{const a=el('a','');const copy=structuredClone(c);copy.networks.forEach(n=>delete n.password);
   a.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));a.download='rc-display.json';a.click()};
 $('#import').onclick=()=>$('#file').click();
-$('#file').onchange=async e=>{try{const n=JSON.parse(await e.target.files[0].text());if(!n.profiles?.length)throw 0;
-  c={active:0,networks:[],...n};draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
+$('#file').onchange=async e=>{try{c=complete(JSON.parse(await e.target.files[0].text()));draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
+async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}
+async function load(){seen=await current();c=complete(JSON.parse(seen));draw()}
 $('#save').onclick=async()=>{$('#msg').textContent='Saving';try{
+  const now=await current();
+  if(now!=seen){seen=now;throw Error('the settings were changed on the display. Reload the page to see them, or press Save again to replace them.')}
   const r=await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
-  if(!r.ok)throw new Error(await r.text());c=await r.json();draw();$('#msg').textContent='Saved'}
+  if(!r.ok)throw new Error(await r.text());await load();$('#msg').textContent='Saved'}
   catch(e){$('#msg').textContent='Not saved: '+e.message}};
-fetch('/api/config').then(r=>r.json()).then(j=>{c=j;draw()}).catch(()=>$('#msg').textContent='The display did not answer');
+load().catch(()=>$('#msg').textContent='The display did not answer');
 </script></body></html>
 )html";

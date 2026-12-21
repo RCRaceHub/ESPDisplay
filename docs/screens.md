@@ -36,6 +36,14 @@ Tap the screen for the menu.
 |---|---|---|
 | ![Menu, on Automatic](images/menu.png) | ![Menu, staying on one screen](images/menu-chosen.png) | ![Settings in the menu](images/menu-settings.png) |
 
+| Profile | Screens | Display |
+|---|---|---|
+| ![Choosing a profile](images/menu-profiles.png) | ![Screens for Automatic](images/menu-screens.png) | ![Display settings](images/menu-display.png) |
+
+| With more than four profiles |
+|---|
+| ![Many profiles](images/menu-profiles-many.png) |
+
 | WiFi setup | Connecting | Connected |
 |---|---|---|
 | ![WiFi setup](images/wifi-setup.png) | ![Connecting](images/wifi-connecting.png) | ![Connected](images/wifi-connected.png) |
