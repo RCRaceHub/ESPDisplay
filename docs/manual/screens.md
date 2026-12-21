@@ -1,6 +1,6 @@
 # What each screen shows
 
-Tap for the next screen; hold for the menu. These pictures are drawn by the display's own code from saved race data with made-up driver names. They are not photos of a real screen.
+These pictures are drawn by the display's own code from saved race data with made-up driver names. They are not photos of a real screen.
 
 ## Race screens
 
@@ -16,15 +16,29 @@ Tap for the next screen; hold for the menu. These pictures are drawn by the disp
 |---|---|---|
 | ![Before the first lap](../images/live-no-laps.png) | ![Last result](../images/last-result.png) | ![Clock](../images/clock.png) |
 
+Kept on screen after the race ends:
+
+| Live race, finished |
+|---|
+| ![Live race, finished](../images/live-finished.png) |
+
+Chosen from the menu before there is anything to show:
+
+| No race on | No races yet | No results yet |
+|---|---|---|
+| ![No race on](../images/live-none.png) | ![No races yet](../images/now-next-none.png) | ![No results yet](../images/last-result-none.png) |
+
 ## Menu and WiFi
 
-| Menu (hold the screen) | WiFi setup |
-|---|---|
-| ![Menu (hold the screen)](../images/menu.png) | ![WiFi setup](../images/wifi-setup.png) |
+Tap the screen for the menu.
 
-| Connecting | Connected |
-|---|---|
-| ![Connecting](../images/wifi-connecting.png) | ![Connected](../images/wifi-connected.png) |
+| Menu, on Automatic | Menu, staying on one screen | Settings in the menu |
+|---|---|---|
+| ![Menu, on Automatic](../images/menu.png) | ![Menu, staying on one screen](../images/menu-chosen.png) | ![Settings in the menu](../images/menu-settings.png) |
+
+| WiFi setup | Connecting | Connected |
+|---|---|---|
+| ![WiFi setup](../images/wifi-setup.png) | ![Connecting](../images/wifi-connecting.png) | ![Connected](../images/wifi-connected.png) |
 
 ## Waiting and problems
 

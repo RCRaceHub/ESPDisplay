@@ -25,6 +25,8 @@ A profile holds everything about following one club or system. **Add a copy** ma
 
 ### Screens
 
+The first three are for [**Automatic**](using.md#automatic).
+
 | Setting | |
 |---|---|
 | Screens | Which to step through, and in what order |

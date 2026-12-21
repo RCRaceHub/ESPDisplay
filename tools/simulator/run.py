@@ -41,7 +41,7 @@ def main():
     threading.Thread(target=web.serve_forever, daemon=True).start()
     if not check:
         print(f"""
-  Click for the next screen; hold the mouse button for the menu.
+  Click for the menu.
   Race controls:  http://localhost:{PORT}
   Settings page:  http://localhost:{PORT}/settings
   Close the window to stop.

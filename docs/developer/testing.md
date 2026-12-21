@@ -6,6 +6,7 @@ GitHub runs these on every pull request and every change to `main`.
 |---|---|---|
 | **Code** | Reading RC-Results pages and RCTC data, settings, choosing the screen, what happens when a connection fails, and the mock race day | `python dev.py test` |
 | **Screens** | The pictures in the manual match the code | `python dev.py images` |
+| **Menu** | Tapping through the menu on a screen in memory | `python dev.py test` |
 | **Mock race day** | The device's code can follow a whole race from both sources | `python dev.py follow` |
 | **Settings page** | Using the settings page in a real browser | See below |
 | **Firmware** | It compiles on Linux and on Windows, through `dev.py` | `python dev.py build` |

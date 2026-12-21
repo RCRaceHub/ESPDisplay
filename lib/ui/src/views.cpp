@@ -84,7 +84,9 @@ const char* phaseText(const Snapshot& s) {
     case Phase::Racing: return "RACING";
     case Phase::Grid: return "ON THE GRID";
     case Phase::Stopped: return "STOPPED";
-    case Phase::Waiting: return s.clock.direction < 0 ? "STARTS IN" : "UP NEXT";
+    case Phase::Waiting:
+      if (s.next.empty()) return "LAST ON TRACK";
+      return s.clock.direction < 0 ? "STARTS IN" : "UP NEXT";
     default: return "";
   }
 }
@@ -140,6 +142,10 @@ int tableHead(Canvas& c, const std::vector<Row>& rows, int y) {
   return y + c.px(17);
 }
 
+void emptyView(Canvas& c, const char* text, int top, int bottom) {
+  c.text(text, c.w / 2, (top + bottom) / 2, 14, kDim, middle_center);
+}
+
 void clockView(Canvas& c, const Frame& f, int top, int bottom) {
   int mid = (top + bottom) / 2;
   std::string t = f.time.empty() ? "--:--" : f.time;
@@ -157,11 +163,11 @@ void raceBlock(Canvas& c, const RaceLabel& r, int y, float size) {
 
 void nowNextView(Canvas& c, const Frame& f, int top, int bottom) {
   const Snapshot& s = *f.data;
+  if (s.current.empty() && s.next.empty()) return emptyView(c, "No races yet", top, bottom);
   int half = (bottom - top) / 2;
   bool racing = s.phase == Phase::Racing || s.phase == Phase::Stopped;
   const RaceLabel& first = racing || s.next.empty() ? s.current : s.next;
-  c.text(s.phase == Phase::Waiting && s.next.empty() ? "LAST ON TRACK" : phaseText(s), c.px(12), top + c.px(18),
-         11, phaseColour(s.phase));
+  c.text(phaseText(s), c.px(12), top + c.px(18), 11, phaseColour(s.phase));
   if (s.clock.known && (s.clock.direction != 0 || racing))
     c.text(formatClock(s.clock.at(f.now)), c.w - c.px(10), top + c.px(20), 24, kText, middle_right);
   raceBlock(c, first, top + c.px(50), 20);
@@ -179,6 +185,7 @@ void nowNextView(Canvas& c, const Frame& f, int top, int bottom) {
 
 void liveView(Canvas& c, const Frame& f, int top, int bottom) {
   const Snapshot& s = *f.data;
+  if (s.current.empty() && s.live.empty()) return emptyView(c, "No race on", top, bottom);
   int right = c.w - c.px(8);
   int tw = 0;
   if (s.clock.known) tw = c.text(formatClock(s.clock.at(f.now)), right, top + c.px(20), 26, phaseColour(s.phase), middle_right);
@@ -197,6 +204,7 @@ void liveView(Canvas& c, const Frame& f, int top, int bottom) {
 
 void resultView(Canvas& c, const Frame& f, int top, int bottom) {
   const Snapshot& s = *f.data;
+  if (s.lastResult.empty()) return emptyView(c, "No results yet", top, bottom);
   std::string name = s.lastRace.className.empty() ? s.lastRace.title : s.lastRace.className;
   c.text("RESULT", c.px(8), top + c.px(13), 11, kGreen);
   c.text(s.lastRace.title, c.w - c.px(8), top + c.px(13), 11, kDim, middle_right);
@@ -206,7 +214,13 @@ void resultView(Canvas& c, const Frame& f, int top, int bottom) {
 }
 
 int menuTop(int h) { return h * 34 / 240; }
-int menuRow(int h, size_t count) { return std::min<int>(h * 42 / 240, (h - menuTop(h)) / std::max<size_t>(1, count)); }
+int menuRows(const Menu& m) { return std::max<int>(1, (m.items.size() + m.columns - 1) / m.columns); }
+
+// A list has rows of a fixed height; a grid of tiles fills the screen, to be easy to hit.
+int menuRowHeight(int h, const Menu& m) {
+  int fill = (h - menuTop(h)) / menuRows(m);
+  return m.columns > 1 ? fill : std::min(h * 42 / 240, fill);
+}
 
 }  // namespace
 
@@ -233,16 +247,49 @@ void drawMessage(LovyanGFX& g, int w, int h, int top, const std::vector<std::str
   }
 }
 
-void drawMenu(LovyanGFX& g, int w, int h, int top, const std::string& title, const std::vector<MenuItem>& items) {
+void drawMenu(LovyanGFX& g, int w, int h, int top, const Menu& menu) {
   Canvas c(g, w, h, top);
   c.box(0, 0, w, h, kBack);
-  c.text(title, c.px(10), menuTop(h) / 2, 11, kDim, middle_left, w - c.px(20));
-  int rowH = menuRow(h, items.size());
-  for (size_t i = 0; i < items.size(); i++) {
-    int y = menuTop(h) + rowH * i;
-    c.box(c.px(6), y, w - c.px(12), rowH - c.px(4), items[i].selected ? kBlue : kPanel, c.px(5));
-    c.text(items[i].text, c.px(16), y + (rowH - c.px(4)) / 2, 13, kText, middle_left, w - c.px(32));
+  c.text(menu.title, c.px(10), menuTop(h) / 2, 11, kDim, middle_left, w - c.px(70));
+  c.text("Close", w - c.px(10), menuTop(h) / 2, 11, kText, middle_right);
+  int rowH = menuRowHeight(h, menu), gap = c.px(4), colW = (w - c.px(12) + gap) / menu.columns;
+  for (size_t i = 0; i < menu.items.size(); i++) {
+    const MenuItem& item = menu.items[i];
+    int x = c.px(6) + colW * (i % menu.columns), y = menuTop(h) + rowH * (i / menu.columns);
+    c.box(x, y, colW - gap, rowH - gap, item.selected ? kBlue : kPanel, c.px(5));
+    c.text(item.text, x + c.px(10), y + (rowH - gap) / 2, 13, kText, middle_left, colW - gap - c.px(20));
   }
+}
+
+const std::vector<View>& menuViews() {
+  static const std::vector<View> views = {View::Live, View::NowNext, View::LastResult, View::Clock};
+  return views;
+}
+
+static const char* viewName(View v) {
+  switch (v) {
+    case View::Live: return "Live race";
+    case View::NowNext: return "Now and next";
+    case View::LastResult: return "Last result";
+    case View::Clock: return "Clock";
+  }
+  return "";
+}
+
+Menu viewMenu(const Scheduler& s) {
+  Menu m{"Choose a screen", 2, {}};
+  for (View v : menuViews()) m.items.push_back({viewName(v), s.isChosen(v)});
+  m.items.push_back({"Automatic", s.isAutomatic()});
+  m.items.push_back({"Settings", false});
+  return m;
+}
+
+Menu settingsMenu(const std::string& address, const std::string& network, const Config& c) {
+  Menu m{address + "  on " + network, 1, {}};
+  for (size_t i = 0; i < c.profiles.size(); i++) m.items.push_back({c.profiles[i].name, i == c.active});
+  m.items.push_back({"WiFi setup", false});
+  m.items.push_back({"Back", false});
+  return m;
 }
 
 std::vector<std::string> connectingLines() { return {"Connecting", "Looking for a saved WiFi network"}; }
@@ -252,11 +299,13 @@ std::vector<std::string> setupLines(const std::string& portalName) {
 }
 
 std::vector<std::string> connectedLines(const std::string& address) {
-  return {"Connected", "Change the settings at", address, "Hold the screen for the menu"};
+  return {"Connected", "Change the settings at", address, "Tap the screen for the menu"};
 }
 
-int menuItemAt(int h, size_t count, int y) {
-  if (y < menuTop(h) || count == 0) return -1;
-  size_t i = (y - menuTop(h)) / menuRow(h, count);
-  return i < count ? (int)i : -1;
+int menuItemAt(int w, int h, const Menu& menu, int x, int y) {
+  if (x < 0 || x >= w || y < menuTop(h)) return -1;
+  int row = (y - menuTop(h)) / menuRowHeight(h, menu);
+  if (menu.columns > 1) row = std::min(row, menuRows(menu) - 1);  // the odd lines left at the bottom
+  size_t i = row * menu.columns + x * menu.columns / w;
+  return i < menu.items.size() ? (int)i : -1;
 }

@@ -191,12 +191,25 @@ static void scheduler() {
   s.phase = Phase::Racing;
   OK(sch.pick(p, s, 31000) == View::Live);
   s.live.push_back(Row());
-  sch.tap(p, s, 32000);
-  OK(sch.pick(p, s, 32000) != View::Live);
-  OK(sch.pick(p, s, 61000) != View::Live);
-  OK(sch.pick(p, s, 62000) == View::Live);
   p.followRace = false;
-  OK(sch.pick(p, s, 63000) != View::Live);
+  OK(sch.pick(p, s, 32000) != View::Live);
+
+  // A view chosen from the menu stays, race or not, data or not, until another choice.
+  p.followRace = true;
+  OK(sch.isAutomatic());
+  sch.choose(View::Clock);
+  OK(sch.isChosen(View::Clock) && !sch.isChosen(View::Live) && !sch.isAutomatic());
+  OK(sch.pick(p, s, 33000) == View::Clock);
+  OK(sch.pick(p, s, 3600000) == View::Clock);
+  sch.reset(3600000);  // as when the settings are saved
+  OK(sch.pick(p, s, 3600000) == View::Clock);
+  sch.choose(View::LastResult);
+  OK(sch.pick(p, Snapshot(), 3601000) == View::LastResult);
+  sch.automatic(3602000);
+  OK(sch.isAutomatic());
+  OK(sch.pick(p, s, 3602000) == View::Live);
+  s.phase = Phase::Waiting;
+  OK(sch.pick(p, s, 3603000) == View::NowNext);
 }
 
 // A pretend site: `pages` by the end of the URL, and a clock the test moves.

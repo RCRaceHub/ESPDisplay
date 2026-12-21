@@ -6,7 +6,7 @@
 | Colours like a photo negative | Tick **Invert the colours** in the settings |
 | Touches land in the wrong place | Please open an issue with the board's exact name and which corner you touched |
 | WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
-| `rc-display.local` doesn't open | Use the address shown in the menu |
+| `rc-display.local` doesn't open | Tap the screen, then **Settings**, and use the address at the top |
 | No meeting on RC-Results today | The club has nothing listed under today's date yet. It checks every 2 minutes |
 | RC-Results not reachable | The WiFi has no internet, or the site is down |
 | Can't read the RC-Results page | The site has changed, and the firmware needs updating |

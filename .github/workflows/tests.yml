@@ -23,12 +23,14 @@ jobs:
       - run: make test
 
   screens:
-    name: Screens and mock race day
+    name: Screens, menu and mock race day
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libcurl4-openssl-dev
-      - run: make -j4 images build/simulator
+      - run: make -j4 images build/simulator build/test_app
+      - name: Tap through the menu
+        run: make test-app
       - name: Follow the mock race day from both sources
         run: make check-sources
       - name: Check that the pictures in the manual match the screens

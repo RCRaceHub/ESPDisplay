@@ -74,6 +74,10 @@ static void screens(int w, int h) {
   view("now-next-waiting", View::NowNext, waiting);
   view("last-result", View::LastResult, racing);
   view("clock", View::Clock, waiting);
+  view("live-finished", View::Live, rcResults("live-finished.html"));
+  view("live-none", View::Live, nothing);
+  view("now-next-none", View::NowNext, nothing);
+  view("last-result-none", View::LastResult, nothing);
 
   // The status texts come from src/feed.cpp.
   view("loading", View::Clock, nothing, "Loading Glasgow RC");
@@ -88,10 +92,14 @@ static void screens(int w, int h) {
   message("wifi-setup", setupLines("RC-Display-Setup"));
   message("wifi-connecting", connectingLines());
   message("wifi-connected", connectedLines("http://192.168.1.77"));
-  save("menu", w, h, [&](LovyanGFX& g, int top) {
-    drawMenu(g, w, h, top, "http://192.168.1.77  on Track WiFi",
-             {{"Glasgow RC", true}, {"RCTC", false}, {"WiFi setup", false}, {"Close", false}});
-  });
+  auto menu = [&](const char* name, const Menu& m) {
+    save(name, w, h, [&](LovyanGFX& g, int top) { drawMenu(g, w, h, top, m); });
+  };
+  Scheduler scheduler;
+  menu("menu", viewMenu(scheduler));
+  scheduler.choose(View::Live);
+  menu("menu-chosen", viewMenu(scheduler));
+  menu("menu-settings", settingsMenu("http://192.168.1.77", "Track WiFi", defaultConfig()));
 }
 
 int main() {
