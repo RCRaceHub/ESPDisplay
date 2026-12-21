@@ -1,0 +1,32 @@
+#pragma once
+#include <LovyanGFX.hpp>
+#include <string>
+#include <vector>
+
+#include "config.h"
+#include "model.h"
+
+// Everything needed to draw one frame. The views hold no state, so the same frame can be drawn in
+// horizontal bands: the Cheap Yellow Display has too little memory for a full-screen buffer.
+struct Frame {
+  View view = View::Clock;
+  const Snapshot* data = nullptr;
+  std::string time;     // "20:41", empty until the time is known
+  std::string date;     // "Mon 21 Dec"
+  std::string status;   // a problem or hint shown along the bottom; empty for none
+  int rows = 0;         // rows of a table; 0 = as many as fit
+  uint32_t now = 0;     // device millis()
+};
+
+struct MenuItem {
+  std::string text;
+  bool selected = false;
+};
+
+// Draws the part of a w x h screen that starts at line `top` into g.
+void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f);
+// A few centred lines, the first one large.
+void drawMessage(LovyanGFX& g, int w, int h, int top, const std::vector<std::string>& lines);
+void drawMenu(LovyanGFX& g, int w, int h, int top, const std::string& title, const std::vector<MenuItem>& items);
+// The menu item at y, or -1.
+int menuItemAt(int h, size_t count, int y);

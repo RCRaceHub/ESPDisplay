@@ -1,0 +1,252 @@
+#include "views.h"
+
+#include <algorithm>
+
+#include "text.h"
+
+namespace {
+
+constexpr uint32_t kBack = 0x0B0E13u, kPanel = 0x1A2029u, kText = 0xF2F4F7u, kDim = 0x9AA5B4u;
+constexpr uint32_t kGreen = 0x27C267u, kAmber = 0xF5A623u, kRed = 0xE5484Du, kBlue = 0x3E7BFAu;
+
+// Draws in screen coordinates, shifted into the current band. `u` is 1 on a 240-line screen.
+class Canvas {
+ public:
+  Canvas(LovyanGFX& g, int w, int h, int top) : g(g), w(w), h(h), u(std::min(w / 320.f, h / 240.f)), top_(top) {}
+
+  int px(float v) const { return (int)(v * u + 0.5f); }
+
+  void box(int x, int y, int bw, int bh, uint32_t colour, int radius = 0) {
+    if (bw > 0 && bh > 0) g.fillRoundRect(x, y - top_, bw, bh, radius, g.color888(colour >> 16, colour >> 8, colour));
+  }
+
+  // `size` is the height of a capital letter at 240 lines. Text wider than `maxW` is cut with "..".
+  int text(const std::string& s, int x, int y, float size, uint32_t colour, textdatum_t datum = middle_left,
+           int maxW = 0) {
+    font(size);
+    std::string t = s;
+    if (maxW > 0 && g.textWidth(t.c_str()) > maxW) {
+      while (!t.empty() && g.textWidth((t + "..").c_str()) > maxW) t.pop_back();
+      t += "..";
+    }
+    g.setTextColor(g.color888(colour >> 16, colour >> 8, colour));
+    g.setTextDatum(datum);
+    g.drawString(t.c_str(), x, y - top_);
+    return g.textWidth(t.c_str());
+  }
+
+  int width(const std::string& s, float size) {
+    font(size);
+    return g.textWidth(s.c_str());
+  }
+
+  // The largest size up to `size` at which s fits in maxW.
+  float fit(const std::string& s, float size, int maxW) {
+    int tw = width(s, size);
+    return tw > maxW ? size * maxW / tw : size;
+  }
+
+  LovyanGFX& g;
+  const int w, h;
+  const float u;
+
+ private:
+  void font(float size) {
+    struct F {
+      const lgfx::GFXfont* font;
+      float cap;
+    };
+    static const F fonts[] = {{&fonts::FreeSansBold9pt7b, 13}, {&fonts::FreeSansBold12pt7b, 17},
+                              {&fonts::FreeSansBold18pt7b, 25}, {&fonts::FreeSansBold24pt7b, 33}};
+    float want = size * u;
+    const F* f = &fonts[0];
+    for (const F& c : fonts)
+      if (c.cap <= want + 0.5f) f = &c;
+    g.setFont(f->font);
+    float scale = want / f->cap;
+    g.setTextSize(scale > 0.95f && scale < 1.05f ? 1.f : scale);
+  }
+
+  int top_;
+};
+
+uint32_t phaseColour(Phase p) {
+  switch (p) {
+    case Phase::Racing: return kGreen;
+    case Phase::Grid: return kAmber;
+    case Phase::Stopped: return kRed;
+    default: return kBlue;
+  }
+}
+
+const char* phaseText(const Snapshot& s) {
+  switch (s.phase) {
+    case Phase::Racing: return "RACING";
+    case Phase::Grid: return "ON THE GRID";
+    case Phase::Stopped: return "STOPPED";
+    case Phase::Waiting: return s.clock.direction < 0 ? "STARTS IN" : "UP NEXT";
+    default: return "";
+  }
+}
+
+std::string gapText(const Row& r, bool leader) {
+  if (leader) return r.totalMs > 0 ? formatClock(r.totalMs) : "";
+  if (r.lapsDown > 0) return "+" + std::to_string(r.lapsDown) + "L";
+  return r.gapMs >= 0 ? "+" + formatLap(r.gapMs) : "";
+}
+
+int header(Canvas& c, const Frame& f) {
+  int hh = c.px(26);
+  c.box(0, 0, c.w, hh, kPanel);
+  c.box(0, 0, c.px(5), hh, phaseColour(f.data->phase));
+  int tw = f.time.empty() ? 0 : c.text(f.time, c.w - c.px(8), hh / 2, 13, kText, middle_right);
+  c.text(f.data->event, c.px(13), hh / 2, 11, kDim, middle_left, c.w - tw - c.px(30));
+  return hh;
+}
+
+int footer(Canvas& c, const Frame& f) {
+  if (f.status.empty()) return c.h;
+  int hh = c.px(22), y = c.h - hh;
+  c.box(0, y, c.w, hh, kAmber);
+  c.text(f.status, c.w / 2, y + hh / 2, 10, 0x000000, middle_center, c.w - c.px(10));
+  return y;
+}
+
+void table(Canvas& c, const std::vector<Row>& rows, int top, int bottom, int maxRows) {
+  int rowH = c.px(24);
+  int n = std::min<int>(rows.size(), std::max(1, (bottom - top) / rowH));
+  if (maxRows > 0) n = std::min(n, maxRows);
+  if (n > 0) rowH = std::min((bottom - top) / n, c.px(30));
+  bool anyLast = std::any_of(rows.begin(), rows.end(), [](const Row& r) { return r.lastMs > 0; });
+  for (int i = 0; i < n; i++) {
+    const Row& r = rows[i];
+    int y = top + i * rowH, mid = y + rowH / 2;
+    if (i % 2 == 0) c.box(0, y, c.w, rowH, kPanel);
+    c.text(std::to_string(r.pos), c.px(24), mid, 13, i == 0 ? kGreen : kText, middle_right);
+    c.text(r.name, c.px(34), mid, 12, kText, middle_left, c.w - c.px(34 + 176));
+    c.text(std::to_string(r.laps), c.w - c.px(142), mid, 13, kText, middle_right);
+    long lap = anyLast ? r.lastMs : r.bestMs;
+    if (lap > 0) c.text(formatLap(lap), c.w - c.px(74), mid, 12, anyLast ? kText : kDim, middle_right);
+    c.text(gapText(r, i == 0), c.w - c.px(6), mid, 12, kDim, middle_right);
+  }
+}
+
+int tableHead(Canvas& c, const std::vector<Row>& rows, int y) {
+  bool anyLast = std::any_of(rows.begin(), rows.end(), [](const Row& r) { return r.lastMs > 0; });
+  int mid = y + c.px(8);
+  c.text("Laps", c.w - c.px(142), mid, 9, kDim, middle_right);
+  c.text(anyLast ? "Last" : "Best", c.w - c.px(74), mid, 9, kDim, middle_right);
+  c.text("Gap", c.w - c.px(6), mid, 9, kDim, middle_right);
+  return y + c.px(17);
+}
+
+void clockView(Canvas& c, const Frame& f, int top, int bottom) {
+  int mid = (top + bottom) / 2;
+  std::string t = f.time.empty() ? "--:--" : f.time;
+  c.text(t, c.w / 2, mid - c.px(12), c.fit("00:00", 90, c.w - c.px(40)), kText, middle_center);
+  c.text(f.date, c.w / 2, bottom - c.px(24), 16, kDim, middle_center);
+}
+
+void raceBlock(Canvas& c, const RaceLabel& r, int y, float size) {
+  int maxW = c.w - c.px(24);
+  std::string main = r.className.empty() ? r.title : r.className;
+  c.text(main, c.px(12), y, size, kText, middle_left, maxW);
+  std::string sub = r.className.empty() ? r.round : r.title + (r.round.empty() ? "" : "  " + r.round);
+  c.text(sub, c.px(12), y + c.px(size / 2 + 13), 11, kDim, middle_left, maxW);
+}
+
+void nowNextView(Canvas& c, const Frame& f, int top, int bottom) {
+  const Snapshot& s = *f.data;
+  int half = (bottom - top) / 2;
+  bool racing = s.phase == Phase::Racing || s.phase == Phase::Stopped;
+  const RaceLabel& first = racing || s.next.empty() ? s.current : s.next;
+  c.text(s.phase == Phase::Waiting && s.next.empty() ? "LAST ON TRACK" : phaseText(s), c.px(12), top + c.px(18),
+         11, phaseColour(s.phase));
+  if (s.clock.known && (s.clock.direction != 0 || racing))
+    c.text(formatClock(s.clock.at(f.now)), c.w - c.px(10), top + c.px(20), 24, kText, middle_right);
+  raceBlock(c, first, top + c.px(50), 20);
+  c.box(c.px(12), top + half, c.w - c.px(24), std::max(1, c.px(1)), 0x39424Fu);
+  if (racing && !s.next.empty()) {
+    c.text("NEXT", c.px(12), top + half + c.px(18), 11, kBlue);
+    raceBlock(c, s.next, top + half + c.px(46), 18);
+  } else if (!s.lastResult.empty()) {
+    c.text("LAST RACE", c.px(12), top + half + c.px(18), 11, kBlue);
+    for (size_t i = 0; i < s.lastResult.size() && i < 3; i++)
+      c.text(std::to_string(s.lastResult[i].pos) + "  " + s.lastResult[i].name, c.px(12),
+             top + half + c.px(38 + 20 * i), 12, kText, middle_left, c.w - c.px(24));
+  }
+}
+
+void liveView(Canvas& c, const Frame& f, int top, int bottom) {
+  const Snapshot& s = *f.data;
+  int right = c.w - c.px(8);
+  int tw = 0;
+  if (s.clock.known) tw = c.text(formatClock(s.clock.at(f.now)), right, top + c.px(20), 26, phaseColour(s.phase), middle_right);
+  int maxW = right - tw - c.px(20);
+  std::string main = s.current.className.empty() ? s.current.title : s.current.className;
+  c.text(main, c.px(8), top + c.px(13), 14, kText, middle_left, maxW);
+  c.text(s.current.title + "  " + phaseText(s), c.px(8), top + c.px(31), 10, kDim, middle_left, maxW);
+  int y = top + c.px(42);
+  if (s.live.empty()) {
+    c.text("Waiting for the first lap", c.w / 2, (y + bottom) / 2, 13, kDim, middle_center);
+    return;
+  }
+  y = tableHead(c, s.live, y);
+  table(c, s.live, y, bottom, f.rows);
+}
+
+void resultView(Canvas& c, const Frame& f, int top, int bottom) {
+  const Snapshot& s = *f.data;
+  std::string name = s.lastRace.className.empty() ? s.lastRace.title : s.lastRace.className;
+  c.text("RESULT", c.px(8), top + c.px(13), 11, kGreen);
+  c.text(s.lastRace.title, c.w - c.px(8), top + c.px(13), 11, kDim, middle_right);
+  c.text(name, c.px(8), top + c.px(32), 14, kText, middle_left, c.w - c.px(16));
+  int y = tableHead(c, s.lastResult, top + c.px(42));
+  table(c, s.lastResult, y, bottom, f.rows);
+}
+
+int menuTop(int h) { return h * 34 / 240; }
+int menuRow(int h, size_t count) { return std::min<int>(h * 42 / 240, (h - menuTop(h)) / std::max<size_t>(1, count)); }
+
+}  // namespace
+
+void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
+  Canvas c(g, w, h, top);
+  c.box(0, 0, w, h, kBack);
+  int bottom = footer(c, f);
+  int y = header(c, f);
+  switch (f.view) {
+    case View::Clock: clockView(c, f, y, bottom); break;
+    case View::NowNext: nowNextView(c, f, y, bottom); break;
+    case View::Live: liveView(c, f, y, bottom); break;
+    case View::LastResult: resultView(c, f, y, bottom); break;
+  }
+}
+
+void drawMessage(LovyanGFX& g, int w, int h, int top, const std::vector<std::string>& lines) {
+  Canvas c(g, w, h, top);
+  c.box(0, 0, w, h, kBack);
+  int y = h / 2 - c.px(14 * (int)lines.size());
+  for (size_t i = 0; i < lines.size(); i++) {
+    float size = c.fit(lines[i], i == 0 ? 18 : 13, w - c.px(20));
+    c.text(lines[i], w / 2, y + c.px(i == 0 ? 0 : 8 + 26 * i), size, i == 0 ? kText : kDim, middle_center);
+  }
+}
+
+void drawMenu(LovyanGFX& g, int w, int h, int top, const std::string& title, const std::vector<MenuItem>& items) {
+  Canvas c(g, w, h, top);
+  c.box(0, 0, w, h, kBack);
+  c.text(title, c.px(10), menuTop(h) / 2, 11, kDim, middle_left, w - c.px(20));
+  int rowH = menuRow(h, items.size());
+  for (size_t i = 0; i < items.size(); i++) {
+    int y = menuTop(h) + rowH * i;
+    c.box(c.px(6), y, w - c.px(12), rowH - c.px(4), items[i].selected ? kBlue : kPanel, c.px(5));
+    c.text(items[i].text, c.px(16), y + (rowH - c.px(4)) / 2, 13, kText, middle_left, w - c.px(32));
+  }
+}
+
+int menuItemAt(int h, size_t count, int y) {
+  if (y < menuTop(h) || count == 0) return -1;
+  size_t i = (y - menuTop(h)) / menuRow(h, count);
+  return i < count ? (int)i : -1;
+}

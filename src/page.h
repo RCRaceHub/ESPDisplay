@@ -1,0 +1,86 @@
+#pragma once
+#include <pgmspace.h>
+
+static const char kPage[] PROGMEM = R"html(<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RC display settings</title>
+<style>
+:root{color-scheme:light dark}
+body{font:16px system-ui,sans-serif;max-width:34rem;margin:0 auto;padding:1rem}
+h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:2rem}
+label{display:block;margin:.8rem 0}
+input,select{font:inherit;box-sizing:border-box;width:100%;padding:.5rem;margin-top:.2rem}
+input[type=checkbox]{width:auto;margin:0 .5rem 0 0}
+button{font:inherit;padding:.5rem .9rem;margin:.2rem .3rem .2rem 0}
+small{display:block;opacity:.7}
+.row{display:flex;gap:.5rem;align-items:center;margin:.4rem 0}.row span{flex:1}
+#bar{position:sticky;bottom:0;padding:.8rem 0;background:Canvas}
+[hidden]{display:none}
+</style></head><body>
+<h1>RC display settings</h1>
+<label>Profile<select id="active"></select></label>
+<button id="add">Add a copy</button><button id="del">Delete</button>
+<div id="profile">
+<label>Name<input data-k="name" maxlength="30"></label>
+<label>Race data from<select data-k="source"><option value="rc-results">RC-Results</option><option value="rctc">RCTC</option></select></label>
+<div data-for="rc-results">
+<label>Venue number<input data-k="venueId" type="number" min="0"><small>The number after venueId= in the club's address on rc-results.com</small></label>
+<label>Meeting number<input data-k="meetingId" type="number" min="0"><small>0 finds today's meeting</small></label>
+</div>
+<div data-for="rctc">
+<label>RCTC address<input data-k="rctcUrl" placeholder="http://192.168.1.50:8080" autocapitalize="off"><small>Shown on RCTC's About page</small></label>
+<label>Event number<input data-k="eventId" type="number" min="0"><small>0 follows the event that is on</small></label>
+</div>
+<h2>Screens</h2><div id="views"></div>
+<label><input data-k="followRace" type="checkbox">Go to the live race while one is on</label>
+<label>Seconds on each screen<input data-k="dwellSec" type="number" min="3" max="600"></label>
+<label>Drivers listed<input data-k="rows" type="number" min="0" max="30"><small>0 shows as many as fit</small></label>
+<label>Brightness<input data-k="brightness" type="range" min="5" max="100"></label>
+</div>
+<h2>WiFi networks</h2><div id="nets"></div>
+<div class="row"><input id="ssid" placeholder="Network name" autocapitalize="off"><input id="pass" type="password" placeholder="Password"><button id="addnet">Add</button></div>
+<h2>Backup</h2>
+<button id="export">Download settings</button><button id="import">Load settings</button><input id="file" type="file" accept=".json" hidden>
+<small>The download leaves out WiFi passwords.</small>
+<div id="bar"><button id="save">Save</button> <span id="msg" role="status"></span></div>
+<script>
+const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
+const NAMES={'now-next':'Now and next','live':'Live race','last-result':'Last result','clock':'Clock'};
+let c;
+const p=()=>c.profiles[c.active];
+const el=(tag,text,click)=>{const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;return e};
+function row(box,text,...buttons){const r=el('div','');r.className='row';r.append(el('span',text),...buttons);box.append(r);return r}
+function labels(){
+  $('#active').replaceChildren(...c.profiles.map((q,i)=>new Option(q.name,i,false,i==c.active)));
+  all('[data-for]').forEach(d=>d.hidden=d.dataset.for!=p().source);
+}
+// Not called after typing in a field: that would replace a button in the lists while it is being clicked.
+function draw(){
+  labels();
+  $('#del').disabled=c.profiles.length<2;
+  all('[data-k]').forEach(i=>{const v=p()[i.dataset.k];i.type=='checkbox'?i.checked=v:i.value=v});
+  const box=$('#views'),on=p().views;box.replaceChildren();
+  on.forEach((v,i)=>{const up=el('button','Up',()=>{on.splice(i-1,0,...on.splice(i,1));draw()});up.disabled=!i;
+    const off=el('button','Remove',()=>{on.splice(i,1);draw()});off.disabled=on.length<2;row(box,(i+1)+'. '+NAMES[v],up,off)});
+  Object.keys(NAMES).filter(v=>!on.includes(v)).forEach(v=>row(box,NAMES[v],el('button','Add',()=>{on.push(v);draw()})));
+  const nets=$('#nets');nets.replaceChildren();
+  c.networks.forEach((n,i)=>row(nets,n.ssid,el('button','Forget',()=>{c.networks.splice(i,1);draw()})));
+}
+all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=i.type=='checkbox'?i.checked:i.type=='number'||i.type=='range'?+i.value:i.value;labels()});
+$('#active').onchange=e=>{c.active=+e.target.value;draw()};
+$('#add').onclick=()=>{c.profiles.push({...structuredClone(p()),name:p().name+' copy'});c.active=c.profiles.length-1;draw()};
+$('#del').onclick=()=>{c.profiles.splice(c.active,1);c.active=0;draw()};
+$('#addnet').onclick=()=>{const s=$('#ssid').value;if(!s)return;c.networks=c.networks.filter(n=>n.ssid!=s);
+  c.networks.push({ssid:s,password:$('#pass').value});$('#ssid').value=$('#pass').value='';draw()};
+$('#export').onclick=()=>{const a=el('a','');const copy=structuredClone(c);copy.networks.forEach(n=>delete n.password);
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));a.download='rc-display.json';a.click()};
+$('#import').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{try{const n=JSON.parse(await e.target.files[0].text());if(!n.profiles?.length)throw 0;
+  c={active:0,networks:[],...n};draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
+$('#save').onclick=async()=>{$('#msg').textContent='Saving';try{
+  const r=await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
+  if(!r.ok)throw new Error(await r.text());c=await r.json();draw();$('#msg').textContent='Saved'}
+  catch(e){$('#msg').textContent='Not saved: '+e.message}};
+fetch('/api/config').then(r=>r.json()).then(j=>{c=j;draw()}).catch(()=>$('#msg').textContent='The display did not answer');
+</script></body></html>
+)html";
