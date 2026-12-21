@@ -48,7 +48,7 @@ The display in a window, with a mock race day:
 python dev.py simulate
 ```
 
-Click for the next screen, hold the mouse button for the menu. It runs the device's own code for reading the race data, choosing the screen, drawing and touch. Its settings page and race controls open in your browser at <http://localhost:8765>. The third profile follows the real Glasgow RC page. WiFi, memory limits and the real panel can only be tested on a board.
+Click for the menu. It runs the device's own code for reading the race data, choosing the screen, drawing and touch. Its settings page and race controls open in your browser at <http://localhost:8765>. The third profile follows the real Glasgow RC page. WiFi, memory limits and the real panel can only be tested on a board.
 
 On Windows the simulator, tests and images need WSL, and the window needs Windows 11 or an up-to-date Windows 10. Once, in an administrator PowerShell, run `wsl --install`, restart, then:
 
@@ -77,7 +77,7 @@ It imitates RC-Results from saved copies of its pages, and RCTC from its API doc
 
 | Command | |
 |---|---|
-| `python dev.py test` | Tests the data reading, settings and screen rotation |
+| `python dev.py test` | Tests the data reading, settings, screen rotation and touch menu |
 | `python dev.py images` | Redraws the pictures in `docs/images` |
 
 Every screen and state has a mocked picture in [screens.md](screens.md). When you add or change one, add it to `tools/preview/main.cpp`, run `images`, and commit the pictures with the change. `settings-page.png` is a browser screenshot, so retake that by hand from the simulator's settings page.

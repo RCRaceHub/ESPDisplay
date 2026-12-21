@@ -3,17 +3,19 @@
 #include "model.h"
 
 // Decides which view is on screen: the live race while one is on, else the profile's views in turn.
+// A view chosen from the menu stays on screen until another choice.
 class Scheduler {
  public:
-  void reset(uint32_t now);
-  void tap(const Profile& p, const Snapshot& s, uint32_t now);  // next view, then hold it for a while
+  void reset(uint32_t now);  // starts the profile's views again; a chosen view stays
+  void choose(View v);
+  void automatic(uint32_t now);
+  bool isAutomatic() const { return !chosen_; }
+  bool isChosen(View v) const { return chosen_ && view_ == v; }
   View pick(const Profile& p, const Snapshot& s, uint32_t now);
 
  private:
-  static constexpr uint32_t kHoldMs = 30000;
-  View shown_ = View::Clock;
+  bool chosen_ = false;
+  View view_ = View::Clock;  // the chosen one
   size_t index_ = 0;
   uint32_t since_ = 0;
-  uint32_t holdFrom_ = 0;
-  bool holding_ = false;
 };

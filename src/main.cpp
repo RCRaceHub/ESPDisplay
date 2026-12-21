@@ -94,7 +94,7 @@ void loop() {
   uint32_t now = millis();
   int32_t x = 0, y = 0;
   bool pressed = lcd.getTouch(&x, &y);
-  if (app.touch(pressed, y, now) || now - drawnAt >= 250) {
+  if (app.touch(pressed, x, y, now) || now - drawnAt >= 250) {
     drawnAt = now;
     feed::get(data, status);
     app.draw(data, status, now);

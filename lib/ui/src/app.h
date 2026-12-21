@@ -23,17 +23,24 @@ class App {
 
   bool begin();  // false when there isn't enough memory
   void message(const std::vector<std::string>& lines);
-  void welcome(uint32_t now) { welcomeUntil_ = now + 6000; }
+  void welcome(uint32_t now) {
+    welcoming_ = true;
+    welcomeUntil_ = now + 6000;
+  }
   void setConfig(const Config& c, uint32_t now);
   // Call often. True when something changed and the screen should be drawn at once.
-  bool touch(bool pressed, int y, uint32_t now);
+  bool touch(bool pressed, int x, int y, uint32_t now);
   void draw(const Snapshot& data, const std::string& status, uint32_t now);
 
  private:
+  enum class Page { None, Views, Settings };  // of the menu
+
   template <class Draw>
   void show(Draw draw);
-  std::vector<MenuItem> menuItems() const;
-  void choose(int item);
+  Menu menu() const;
+  void open(Page page, uint32_t now);
+  void chooseView(int item, uint32_t now);
+  void chooseSetting(int item, uint32_t now);
 
   LovyanGFX& lcd_;
   LGFX_Sprite band_;
@@ -41,12 +48,14 @@ class App {
   Config config_;
   Scheduler scheduler_;
   Snapshot data_;
-  bool menuOpen_ = false;
-  uint32_t menuAt_ = 0;
+  Page page_ = Page::None;
+  uint32_t openedAt_ = 0;
+  bool welcoming_ = false;
   uint32_t welcomeUntil_ = 0;
   bool down_ = false;
-  bool used_ = false;
-  uint32_t downAt_ = 0;
+  bool ignored_ = false;  // this press came too soon after the last tap
+  uint32_t tappedAt_ = 0;
   uint32_t lastSeen_ = 0;
+  int lastX_ = 0;
   int lastY_ = 0;
 };

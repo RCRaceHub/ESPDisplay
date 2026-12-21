@@ -148,7 +148,7 @@ int window(bool* open) {
     }
     int32_t x = 0, y = 0;
     bool pressed = lcd.getTouch(&x, &y);
-    if (!app.touch(pressed, y, now()) && now() - drawnAt < 250) continue;
+    if (!app.touch(pressed, x, y, now()) && now() - drawnAt < 250) continue;
     drawnAt = now();
     Snapshot data;
     std::string text;
