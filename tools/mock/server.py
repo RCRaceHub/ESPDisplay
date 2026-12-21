@@ -70,14 +70,17 @@ class Handler(BaseHTTPRequestHandler):
             if self.settings and url.path == "/settings":
                 return self.send((ROOT / "src/page.h").read_text("utf-8").split('R"html(')[1].split(')html"')[0])
             if self.settings and url.path == "/api/config":
-                config = json.loads(self.settings.read_text("utf-8"))
-                for n in config.get("networks", []):
-                    n.pop("password", None)
-                return self.send(config)
+                return self.send(self.shown_settings())
             if day.offline():
                 self.close_connection = True
                 return self.connection.shutdown(socket.SHUT_RDWR)
             self.send(self.race_data(url.path, query))
+
+    def shown_settings(self):
+        config = json.loads(self.settings.read_text("utf-8"))
+        for n in config.get("networks", []):
+            n.pop("password", None)
+        return config
 
     def race_data(self, path, query):
         day = self.day
@@ -113,7 +116,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self.send("That isn't a settings file", code=400)
         self.settings.write_bytes(body)  # the simulator sees the change and loads it
-        self.send(body, "application/json")
+        self.send(self.shown_settings())
 
 
 def serve(port, day, settings=None, host="0.0.0.0"):

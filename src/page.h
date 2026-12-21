@@ -60,7 +60,8 @@ function complete(n){
   const active=n.profiles[n.active]?n.active:0;
   const {brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours}=n.display??{};
   return {version:2,display:{brightness,upsideDown,invertColours},networks:n.networks??[],active,
-    profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;return r})};
+    profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;
+      r.views=Array.isArray(r.views)?r.views.filter(v=>NAMES[v]):[];if(!r.views.length)r.views=[...PROFILE.views];return r})};
 }
 const p=()=>c.profiles[c.active];
 const el=(tag,text,click)=>{const e=document.createElement(tag);e.textContent=text;if(click)e.onclick=click;return e};
@@ -94,15 +95,17 @@ $('#addnet').onclick=()=>{const s=$('#ssid').value;if(!s)return;c.networks=c.net
 $('#export').onclick=()=>{const a=el('a','');const copy=structuredClone(c);copy.networks.forEach(n=>delete n.password);
   a.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));a.download='rc-display.json';a.click()};
 $('#import').onclick=()=>$('#file').click();
-$('#file').onchange=async e=>{try{c=complete(JSON.parse(await e.target.files[0].text()));draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
+$('#file').onchange=async e=>{try{const n=complete(JSON.parse(await e.target.files[0].text()));
+  // The display's own networks stay, or it could lose the WiFi it is on. Forget removes them.
+  n.networks=[...c.networks.filter(o=>!n.networks.some(m=>m.ssid==o.ssid)),...n.networks];c=n;draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
 async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}
-async function load(){seen=await current();c=complete(JSON.parse(seen));draw()}
+function use(text){seen=text;c=complete(JSON.parse(text));draw()}
 $('#save').onclick=async()=>{$('#msg').textContent='Saving';try{
   const now=await current();
   if(now!=seen){seen=now;throw Error('the settings were changed on the display. Reload the page to see them, or press Save again to replace them.')}
   const r=await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
-  if(!r.ok)throw new Error(await r.text());await load();$('#msg').textContent='Saved'}
+  if(!r.ok)throw new Error(await r.text());use(await r.text());$('#msg').textContent='Saved'}
   catch(e){$('#msg').textContent='Not saved: '+e.message}};
-load().catch(()=>$('#msg').textContent='The display did not answer');
+current().then(use).catch(()=>$('#msg').textContent='The display did not answer');
 </script></body></html>
 )html";

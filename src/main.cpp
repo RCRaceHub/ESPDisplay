@@ -97,7 +97,7 @@ void loop() {
   if (app.touch(pressed, x, y, now) || now - drawnAt >= 250) {
     drawnAt = now;
     feed::get(data, status);
-    app.draw(data, status, now);
+    app.draw(data, status, millis());  // later than `now` when a tap has just saved a setting
   }
   delay(5);
 }

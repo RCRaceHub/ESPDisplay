@@ -2,7 +2,9 @@
 
 Everything you can change is in one JSON file, kept on the display. The touch menu, the settings page and **Backup** all work on this same file. [example-settings.json](example-settings.json) is a complete one.
 
-To write or edit one on a computer, start from the example or from **Download settings**, then use **Load settings** and **Save** on the settings page. Anything you leave out gets its default, and numbers out of range are moved into range.
+To write or edit one on a computer, start from the example or from **Download settings**, then use **Load settings** and **Save** on the settings page. It needs at least one profile. Any other setting you leave out gets its default, and numbers out of range are moved into range.
+
+Loading a file replaces the profiles and display settings. WiFi networks are only added, so the display doesn't lose the one it is on.
 
 | | Default | Where it can be changed | |
 |---|---|---|---|

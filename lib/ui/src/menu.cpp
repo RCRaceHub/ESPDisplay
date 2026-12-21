@@ -59,7 +59,7 @@ Menu screens(const Profile& p) {
   }
   m.items.push_back({"Go to live race", Action::ToggleFollowRace, 0, onOff(p.followRace)});
   m.items.push_back({"Change after", Action::NextDwell, 0, std::to_string(p.dwellSec) + "s"});
-  m.items.push_back({"Drivers listed", Action::NextRows, 0, p.rows ? std::to_string(p.rows) : "All"});
+  m.items.push_back({"Drivers listed", Action::NextRows, 0, p.rows ? std::to_string(p.rows) : "Fit"});
   m.items.push_back(link("Back", Page::Settings));
   return m;
 }
