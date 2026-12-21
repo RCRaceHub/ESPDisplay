@@ -1,6 +1,6 @@
 # ESPDisplay
 
-[![Build](https://github.com/RCRaceHub/ESPDisplay/actions/workflows/build.yml/badge.svg)](https://github.com/RCRaceHub/ESPDisplay/actions/workflows/build.yml)
+[![Tests](https://github.com/RCRaceHub/ESPDisplay/actions/workflows/tests.yml/badge.svg)](https://github.com/RCRaceHub/ESPDisplay/actions/workflows/tests.yml)
 
 A small ESP32 screen for an RC car stand. It shows what is happening at the race meeting: the live race, what's next, the last result and the time.
 
@@ -30,9 +30,10 @@ Then follow the screen to set up WiFi. No board yet? `python dev.py simulate` ru
 
 ## Documentation
 
-- **[User guide](docs/user-guide.md)**: choosing a board, setting up, settings, and fixing problems
-- **[Screens](docs/screens.md)**: a picture of everything it can show
-- **[Developer guide](docs/development.md)**: building and deploying from your PC, the simulator, the mock race day, and how the code fits together
+**[Read the manual](https://rcracehub.github.io/ESPDisplay/)**, or its pages here:
+
+- User manual: [getting started](docs/manual/getting-started.md), [using it](docs/manual/using.md), [every screen](docs/manual/screens.md), [settings](docs/manual/settings.md), [fixing problems](docs/manual/troubleshooting.md)
+- Developer guide: [set up your PC](docs/developer/local-setup.md), [simulator and mock race day](docs/developer/simulator.md), [making a change](docs/developer/making-changes.md), [automated tests](docs/developer/testing.md), [how it fits together](docs/developer/architecture.md)
 
 ## Licence
 

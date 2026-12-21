@@ -1,0 +1,24 @@
+# Fixing problems
+
+| What you see | Try |
+|---|---|
+| Nothing at all | A different cable, USB-A at the power end. If the computer sees the board but the screen stays dark, run `python dev.py monitor`, press the board's reset button and look for "Screen not recognised" |
+| Colours like a photo negative | Tick **Invert the colours** in the settings |
+| Touches land in the wrong place | Please open an issue with the board's exact name and which corner you touched |
+| WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
+| `rc-display.local` doesn't open | Use the address shown in the menu |
+| No meeting on RC-Results today | The club has nothing listed under today's date yet. It checks every 2 minutes |
+| RC-Results not reachable | The WiFi has no internet, or the site is down |
+| Can't read the RC-Results page | The site has changed, and the firmware needs updating |
+| RCTC not reachable | Check the address, that the display is on the same network as the laptop, and that the laptop's firewall allows port 8080. Some venue WiFi stops devices talking to each other |
+| No clock | The time comes from the internet, or from the race data if there is none |
+
+## Limits
+
+- RC-Results has no public feed for other devices, so the display reads its web pages: the live page every 5 seconds.
+- RC-Results doesn't give last-lap times, so its live screen shows best laps. RCTC's shows last laps.
+- RCTC can change the addresses the display uses between its versions.
+
+## Still stuck?
+
+[Open an issue](https://github.com/RCRaceHub/ESPDisplay/issues) with the board's exact name, which USB sockets it has, and a photo of the screen.

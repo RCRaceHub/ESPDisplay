@@ -73,10 +73,8 @@ def erase(args):
 
 def make(target, args):
     """The tests, images and simulator are built with a normal C++ compiler; on Windows that means inside WSL."""
-    if not (ROOT / ".pio/libdeps/cyd/ArduinoJson").exists():
-        pio("pkg", "install")
     if WINDOWS and not shutil.which("wsl"):
-        sys.exit("On Windows this needs WSL. See docs/development.md")
+        sys.exit("On Windows this needs WSL. See docs/developer/simulator.md")
     run(*(["wsl", "-e"] if WINDOWS else []), "make", "-j4", target)
 
 
@@ -96,6 +94,14 @@ def mock(args):
     run(sys.executable, ROOT / "tools/mock/server.py")
 
 
+def manual(args):
+    if not PIO.exists():
+        sys.exit("Run setup first: python dev.py setup")
+    python = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
+    run(python, "-m", "pip", "install", "-q", "-r", ROOT / "docs/requirements.txt")
+    run(python, "-m", "mkdocs", "serve", "--open")
+
+
 COMMANDS = [
     (setup, "install the build tools into this folder (once)"),
     (build, "compile the firmware"),
@@ -107,6 +113,7 @@ COMMANDS = [
     (mock, "run only the mock race day, for a real board to follow"),
     (test, "test the data reading and settings code on this computer"),
     (images, "redraw the mocked screens in docs/images"),
+    (manual, "open the manual in a browser, updating as you edit it"),
 ]
 
 

@@ -1,19 +1,27 @@
 # Host-side tests and screen previews. The firmware itself is built with PlatformIO.
 CXX ?= g++
-JSON ?= .pio/libdeps/cyd/ArduinoJson/src
+JSON = build/libs/ArduinoJson/src
 CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core/src -Ilib/ui/src -isystem $(JSON)
 CORE = $(wildcard lib/core/src/*.cpp)
+
+# The list of LovyanGFX files below is read when make starts, so its libraries must be there by then.
+ifeq ($(wildcard build/libs/ready),)
+$(info $(shell python3 tools/fetch_libs.py))
+endif
+build/libs/ready: platformio.ini
+	python3 tools/fetch_libs.py
 
 .PHONY: test
 test: build/test_core
 	./build/test_core
+	python3 -m unittest discover -s test/mock
 
-build/test_core: test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
+build/test_core: build/libs/ready test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DFIXTURES='"test/host/fixtures"' -o $@ test/host/test_core.cpp $(CORE)
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
-LGFX ?= .pio/libdeps/cyd/LovyanGFX/src
+LGFX = build/libs/LovyanGFX/src
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \
 	$(LGFX)/lgfx/v1/*.cpp $(LGFX)/lgfx/v1/panel/*.cpp \
 	$(LGFX)/lgfx/v1/touch/*.cpp $(LGFX)/lgfx/v1/platforms/sdl/*.cpp)
