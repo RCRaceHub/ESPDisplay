@@ -48,8 +48,8 @@ The current choice is blue. Tap **Close** to leave the menu without changing any
 | RCTC address | On RCTC's About page, such as `http://192.168.1.50:8080`. Give the laptop a fixed address so it doesn't change |
 | Event number | RCTC: 0 follows the event that is on |
 | Screens | Which screens **Automatic** steps through, and in what order |
-| Go to the live race while one is on | Turn off to keep stepping through your screens |
-| Seconds on each screen | 3 to 600 |
+| Go to the live race while one is on | For **Automatic**. Turn off to keep stepping through your screens |
+| Seconds on each screen | For **Automatic**: 3 to 600 |
 | Drivers listed | 0 shows as many as fit |
 | Brightness | Saved per profile |
 | Invert the colours, Turn the picture upside down | For the whole display, not one profile |

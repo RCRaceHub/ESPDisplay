@@ -84,7 +84,9 @@ const char* phaseText(const Snapshot& s) {
     case Phase::Racing: return "RACING";
     case Phase::Grid: return "ON THE GRID";
     case Phase::Stopped: return "STOPPED";
-    case Phase::Waiting: return s.clock.direction < 0 ? "STARTS IN" : "UP NEXT";
+    case Phase::Waiting:
+      if (s.next.empty()) return "LAST ON TRACK";
+      return s.clock.direction < 0 ? "STARTS IN" : "UP NEXT";
     default: return "";
   }
 }
@@ -165,8 +167,7 @@ void nowNextView(Canvas& c, const Frame& f, int top, int bottom) {
   int half = (bottom - top) / 2;
   bool racing = s.phase == Phase::Racing || s.phase == Phase::Stopped;
   const RaceLabel& first = racing || s.next.empty() ? s.current : s.next;
-  c.text(s.phase == Phase::Waiting && s.next.empty() ? "LAST ON TRACK" : phaseText(s), c.px(12), top + c.px(18),
-         11, phaseColour(s.phase));
+  c.text(phaseText(s), c.px(12), top + c.px(18), 11, phaseColour(s.phase));
   if (s.clock.known && (s.clock.direction != 0 || racing))
     c.text(formatClock(s.clock.at(f.now)), c.w - c.px(10), top + c.px(20), 24, kText, middle_right);
   raceBlock(c, first, top + c.px(50), 20);
@@ -260,6 +261,37 @@ void drawMenu(LovyanGFX& g, int w, int h, int top, const Menu& menu) {
   }
 }
 
+const std::vector<View>& menuViews() {
+  static const std::vector<View> views = {View::Live, View::NowNext, View::LastResult, View::Clock};
+  return views;
+}
+
+static const char* viewName(View v) {
+  switch (v) {
+    case View::Live: return "Live race";
+    case View::NowNext: return "Now and next";
+    case View::LastResult: return "Last result";
+    case View::Clock: return "Clock";
+  }
+  return "";
+}
+
+Menu viewMenu(const Scheduler& s) {
+  Menu m{"Choose a screen", 2, {}};
+  for (View v : menuViews()) m.items.push_back({viewName(v), s.isChosen(v)});
+  m.items.push_back({"Automatic", s.isAutomatic()});
+  m.items.push_back({"Settings", false});
+  return m;
+}
+
+Menu settingsMenu(const std::string& address, const std::string& network, const Config& c) {
+  Menu m{address + "  on " + network, 1, {}};
+  for (size_t i = 0; i < c.profiles.size(); i++) m.items.push_back({c.profiles[i].name, i == c.active});
+  m.items.push_back({"WiFi setup", false});
+  m.items.push_back({"Back", false});
+  return m;
+}
+
 std::vector<std::string> connectingLines() { return {"Connecting", "Looking for a saved WiFi network"}; }
 
 std::vector<std::string> setupLines(const std::string& portalName) {
@@ -272,6 +304,8 @@ std::vector<std::string> connectedLines(const std::string& address) {
 
 int menuItemAt(int w, int h, const Menu& menu, int x, int y) {
   if (x < 0 || x >= w || y < menuTop(h)) return -1;
-  size_t i = (y - menuTop(h)) / menuRowHeight(h, menu) * menu.columns + x * menu.columns / w;
+  int row = (y - menuTop(h)) / menuRowHeight(h, menu);
+  if (menu.columns > 1) row = std::min(row, menuRows(menu) - 1);  // the odd lines left at the bottom
+  size_t i = row * menu.columns + x * menu.columns / w;
   return i < menu.items.size() ? (int)i : -1;
 }

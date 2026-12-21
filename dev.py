@@ -82,6 +82,7 @@ def make(target, args):
 
 def test(args):
     make("test", args)
+    make("test-app", args)
 
 
 def images(args):
@@ -105,7 +106,7 @@ COMMANDS = [
     (erase, "wipe the board, including its saved settings"),
     (simulate, "run the display in a window on this computer, with a mock race day"),
     (mock, "run only the mock race day, for a real board to follow"),
-    (test, "test the data reading and settings code on this computer"),
+    (test, "test the data reading, settings and touch menu on this computer"),
     (images, "redraw the mocked screens in docs/images"),
 ]
 

@@ -38,6 +38,15 @@ build/preview_views: tools/preview/main.cpp $(wildcard lib/ui/src/*) $(CORE) $(L
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ tools/preview/main.cpp \
 		lib/ui/src/views.cpp $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
+# Taps through the menu on a screen in memory.
+.PHONY: test-app
+test-app: build/test_app
+	./build/test_app
+
+build/test_app: test/host/test_app.cpp $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -o $@ test/host/test_app.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
+		$(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
+
 # The display in a window, with a mock race day. Also needs libcurl4-openssl-dev.
 .PHONY: simulate check-sources
 simulate: build/simulator

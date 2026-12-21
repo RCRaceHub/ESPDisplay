@@ -16,6 +16,12 @@ Mocked images of everything the display can show, at the Cheap Yellow Display's 
 |---|---|---|
 | ![Before the first lap](images/live-no-laps.png) | ![Last result](images/last-result.png) | ![Clock](images/clock.png) |
 
+Kept on screen after the race ends:
+
+| Live race, finished |
+|---|
+| ![Live race, finished](images/live-finished.png) |
+
 Chosen from the menu before there is anything to show:
 
 | No race on | No races yet | No results yet |

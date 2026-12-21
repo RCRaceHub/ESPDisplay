@@ -74,6 +74,7 @@ static void screens(int w, int h) {
   view("now-next-waiting", View::NowNext, waiting);
   view("last-result", View::LastResult, racing);
   view("clock", View::Clock, waiting);
+  view("live-finished", View::Live, rcResults("live-finished.html"));
   view("live-none", View::Live, nothing);
   view("now-next-none", View::NowNext, nothing);
   view("last-result-none", View::LastResult, nothing);
@@ -91,20 +92,14 @@ static void screens(int w, int h) {
   message("wifi-setup", setupLines("RC-Display-Setup"));
   message("wifi-connecting", connectingLines());
   message("wifi-connected", connectedLines("http://192.168.1.77"));
-  // The menus are built in lib/ui/src/app.cpp.
   auto menu = [&](const char* name, const Menu& m) {
     save(name, w, h, [&](LovyanGFX& g, int top) { drawMenu(g, w, h, top, m); });
   };
-  auto views = [](int chosen) {
-    Menu m{"Choose a screen", 2, {}};
-    for (const char* name : {"Live race", "Now and next", "Last result", "Clock", "Automatic", "Settings"})
-      m.items.push_back({name, (int)m.items.size() == chosen});
-    return m;
-  };
-  menu("menu", views(4));
-  menu("menu-chosen", views(0));
-  menu("menu-settings", {"http://192.168.1.77  on Track WiFi", 1,
-                         {{"Glasgow RC", true}, {"RCTC", false}, {"WiFi setup", false}, {"Back", false}}});
+  Scheduler scheduler;
+  menu("menu", viewMenu(scheduler));
+  scheduler.choose(View::Live);
+  menu("menu-chosen", viewMenu(scheduler));
+  menu("menu-settings", settingsMenu("http://192.168.1.77", "Track WiFi", defaultConfig()));
 }
 
 int main() {

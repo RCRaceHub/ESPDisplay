@@ -77,7 +77,7 @@ It imitates RC-Results from saved copies of its pages, and RCTC from its API doc
 
 | Command | |
 |---|---|
-| `python dev.py test` | Tests the data reading, settings and screen rotation |
+| `python dev.py test` | Tests the data reading, settings, screen rotation and touch menu |
 | `python dev.py images` | Redraws the pictures in `docs/images` |
 
 Every screen and state has a mocked picture in [screens.md](screens.md). When you add or change one, add it to `tools/preview/main.cpp`, run `images`, and commit the pictures with the change. `settings-page.png` is a browser screenshot, so retake that by hand from the simulator's settings page.

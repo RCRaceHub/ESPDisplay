@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "model.h"
+#include "scheduler.h"
 
 // Everything needed to draw one frame. The views hold no state, so the same frame can be drawn in
 // horizontal bands: the Cheap Yellow Display has too little memory for a full-screen buffer.
@@ -28,6 +29,12 @@ struct Menu {
   int columns = 1;
   std::vector<MenuItem> items;
 };
+
+// The views in the order of the menu, which has Automatic and Settings after them.
+const std::vector<View>& menuViews();
+Menu viewMenu(const Scheduler& s);
+// The profiles, then WiFi setup and Back.
+Menu settingsMenu(const std::string& address, const std::string& network, const Config& c);
 
 // Draws the part of a w x h screen that starts at line `top` into g.
 void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f);
