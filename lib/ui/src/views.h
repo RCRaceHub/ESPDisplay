@@ -28,5 +28,9 @@ void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f);
 // A few centred lines, the first one large.
 void drawMessage(LovyanGFX& g, int w, int h, int top, const std::vector<std::string>& lines);
 void drawMenu(LovyanGFX& g, int w, int h, int top, const std::string& title, const std::vector<MenuItem>& items);
+// What the start-up screens say. Kept here so the images in docs/images show the real words.
+std::vector<std::string> connectingLines();
+std::vector<std::string> setupLines(const std::string& portalName);
+std::vector<std::string> connectedLines(const std::string& address);
 // The menu item at y, or -1.
 int menuItemAt(int h, size_t count, int y);

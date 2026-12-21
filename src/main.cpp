@@ -59,13 +59,13 @@ static void connectWifi() {
   WiFi.setHostname(kHostName);
   bool asked = store::takeSetupRequest();
   if (!asked && !config.networks.empty()) {
-    showMessage({"Connecting", "Looking for a saved WiFi network"});
+    showMessage(connectingLines());
     WiFiMulti multi;
     for (auto& n : config.networks) multi.addAP(n.ssid.c_str(), n.password.c_str());
     for (uint32_t start = millis(); millis() - start < 20000;)
       if (multi.run(10000) == WL_CONNECTED) return;
   }
-  showMessage({"WiFi setup", "On your phone, join", kPortalName, "then pick your WiFi"});
+  showMessage(setupLines(kPortalName));
   WiFiManager portal;
   portal.setTitle("RC display");
   // With networks saved, try them again after a while: the router may just have been slow to start.
@@ -141,7 +141,7 @@ static void draw(uint32_t now) {
     return;
   }
   if (now < welcomeUntil) {
-    showMessage({"Connected", "Change the settings at", address(), "Hold the screen for the menu"});
+    showMessage(connectedLines(address()));
     return;
   }
   Frame f;

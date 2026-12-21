@@ -245,6 +245,16 @@ void drawMenu(LovyanGFX& g, int w, int h, int top, const std::string& title, con
   }
 }
 
+std::vector<std::string> connectingLines() { return {"Connecting", "Looking for a saved WiFi network"}; }
+
+std::vector<std::string> setupLines(const std::string& portalName) {
+  return {"WiFi setup", "On your phone, join", portalName, "then pick your WiFi"};
+}
+
+std::vector<std::string> connectedLines(const std::string& address) {
+  return {"Connected", "Change the settings at", address, "Hold the screen for the menu"};
+}
+
 int menuItemAt(int h, size_t count, int y) {
   if (y < menuTop(h) || count == 0) return -1;
   size_t i = (y - menuTop(h)) / menuRow(h, count);

@@ -4,7 +4,9 @@ Firmware for a small ESP32 screen that sits on an RC car stand and shows what is
 
 | Live race | Now and next | Last result |
 |---|---|---|
-| ![Live race](docs/images/live-rc-results.png) | ![Now and next](docs/images/now-next-waiting.png) | ![Last result](docs/images/last-result.png) |
+| ![Live race](docs/images/live-racing.png) | ![Now and next](docs/images/now-next-waiting.png) | ![Last result](docs/images/last-result.png) |
+
+[Every screen, including the menu, WiFi setup and errors](docs/screens.md)
 
 It reads from either of two places, chosen per profile:
 
@@ -55,8 +57,10 @@ src         the device: display, touch, WiFi, fetching, settings page
 ```bash
 pio run          # build the firmware
 make test        # test lib/core on a PC (after pio run or pio pkg install has fetched the libraries)
-make preview     # draw every screen to build/preview/*.png (needs libsdl2-dev)
+make images      # draw every screen into docs/images (needs libsdl2-dev)
 ```
+
+Every screen and state has a mocked image in [docs/screens.md](docs/screens.md). When you add or change one, add it to `tools/preview/main.cpp`, run `make images` and commit the images with the change; the build fails if they are out of date.
 
 To add a board, define `Display` for it in `src/board.h` and add an environment to `platformio.ini`.
 

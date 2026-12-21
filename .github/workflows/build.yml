@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7  # older versions cannot check out a SHA-256 repository
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -21,12 +21,17 @@ jobs:
       - run: pio run
       - run: make test
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
-      - run: make -j4 preview
+      - run: make -j4 images
+      - name: Check that the images in the docs match the screens
+        run: git add -N docs/images && git diff --exit-code --stat -- docs/images
       - uses: actions/upload-artifact@v4
         with:
           name: firmware
           path: .pio/build/cyd/firmware.factory.bin
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: screens
-          path: build/preview
+          path: |
+            docs/images
+            build/preview
