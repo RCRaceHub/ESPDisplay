@@ -25,10 +25,17 @@ To use it at the track, add the track's WiFi or your phone hotspot on the settin
 
 ## Using it
 
-- **Tap** for the next screen. It stays for 30 seconds, then carries on by itself.
-- **Hold** for the menu: switch profile, or set up another WiFi network.
+Tap anywhere for the menu, then tap what you want to see:
 
-It goes to the live race when one is on the grid or running. The rest of the time it steps through the screens you chose. [All the screens](screens.md) are shown with pictures.
+| | |
+|---|---|
+| Live race, Now and next, Last result, Clock | Shows that screen and stays on it, even when a race starts |
+| Automatic | Goes to the live race when one is on the grid or running. The rest of the time it steps through the screens you picked in the settings. This is how it starts each time it is switched on |
+| Settings | Switch profile, set up another WiFi network, or see the settings page's address |
+
+The current choice is blue. Tap **Close** to leave the menu without changing anything; it closes by itself after 20 seconds.
+
+[All the screens](screens.md) are shown with pictures.
 
 ## Settings
 
@@ -40,7 +47,7 @@ It goes to the live race when one is on the grid or running. The rest of the tim
 | Test address | RC-Results: leave empty. Only for the [mock race day](development.md#mock-race-day) |
 | RCTC address | On RCTC's About page, such as `http://192.168.1.50:8080`. Give the laptop a fixed address so it doesn't change |
 | Event number | RCTC: 0 follows the event that is on |
-| Screens | Which screens to step through, and in what order |
+| Screens | Which screens **Automatic** steps through, and in what order |
 | Go to the live race while one is on | Turn off to keep stepping through your screens |
 | Seconds on each screen | 3 to 600 |
 | Drivers listed | 0 shows as many as fit |
@@ -59,7 +66,7 @@ Anyone on the same WiFi can open the settings page and change things. It never s
 | Colours like a photo negative | Tick **Invert the colours** in the settings |
 | Touches land in the wrong place | Please open an issue with the board's exact name and which corner you touched |
 | WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
-| `rc-display.local` doesn't open | Use the address shown in the menu |
+| `rc-display.local` doesn't open | Tap the screen, then **Settings**, and use the address at the top |
 | No meeting on RC-Results today | The club has nothing listed under today's date yet. It checks every 2 minutes |
 | RC-Results not reachable | The WiFi has no internet, or the site is down |
 | Can't read the RC-Results page | The site has changed, and the firmware needs updating |
