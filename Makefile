@@ -1,40 +1,54 @@
 # Host-side tests and screen previews. The firmware itself is built with PlatformIO.
 CXX ?= g++
-JSON ?= .pio/libdeps/cyd/ArduinoJson/src
+
+# Each library version has its own folder, for its files and for what is compiled from it, and
+# LIBS_CHANGED is touched when a version changes, so nothing is built from a mixture.
+LIBS := $(shell python3 tools/fetch_libs.py)
+ifneq ($(.SHELLSTATUS),0)
+$(error Could not fetch the libraries. Check the internet connection)
+endif
+LIBS_CHANGED = build/libs/current
+$(shell echo '$(LIBS)' | cmp -s - $(LIBS_CHANGED) || echo '$(LIBS)' > $(LIBS_CHANGED))
+
+JSON = build/libs/$(filter ArduinoJson-%,$(LIBS))/src
+LGFX_NAME = $(filter LovyanGFX-%,$(LIBS))
+LGFX = build/libs/$(LGFX_NAME)/src
 CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core/src -Ilib/ui/src -isystem $(JSON)
 CORE = $(wildcard lib/core/src/*.cpp)
 
 .PHONY: test
 test: build/test_core
 	./build/test_core
+	python3 -m unittest discover -s test/mock
 
-build/test_core: test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
+build/test_core: $(LIBS_CHANGED) test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DFIXTURES='"test/host/fixtures"' -o $@ test/host/test_core.cpp $(CORE)
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
-LGFX ?= .pio/libdeps/cyd/LovyanGFX/src
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \
 	$(LGFX)/lgfx/v1/*.cpp $(LGFX)/lgfx/v1/panel/*.cpp \
 	$(LGFX)/lgfx/v1/touch/*.cpp $(LGFX)/lgfx/v1/platforms/sdl/*.cpp)
-LGFX_OBJ = $(patsubst $(LGFX)/%,build/lgfx/%.o,$(LGFX_SRC))
+LGFX_OBJ = $(patsubst $(LGFX)/%,build/$(LGFX_NAME)/%.o,$(LGFX_SRC))
 LGFX_FLAGS = -DLGFX_SDL -isystem $(LGFX) $(shell sdl2-config --cflags)
 
 # Draws every screen into docs/images. Commit the result with any change to a screen.
+BY_HAND = docs/images/settings-page.png docs/images/mock-controls.png
 .PHONY: images
 images: build/preview_views
 	@mkdir -p build/preview docs/images
+	rm -f $(filter-out $(BY_HAND),$(wildcard docs/images/*.png))
 	./build/preview_views
 
-build/lgfx/%.c.o: $(LGFX)/%.c
+build/$(LGFX_NAME)/%.c.o: $(LGFX)/%.c
 	@mkdir -p $(@D)
 	$(CC) -O1 -w $(LGFX_FLAGS) -c $< -o $@
 
-build/lgfx/%.cpp.o: $(LGFX)/%.cpp
+build/$(LGFX_NAME)/%.cpp.o: $(LGFX)/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -std=gnu++17 -O1 -w $(LGFX_FLAGS) -c $< -o $@
 
-build/preview_views: tools/preview/main.cpp $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
+build/preview_views: $(LIBS_CHANGED) tools/preview/main.cpp $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ tools/preview/main.cpp \
 		lib/ui/src/views.cpp $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
@@ -43,7 +57,7 @@ build/preview_views: tools/preview/main.cpp $(wildcard lib/ui/src/*) $(CORE) $(L
 test-app: build/test_app
 	./build/test_app
 
-build/test_app: test/host/test_app.cpp $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+build/test_app: $(LIBS_CHANGED) test/host/test_app.cpp $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -o $@ test/host/test_app.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
 		$(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
@@ -56,6 +70,6 @@ simulate: build/simulator
 check-sources: build/simulator
 	python3 tools/simulator/run.py --check
 
-build/simulator: tools/simulator/main.cpp $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+build/simulator: $(LIBS_CHANGED) tools/simulator/main.cpp $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -o $@ tools/simulator/main.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
 		$(LGFX_OBJ) $(shell sdl2-config --libs) -lcurl -lpthread

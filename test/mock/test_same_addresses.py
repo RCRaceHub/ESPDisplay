@@ -1,0 +1,21 @@
+"""The settings page test runs against tools/mock/server.py, so its addresses must match the device's."""
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class SameAddressesTest(unittest.TestCase):
+    def test_the_device_serves_what_the_page_asks_for(self):
+        device = set(re.findall(r'server\.on\("([^"]+)", HTTP_(\w+)', (ROOT / "src/web.cpp").read_text("utf-8")))
+        page = (ROOT / "src/page.h").read_text("utf-8")
+        asked = {(url, (re.search(r"method:'(\w+)'", rest) or [None, "GET"])[1])
+                 for url, rest in re.findall(r"fetch\('([^']+)'([^\n]*)", page)}
+        self.assertEqual(asked, {("/api/config", "GET"), ("/api/config", "PUT")})
+        self.assertLessEqual(asked | {("/", "GET")}, device)
+
+
+if __name__ == "__main__":
+    unittest.main()

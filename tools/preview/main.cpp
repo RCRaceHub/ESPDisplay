@@ -1,6 +1,6 @@
 // Draws every view to PNG files with the same code the device runs, so a layout can be checked
 // without the hardware. Run with: make images
-// Every screen and state the device can show belongs here; docs/screens.md shows the results.
+// Every screen and state the device can show belongs here; docs/manual/screens.md shows the results.
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
