@@ -1,0 +1,69 @@
+"""The mock race day as RC-Results.com pages, with the same markup as the pages in test/host/fixtures."""
+
+import time
+from html import escape
+
+VENUE, MEETING = 1, 2
+
+
+def _page(body):
+    return ('<!DOCTYPE html>\n<html lang="en-gb">\n<head><title>RC-Results</title></head>\n<body>\n'
+            '<div class="container body-content">\n' + body + '\n<hr /><footer><p>Mock race day</p></footer>\n</div></body></html>')
+
+
+def _table(rows, live):
+    names = ["Pos", "Car", "Driver", "Result", "Best6", "Best"] + (["Predicted"] if live else [])
+    head = "".join(f'<th scope="col">\n{n}            </th>\n' for n in names)
+    body = ""
+    for pos, r in enumerate(rows, 1):
+        result = f'{r["laps"]} / {r["total"]:.2f}'
+        cells = [pos, r["car"], escape(r["name"], quote=True)]
+        times = [result, f'{r["best6"]:.2f}', f'{r["best"]:.2f}'] + ([result] if live else [])
+        body += "<tr>\n" + "".join(f"<td>{c}</td>\n" for c in cells)
+        body += "".join(f'<td class="text-right">{t}</td>\n' for t in times) + "</tr>\n"
+    return f"<div>\n<table>\n<thead>\n<tr>\n{head}</tr>\n</thead>\n<tbody>\n{body}</tbody>\n</table>\n</div>"
+
+
+def _name(race):
+    return race.class_name + (f" - {race.final} Final" if race.final else "")
+
+
+def _heading():
+    return (f'<h4><a href="/Viewer/Main/VenueMeetings?venueId={VENUE}">Mock RC Club</a></h4>\n'
+            f'<h4><a href="/Viewer/Main/MeetingSummary?meetingId={MEETING}">'
+            f'{time.strftime("%d/%m/%Y")} - Mock Race Day</a></h4>\n')
+
+
+def venue(day):
+    when = time.localtime(None if day.meeting_today else time.time() - 7 * 86400)
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    date = f"{when.tm_mday:02d}-{months[when.tm_mon - 1]}-{when.tm_year}"
+    link = f'<a href="/Viewer/Main/MeetingSummary?meetingId={MEETING}">'
+    return _page(f"<table><tbody>\n<tr>\n<td>{link}{date}</a></td>\n<td>{link}Mock Race Day</a></td>\n</tr>\n</tbody></table>")
+
+
+def live(day):
+    from race_day import RACES_IN_ROUND
+    r, seconds = day.race, int(day.countdown() if day.stage != "RACING" else day.elapsed())
+    colour = "Green" if day.stage == "RACING" else "Black"
+    if day.stage == "COUNTDOWN" and seconds <= 30:
+        colour = "Red" if seconds <= 10 else "Orange"
+    return _page(f'<div id="Content">\n{_heading()}<p>\n    Round {r.round} (of 1) - {r.phase}<br/>\n'
+                 f"    Race {r.number} (of {RACES_IN_ROUND}) - {_name(r)}<br/>\n    Duration: {day.race_seconds // 60}:{day.race_seconds % 60:02d}\n</p>\n"
+                 f'<div id="State">\n<div id="rectangle" style="width:100%; height:40px; background-color: {colour};"></div>\n'
+                 f"<h1>Race {r.number}&nbsp;&nbsp;&nbsp;&nbsp;{seconds // 60}:{seconds % 60:02d}</h1></div>\n"
+                 f'<div id="Results">\n{_table(day.rows(), True)}</div></div>\n<div id="StatusLower"><b>Initialising</b></div>')
+
+
+def meeting(day):
+    links = "".join(f'<div>\n<a href="/Viewer/Main/RaceResult?raceId={r.id}">Race {r.number} - {_name(r)}</a>\n</div>\n'
+                    for r in day.finished)
+    return _page(_heading() + links)
+
+
+def race(day, race_id):
+    for r in day.finished:
+        if r.id == race_id:
+            return _page(f"{_heading()}<h3>{r.phase} - Round {r.round}</h3>\n<h3>Race {r.number} - {_name(r)}</h3>\n"
+                         + _table(r.order(r.length), False))
+    return None

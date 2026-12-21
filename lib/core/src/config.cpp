@@ -61,6 +61,7 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
     p.source = std::string(o["source"] | "") == "rctc" ? Source::Rctc : Source::RcResults;
     p.venueId = o["venueId"] | 0L;
     p.meetingId = o["meetingId"] | 0L;
+    p.siteUrl = cleanUrl(o["siteUrl"] | "");
     p.rctcUrl = cleanUrl(o["rctcUrl"] | "");
     p.eventId = o["eventId"] | 0L;
     if (o["views"].is<JsonArrayConst>()) {
@@ -77,6 +78,8 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
     c.profiles.push_back(p);
   }
   if (c.profiles.empty()) c.profiles = defaultConfig().profiles;
+  c.invertColours = doc["invertColours"] | false;
+  c.upsideDown = doc["upsideDown"] | false;
   c.active = doc["active"] | 0;
   if (c.active >= c.profiles.size()) c.active = 0;
   out = c;
@@ -86,6 +89,8 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
 std::string configToJson(const Config& c, bool withPasswords) {
   JsonDocument doc;
   doc["active"] = c.active;
+  doc["invertColours"] = c.invertColours;
+  doc["upsideDown"] = c.upsideDown;
   JsonArray nets = doc["networks"].to<JsonArray>();
   for (auto& n : c.networks) {
     JsonObject o = nets.add<JsonObject>();
@@ -99,6 +104,7 @@ std::string configToJson(const Config& c, bool withPasswords) {
     o["source"] = p.source == Source::Rctc ? "rctc" : "rc-results";
     o["venueId"] = p.venueId;
     o["meetingId"] = p.meetingId;
+    o["siteUrl"] = p.siteUrl;
     o["rctcUrl"] = p.rctcUrl;
     o["eventId"] = p.eventId;
     JsonArray views = o["views"].to<JsonArray>();

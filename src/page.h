@@ -26,6 +26,7 @@ small{display:block;opacity:.7}
 <div data-for="rc-results">
 <label>Venue number<input data-k="venueId" type="number" min="0"><small>The number after venueId= in the club's address on rc-results.com</small></label>
 <label>Meeting number<input data-k="meetingId" type="number" min="0"><small>0 finds today's meeting</small></label>
+<label>Test address<input data-k="siteUrl" placeholder="Empty for the real site" autocapitalize="off"><small>Only for trying the display with a mock race day</small></label>
 </div>
 <div data-for="rctc">
 <label>RCTC address<input data-k="rctcUrl" placeholder="http://192.168.1.50:8080" autocapitalize="off"><small>Shown on RCTC's About page</small></label>
@@ -37,6 +38,9 @@ small{display:block;opacity:.7}
 <label>Drivers listed<input data-k="rows" type="number" min="0" max="30"><small>0 shows as many as fit</small></label>
 <label>Brightness<input data-k="brightness" type="range" min="5" max="100"></label>
 </div>
+<h2>Display</h2>
+<label><input data-g="invertColours" type="checkbox">Invert the colours<small>Tick this if the screen looks like a photo negative</small></label>
+<label><input data-g="upsideDown" type="checkbox">Turn the picture upside down</label>
 <h2>WiFi networks</h2><div id="nets"></div>
 <div class="row"><input id="ssid" placeholder="Network name" autocapitalize="off"><input id="pass" type="password" placeholder="Password"><button id="addnet">Add</button></div>
 <h2>Backup</h2>
@@ -59,6 +63,7 @@ function draw(){
   labels();
   $('#del').disabled=c.profiles.length<2;
   all('[data-k]').forEach(i=>{const v=p()[i.dataset.k];i.type=='checkbox'?i.checked=v:i.value=v});
+  all('[data-g]').forEach(i=>i.checked=c[i.dataset.g]);
   const box=$('#views'),on=p().views;box.replaceChildren();
   on.forEach((v,i)=>{const up=el('button','Up',()=>{on.splice(i-1,0,...on.splice(i,1));draw()});up.disabled=!i;
     const off=el('button','Remove',()=>{on.splice(i,1);draw()});off.disabled=on.length<2;row(box,(i+1)+'. '+NAMES[v],up,off)});
@@ -67,6 +72,7 @@ function draw(){
   c.networks.forEach((n,i)=>row(nets,n.ssid,el('button','Forget',()=>{c.networks.splice(i,1);draw()})));
 }
 all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=i.type=='checkbox'?i.checked:i.type=='number'||i.type=='range'?+i.value:i.value;labels()});
+all('[data-g]').forEach(i=>i.onchange=()=>c[i.dataset.g]=i.checked);
 $('#active').onchange=e=>{c.active=+e.target.value;draw()};
 $('#add').onclick=()=>{c.profiles.push({...structuredClone(p()),name:p().name+' copy'});c.active=c.profiles.length-1;draw()};
 $('#del').onclick=()=>{c.profiles.splice(c.active,1);c.active=0;draw()};

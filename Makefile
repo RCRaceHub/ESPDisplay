@@ -36,4 +36,17 @@ build/lgfx/%.cpp.o: $(LGFX)/%.cpp
 
 build/preview_views: tools/preview/main.cpp $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ tools/preview/main.cpp \
-		$(wildcard lib/ui/src/*.cpp) $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
+		lib/ui/src/views.cpp $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
+
+# The display in a window, with a mock race day. Also needs libcurl4-openssl-dev.
+.PHONY: simulate check-sources
+simulate: build/simulator
+	python3 tools/simulator/run.py
+
+# Follows the mock race day from both sources without opening a window.
+check-sources: build/simulator
+	python3 tools/simulator/run.py --check
+
+build/simulator: tools/simulator/main.cpp $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -o $@ tools/simulator/main.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
+		$(LGFX_OBJ) $(shell sdl2-config --libs) -lcurl -lpthread

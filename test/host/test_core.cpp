@@ -150,12 +150,14 @@ static void rctcBoards() {
 static void config() {
   Config c = defaultConfig();
   c.networks = {{"track", "secret"}};
+  c.invertColours = true;
   std::string shown = configToJson(c, false);
   EQ(shown.find("secret"), std::string::npos);
   Config back;
   OK(configFromJson(shown, c, back));  // saving the settings page keeps passwords it never saw
   EQ(back.networks[0].password, "secret");
   EQ(back.profile().venueId, 1057);
+  OK(back.invertColours && !back.upsideDown);
   OK(back.profile().views == c.profile().views);
   OK(configFromJson(configToJson(c, true), Config(), back));
   EQ(back.networks[0].password, "secret");

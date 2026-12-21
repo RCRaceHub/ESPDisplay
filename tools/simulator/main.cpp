@@ -1,0 +1,200 @@
+// The display in a window on a PC. It runs the device's own code for following a meeting, drawing
+// and touch; only the screen, the network calls and the settings storage are different.
+// Start it with `python dev.py simulate`, which also runs the mock race day.
+#include <curl/curl.h>
+#include <sys/stat.h>
+
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <mutex>
+#include <thread>
+
+#include "app.h"
+#include "follower.h"
+
+#define LGFX_USE_V1
+#include <LGFX_AUTODETECT.hpp>
+
+namespace {
+
+std::string settingsPath, settingsAddress;
+std::mutex lock;
+Config config;     // guarded by lock
+int version = 0;   // guarded by lock
+Snapshot shared;   // guarded by lock
+std::string status;  // guarded by lock
+
+uint32_t now() {
+  static const auto start = std::chrono::steady_clock::now();
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+}
+
+bool localTime(tm& t) {
+  time_t s = time(nullptr);
+  return localtime_r(&s, &t) != nullptr;
+}
+
+size_t collect(char* p, size_t size, size_t n, void* body) {
+  ((std::string*)body)->append(p, size * n);
+  return size * n;
+}
+
+bool get(const std::string& url, std::string& body, const char*) {
+  thread_local CURL* curl = curl_easy_init();
+  body.clear();
+  curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+  curl_easy_setopt(curl, CURLOPT_USERAGENT, "ESPDisplay");
+  curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
+  curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, collect);
+  curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
+  long code = 0;
+  bool ok = curl_easy_perform(curl) == CURLE_OK && curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code) == CURLE_OK;
+  return ok && code == 200;
+}
+
+const Outside outside{get, now, localTime};
+
+long changedAt() {
+  struct stat s;
+  return stat(settingsPath.c_str(), &s) == 0 ? s.st_mtim.tv_sec * 1000L + s.st_mtim.tv_nsec / 1000000 : 0;
+}
+
+bool readSettings(Config& c) {
+  std::ifstream f(settingsPath);
+  std::string json((std::istreambuf_iterator<char>(f)), {});
+  return configFromJson(json, c, c);
+}
+
+void useConfig(const Config& c) {
+  std::lock_guard<std::mutex> hold(lock);
+  config = c;
+  version++;
+  shared = Snapshot();
+  status = "Loading " + c.profile().name;
+}
+
+void followMeeting(const std::atomic<bool>& running) {
+  Follower* follower = nullptr;
+  int seen = -1;
+  uint32_t from = 0, wait = 0;
+  while (running) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    {
+      std::lock_guard<std::mutex> hold(lock);
+      if (version != seen) {
+        seen = version;
+        delete follower;
+        follower = new Follower(config.profile(), outside);
+        wait = 0;
+      }
+    }
+    if (now() - from < wait) continue;
+    wait = follower->step();
+    from = now();
+    std::lock_guard<std::mutex> hold(lock);
+    if (version != seen) continue;
+    shared = follower->data;
+    status = follower->status;
+  }
+  delete follower;
+}
+
+int window(bool* open) {
+  static LGFX lcd(320, 240, 2);
+  lcd.init();
+  Config c;
+  readSettings(c);
+  long loaded = changedAt();
+
+  App* appPointer = nullptr;
+  bool setup = false;
+  App app(lcd, {[&](const Config& chosen) {
+                  std::ofstream(settingsPath) << configToJson(chosen, true);
+                  loaded = changedAt();
+                  useConfig(chosen);
+                  appPointer->setConfig(chosen, now());
+                  return true;
+                },
+                [&] { setup = true; }, [] { return settingsAddress; }, [] { return std::string("this computer"); },
+                localTime});
+  appPointer = &app;
+  if (!app.begin()) return 1;
+  app.message(connectingLines());
+  useConfig(c);
+  app.setConfig(c, now());
+  app.welcome(now() + 1000);
+  std::atomic<bool> running{true};
+  std::thread feed(followMeeting, std::cref(running));
+
+  uint32_t drawnAt = 0;
+  while (*open) {
+    lgfx::delay(10);
+    if (setup) {  // there is no WiFi to set up here, so show the screen and carry on
+      setup = false;
+      app.message(setupLines("RC-Display-Setup"));
+      lgfx::delay(4000);
+      app.welcome(now());
+    }
+    if (changedAt() != loaded) {
+      loaded = changedAt();
+      if (readSettings(c)) {
+        useConfig(c);
+        app.setConfig(c, now());
+      }
+    }
+    int32_t x = 0, y = 0;
+    bool pressed = lcd.getTouch(&x, &y);
+    if (!app.touch(pressed, y, now()) && now() - drawnAt < 250) continue;
+    drawnAt = now();
+    Snapshot data;
+    std::string text;
+    {
+      std::lock_guard<std::mutex> hold(lock);
+      data = shared;
+      text = status;
+    }
+    app.draw(data, text, now());
+  }
+  running = false;
+  feed.join();
+  return 0;
+}
+
+// Without a window: checks that every profile in the settings reads a race, for the automatic build.
+int check() {
+  Config c;
+  if (!readSettings(c)) return 1;
+  std::vector<std::thread> threads;
+  std::atomic<int> failed{0};
+  for (auto& p : c.profiles)
+    threads.emplace_back([&p, &failed] {
+      Follower f(p, outside);
+      bool live = false, result = false;
+      for (uint32_t until = now() + 90000; now() < until && !(live && result);) {
+        uint32_t wait = f.step();
+        live |= f.data.phase == Phase::Racing && !f.data.live.empty() && f.data.live[0].laps > 0;
+        result |= !f.data.lastResult.empty();
+        std::this_thread::sleep_for(std::chrono::milliseconds(wait));
+      }
+      printf("%s: live race %s, last result %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
+             result ? "read" : "NOT READ", f.status.c_str());
+      if (!live || !result) failed++;
+    });
+  for (auto& t : threads) t.join();
+  return failed != 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+  if (argc < 3) return fprintf(stderr, "usage: simulator settings.json settings-address [--check]\n"), 2;
+  settingsPath = argv[1];
+  settingsAddress = argv[2];
+  curl_global_init(CURL_GLOBAL_DEFAULT);
+  if (argc > 3 && strcmp(argv[3], "--check") == 0) return check();
+  return lgfx::Panel_sdl::main(window);
+}

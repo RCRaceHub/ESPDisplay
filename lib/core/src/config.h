@@ -12,6 +12,7 @@ struct Profile {
   Source source = Source::RcResults;
   long venueId = 0;       // RC-Results
   long meetingId = 0;     // RC-Results; 0 = find today's meeting
+  std::string siteUrl;    // RC-Results; empty = the real site, else a mock race day (see dev.py mock)
   std::string rctcUrl;    // RCTC, e.g. http://192.168.1.50:8080
   long eventId = 0;       // RCTC; 0 = the event that is on
   std::vector<View> views = {View::NowNext, View::LastResult, View::Clock};
@@ -30,6 +31,8 @@ struct Config {
   std::vector<WifiNetwork> networks;  // tried in order
   std::vector<Profile> profiles;
   size_t active = 0;
+  bool invertColours = false;  // some versions of the board show a negative without it
+  bool upsideDown = false;     // for a stand that holds the board the other way up
 
   const Profile& profile() const { return profiles[active]; }
 };
