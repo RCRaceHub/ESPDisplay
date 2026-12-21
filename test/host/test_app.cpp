@@ -176,6 +176,35 @@ static void screenSettings() {
   OK(d.config.display.brightness == 90);
 }
 
+// A screen the source has no data for isn't offered, and the profile keeps it.
+static void screensPerSource() {
+  Device d;
+  std::vector<View>& all = viewsFrom(Source::RcResults);
+  const std::vector<View> before = all;
+  all = {View::Live, View::NowNext, View::Clock};
+  auto names = [&](Page page) {
+    std::string s;
+    for (auto& i : makeMenu(page, d.config, Scheduler(), "", "").items) s += i.text + " " + i.value + "|";
+    return s;
+  };
+  OK(names(Page::Views) == "Live race |Now and next |Clock |Automatic |Settings |");
+  OK(names(Page::Screens).find("Live race Off|Now and next 1|Clock 2|Go to live") == 0);
+  d.tap(160, 120);
+  d.tap(kLeft, kRow2);  // the third tile is now the clock
+  const std::string clock = d.screen();
+  Config c = d.config;
+  OK(applyChange(c, {"", Action::ToggleView, (int)View::Clock}));
+  OK(!applyChange(c, {"", Action::ToggleView, (int)View::NowNext}));  // the only one it can show
+  OK(c.profile().views == (std::vector<View>{View::NowNext, View::LastResult}));
+
+  d.config.active = 1;  // RCTC still has them all
+  OK(names(Page::Views).find("Last result") != std::string::npos);
+  all = before;
+  d.config.active = 0;
+  OK(names(Page::Screens).find("Last result 2|") != std::string::npos);
+  OK(d.screen() == clock);
+}
+
 static void displaySettings() {
   Device d;
   openSettings(d, kDisplay);
@@ -258,6 +287,7 @@ int main() {
   views();
   settings();
   screenSettings();
+  screensPerSource();
   displaySettings();
   clumsyTaps();
   welcome();

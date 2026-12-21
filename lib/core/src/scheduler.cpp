@@ -30,21 +30,24 @@ void Scheduler::automatic(uint32_t now) {
 }
 
 View Scheduler::pick(const Profile& p, const Snapshot& s, uint32_t now) {
+  if (chosen_ && !canShow(p.source, view_)) automatic(now);  // chosen with another profile
   if (chosen_) return view_;
-  if (p.followRace && raceOn(s)) {
+  if (p.followRace && raceOn(s) && canShow(p.source, View::Live)) {
     since_ = now;
     return View::Live;
   }
-  if (index_ >= p.views.size()) index_ = 0;
+  const std::vector<View> views = p.shownViews();
+  if (views.empty()) return View::Clock;
+  if (index_ >= views.size()) index_ = 0;
   if (now - since_ >= (uint32_t)p.dwellSec * 1000) {
-    index_ = (index_ + 1) % p.views.size();
+    index_ = (index_ + 1) % views.size();
     since_ = now;
   }
-  for (size_t i = 0; i < p.views.size(); i++) {
-    size_t at = (index_ + i) % p.views.size();
-    if (!hasData(p.views[at], s)) continue;
+  for (size_t i = 0; i < views.size(); i++) {
+    size_t at = (index_ + i) % views.size();
+    if (!hasData(views[at], s)) continue;
     index_ = at;
-    return p.views[at];
+    return views[at];
   }
   return View::Clock;
 }

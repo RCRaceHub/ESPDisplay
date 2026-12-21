@@ -1,6 +1,7 @@
 // Host tests for lib/core. Run with: make test
 #include <ArduinoJson.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -250,6 +251,56 @@ static void scheduler() {
   OK(sch.pick(p, s, 3603000) == View::NowNext);
 }
 
+// Takes a screen away from a source while it is in scope.
+struct Without {
+  std::vector<View>& views;
+  const std::vector<View> before;
+  Without(Source s, View v) : views(viewsFrom(s)), before(views) {
+    views.erase(std::remove(views.begin(), views.end(), v), views.end());
+  }
+  ~Without() { views = before; }
+};
+
+static void screensPerSource() {
+  using Views = std::vector<View>;
+  for (Source s : {Source::RcResults, Source::Rctc})
+    for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult}) OK(canShow(s, v));
+
+  Config c = defaultConfig();
+  c.profiles[0].views = c.profiles[1].views = {View::LastResult, View::NowNext, View::Clock};
+  const Profile &club = c.profiles[0], &rctc = c.profiles[1];
+  Snapshot s;
+  s.current.title = "Race 1";
+  s.live.push_back(Row());
+  s.lastResult.push_back(Row());
+  Scheduler sch;
+  {
+    Without gone(Source::RcResults, View::LastResult);
+    OK(club.shownViews() == (Views{View::NowNext, View::Clock}));
+    OK(rctc.shownViews() == rctc.views);
+    Config back;
+    OK(configFromJson(configToJson(c, false), Config(), back));
+    OK(back.profiles[0].views == club.views);  // the setting is kept
+
+    sch.reset(0);
+    OK(sch.pick(club, s, 0) == View::NowNext);
+    OK(sch.pick(club, s, 10000) == View::Clock);
+    OK(sch.pick(club, s, 20000) == View::NowNext);
+    sch.choose(View::LastResult);  // with the RCTC profile, then the profile is changed
+    OK(sch.pick(rctc, s, 21000) == View::LastResult);
+    OK(sch.pick(club, s, 22000) == View::NowNext);
+    OK(sch.isAutomatic());
+
+    Profile only = club;
+    only.views = {View::LastResult};
+    OK(sch.pick(only, s, 23000) == View::Clock);
+  }
+  Without gone(Source::RcResults, View::Live);
+  s.phase = Phase::Racing;
+  OK(sch.pick(club, s, 24000) != View::Live);
+  OK(sch.pick(rctc, s, 25000) == View::Live);
+}
+
 // A pretend site: `pages` by the end of the URL, and a clock the test moves.
 struct FakeSite {
   std::map<std::string, std::string> pages;
@@ -400,6 +451,7 @@ int main() {
   config();
   exampleSettings();
   scheduler();
+  screensPerSource();
   followRcResults();
   followWithoutAMeeting();
   followRctc();

@@ -14,7 +14,7 @@ Every screen and state has a picture in [What each screen shows](../manual/scree
 2. Run `python dev.py images`.
 3. Commit the pictures with the change. The build fails if they are out of date.
 
-`settings-page.png` and `mock-controls.png` are browser screenshots, so retake those by hand.
+`settings-page.png`, `settings-screens-*.png` and `mock-controls.png` are browser screenshots, so retake those by hand.
 
 ## Saved pages
 

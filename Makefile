@@ -33,7 +33,7 @@ LGFX_OBJ = $(patsubst $(LGFX)/%,build/$(LGFX_NAME)/%.o,$(LGFX_SRC))
 LGFX_FLAGS = -DLGFX_SDL -isystem $(LGFX) $(shell sdl2-config --cflags)
 
 # Draws every screen into docs/images. Commit the result with any change to a screen.
-BY_HAND = docs/images/settings-page.png docs/images/mock-controls.png
+BY_HAND = $(wildcard docs/images/settings-*.png) docs/images/mock-controls.png
 .PHONY: images
 images: build/preview_views
 	@mkdir -p build/preview docs/images

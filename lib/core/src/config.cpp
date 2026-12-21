@@ -2,6 +2,8 @@
 
 #include <ArduinoJson.h>
 
+#include <algorithm>
+
 #include "text.h"
 
 static const struct {
@@ -14,6 +16,24 @@ const char* viewId(View v) {
   for (auto& k : kViews)
     if (k.view == v) return k.id;
   return "";
+}
+
+std::vector<View>& viewsFrom(Source s) {
+  static std::vector<View> rcResults = {View::Live, View::NowNext, View::LastResult, View::Clock};
+  static std::vector<View> rctc = {View::Live, View::NowNext, View::LastResult, View::Clock};
+  return s == Source::Rctc ? rctc : rcResults;
+}
+
+bool canShow(Source s, View v) {
+  const auto& all = viewsFrom(s);
+  return std::find(all.begin(), all.end(), v) != all.end();
+}
+
+std::vector<View> Profile::shownViews() const {
+  std::vector<View> shown;
+  for (View v : views)
+    if (canShow(source, v)) shown.push_back(v);
+  return shown;
 }
 
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
