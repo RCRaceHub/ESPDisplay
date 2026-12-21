@@ -96,8 +96,9 @@ $('#export').onclick=()=>{const a=el('a','');const copy=structuredClone(c);copy.
   a.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));a.download='rc-display.json';a.click()};
 $('#import').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{try{const n=complete(JSON.parse(await e.target.files[0].text()));
-  // The display's own networks stay, or it could lose the WiFi it is on. Forget removes them.
-  n.networks=[...c.networks.filter(o=>!n.networks.some(m=>m.ssid==o.ssid)),...n.networks];c=n;draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
+  // A downloaded file has no WiFi passwords, so keep this display's networks and take only ones that can work.
+  const extra=n.networks.filter(w=>w.password!==undefined);
+  n.networks=[...c.networks.filter(k=>!extra.some(w=>w.ssid==k.ssid)),...extra];c=n;draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
 async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}
 function use(text){seen=text;c=complete(JSON.parse(text));draw()}
 $('#save').onclick=async()=>{$('#msg').textContent='Saving';try{

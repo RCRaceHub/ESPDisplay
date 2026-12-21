@@ -1,10 +1,10 @@
 # The settings file
 
-Everything you can change is in one JSON file, kept on the display. The touch menu, the settings page and **Backup** all work on this same file. [example-settings.json](example-settings.json) is a complete one.
+Everything you can change is in one JSON file, kept on the display. The touch menu, the [settings page](settings.md) and its **Backup** all work on this same file. [example-settings.json](example-settings.json) is a complete one.
 
 To write or edit one on a computer, start from the example or from **Download settings**, then use **Load settings** and **Save** on the settings page. It needs at least one profile. Any other setting you leave out gets its default, and numbers out of range are moved into range.
 
-Loading a file replaces the profiles and display settings. WiFi networks are only added, so the display doesn't lose the one it is on.
+Loading a file replaces the profiles and display settings. The display keeps the WiFi networks it already has, and adds the file's only if they have a password.
 
 | | Default | Where it can be changed | |
 |---|---|---|---|
@@ -15,7 +15,7 @@ Loading a file replaces the profiles and display settings. WiFi networks are onl
 | `invertColours` | false | Menu, page | For a board that looks like a photo negative |
 | **`networks`** | none | | WiFi networks. It joins one it can find |
 | `ssid` | | WiFi setup, page | The network's name |
-| `password` | | WiFi setup, page | Left out of downloads. Without it, the display keeps the password it already has for that network |
+| `password` | | WiFi setup, page | Left out of downloads. A network without one is ignored when the file is loaded |
 | **`active`** | 0 | Menu, page | The profile in use, counting from 0 |
 | **`profiles`** | Glasgow RC, RCTC | | At least one |
 | `name` | New profile | Page | |

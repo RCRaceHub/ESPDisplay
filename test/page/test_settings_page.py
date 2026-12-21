@@ -1,0 +1,158 @@
+"""Uses the settings page in a real browser, against the simulator's settings server.
+
+Needs Playwright: pip install -r test/page/requirements.txt && playwright install chromium
+Run with: python test/page/test_settings_page.py
+"""
+
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/mock"))
+import server  # noqa: E402
+from race_day import RaceDay  # noqa: E402
+
+
+def profile(**values):
+    return {"name": "Club", "source": "rc-results", "venueId": 1057, "meetingId": 0, "siteUrl": "", "rctcUrl": "",
+            "eventId": 0, "views": ["now-next", "clock"], "followRace": True, "dwellSec": 10, "rows": 0, **values}
+
+
+class SettingsPageTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.play = sync_playwright().start()
+        cls.browser = cls.play.chromium.launch(executable_path=os.environ.get("CHROMIUM") or None)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.browser.close()
+        cls.play.stop()
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = Path(folder.name) / "settings.json"
+        self.file.write_text(json.dumps({
+            "version": 2, "active": 0,
+            "display": {"brightness": 80, "upsideDown": False, "invertColours": False},
+            "networks": [{"ssid": "Track", "password": "secret"}],
+            "profiles": [profile(), profile(name="<b>RCTC</b>", source="rctc", rctcUrl="http://10.0.0.2:8080")]}))
+        web = server.serve(0, RaceDay(), self.file, "127.0.0.1")
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        self.addCleanup(web.server_close)
+        self.addCleanup(web.shutdown)
+        self.page = self.browser.new_page(viewport={"width": 390, "height": 844})
+        self.addCleanup(self.page.close)
+        self.errors = []
+        self.page.on("pageerror", lambda e: self.errors.append(str(e)))
+        self.page.goto(f"http://127.0.0.1:{web.server_port}/settings")
+        expect(self.page.locator("#nets .row")).to_have_count(1)
+
+    def tearDown(self):
+        self.assertEqual(self.errors, [])
+
+    def save(self):
+        self.page.click("#save")
+        expect(self.page.locator("#msg")).to_have_text("Saved")
+        return json.loads(self.file.read_text())
+
+    def test_shows_only_the_fields_for_the_chosen_source(self):
+        venue, address = self.page.locator("[data-k=venueId]"), self.page.locator("[data-k=rctcUrl]")
+        expect(venue).to_be_visible()
+        expect(address).to_be_hidden()
+        self.page.select_option("#active", "1")
+        expect(venue).to_be_hidden()
+        expect(address).to_have_value("http://10.0.0.2:8080")
+
+    def test_saves_changes(self):
+        self.page.fill("[data-k=name]", "Glasgow")
+        self.page.check("[data-g=invertColours]")
+        self.page.fill("#ssid", "Phone")
+        self.page.fill("#pass", "hotspot")
+        self.page.click("#addnet")
+        saved = self.save()
+        self.assertEqual(saved["profiles"][0]["name"], "Glasgow")
+        self.assertTrue(saved["display"]["invertColours"])
+        self.assertEqual(saved["networks"][1], {"ssid": "Phone", "password": "hotspot"})
+        self.assertNotIn("password", saved["networks"][0])  # the page is never told saved passwords
+
+    def test_a_button_clicked_straight_after_typing_works(self):
+        self.page.fill("[data-k=dwellSec]", "20")
+        self.page.locator("#views .row", has_text="Live race").get_by_role("button").click()
+        saved = self.save()["profiles"][0]
+        self.assertEqual(saved["dwellSec"], 20)
+        self.assertEqual(saved["views"], ["now-next", "clock", "live"])
+
+    def test_reorders_and_removes_screens(self):
+        self.page.locator("#views .row", has_text="2. Clock").get_by_role("button", name="Up").click()
+        self.assertEqual(self.save()["profiles"][0]["views"], ["clock", "now-next"])
+        self.page.locator("#views .row", has_text="1. Clock").get_by_role("button", name="Remove").click()
+        self.assertEqual(self.save()["profiles"][0]["views"], ["now-next"])
+
+    def test_copies_and_deletes_profiles(self):
+        self.page.click("#add")
+        self.assertEqual([p["name"] for p in self.save()["profiles"]], ["Club", "<b>RCTC</b>", "Club copy"])
+        self.page.click("#del")
+        self.assertEqual(len(self.save()["profiles"]), 2)
+
+    def test_download_and_load(self):
+        with self.page.expect_download() as download:
+            self.page.click("#export")
+        settings = json.loads(Path(download.value.path()).read_text())
+        self.assertNotIn("password", settings["networks"][0])
+        settings["profiles"][0]["name"] = "Loaded"
+        settings["networks"] = [{"ssid": "Elsewhere"}]
+        self.page.set_input_files("#file", {"name": "s.json", "mimeType": "application/json",
+                                            "buffer": json.dumps(settings).encode()})
+        expect(self.page.locator("[data-k=name]")).to_have_value("Loaded")
+        expect(self.page.locator("#nets .row")).to_have_count(1)  # this display's own, not one with no password
+        expect(self.page.locator("#nets")).to_contain_text("Track")
+        self.page.set_input_files("#file", {"name": "x.json", "mimeType": "application/json", "buffer": b"nope"})
+        expect(self.page.locator("#msg")).to_have_text("That isn't a settings file")
+
+    def load(self, settings):
+        self.page.set_input_files("#file", {"name": "s.json", "mimeType": "application/json",
+                                            "buffer": json.dumps(settings).encode()})
+        expect(self.page.locator("#msg")).to_have_text("Loaded. Press Save to use it.")
+
+    def test_the_documented_example_loads_unchanged(self):
+        example = json.loads((ROOT / "docs/manual/example-settings.json").read_text())
+        self.load(example)
+        self.assertEqual({**self.save(), "networks": []}, {**example, "networks": []})
+
+    def test_loads_a_file_from_before_the_settings_had_a_version(self):
+        self.load({"active": 1, "invertColours": True, "profiles": [profile(brightness=20), profile(name="B", brightness=45)]})
+        expect(self.page.locator("[data-g=brightness]")).to_have_value("45")
+        saved = self.save()
+        self.assertEqual(saved["display"], {"brightness": 45, "upsideDown": False, "invertColours": True})
+        self.assertEqual(saved["profiles"][1], profile(name="B"))
+
+    def test_loads_a_file_with_gaps_and_a_new_password(self):
+        self.load({"networks": [{"ssid": "Track", "password": "new"}, {"ssid": "Phone", "password": "hotspot"}],
+                   "profiles": [{"name": "Short", "views": None}]})
+        saved = self.save()
+        self.assertEqual(saved["profiles"][0]["views"], ["now-next", "last-result", "clock"])
+        self.assertEqual(saved["networks"], [{"ssid": "Track", "password": "new"}, {"ssid": "Phone", "password": "hotspot"}])
+
+    def test_warns_when_the_display_has_changed_the_settings(self):
+        self.page.fill("[data-k=name]", "Mine")
+        changed = json.loads(self.file.read_text())
+        changed["display"]["brightness"] = 30
+        self.file.write_text(json.dumps(changed))
+        self.page.click("#save")
+        expect(self.page.locator("#msg")).to_contain_text("were changed on the display")
+        self.assertEqual(json.loads(self.file.read_text()), changed)
+        saved = self.save()
+        self.assertEqual((saved["profiles"][0]["name"], saved["display"]["brightness"]), ("Mine", 80))
+
+
+if __name__ == "__main__":
+    unittest.main()

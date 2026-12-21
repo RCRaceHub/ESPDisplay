@@ -1,0 +1,82 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer commit on the same pull request cancels the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  code:
+    name: Code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: make test
+
+  screens:
+    name: Screens, menu and mock race day
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libcurl4-openssl-dev
+      - run: make -j4 images build/simulator build/test_app
+      - name: Tap through the menu
+        run: make test-app
+      - name: Follow the mock race day from both sources
+        run: make check-sources
+      - name: Check that the pictures in the manual match the screens
+        run: git add -N docs/images && git diff --exit-code --stat -- docs/images
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens
+          path: |
+            docs/images
+            build/preview
+
+  settings-page:
+    name: Settings page
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -r test/page/requirements.txt
+      - run: playwright install --with-deps chromium
+      - run: python test/page/test_settings_page.py
+
+  # Uses dev.py, so this also checks the steps in the developer guide.
+  firmware:
+    name: Firmware (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: platformio-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('platformio.ini', 'dev.py') }}
+      - run: python dev.py setup
+      - run: python dev.py build
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: firmware
+          path: .pio/build/cyd/firmware.factory.bin

@@ -1,0 +1,48 @@
+site_name: RC display
+site_description: A small screen for an RC car stand that follows the race meeting
+site_url: https://rcracehub.github.io/ESPDisplay/
+repo_url: https://github.com/RCRaceHub/ESPDisplay
+edit_uri: edit/main/docs/
+strict: true
+exclude_docs: requirements.txt
+validation:
+  links:
+    anchors: warn
+theme:
+  name: material
+  font: false
+  icon:
+    logo: material/flag-checkered
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: black
+      accent: green
+      toggle: {icon: material/weather-night, name: Dark}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: black
+      accent: green
+      toggle: {icon: material/weather-sunny, name: Light}
+  features: [navigation.tabs, navigation.footer, content.code.copy, content.action.edit]
+markdown_extensions:
+  - admonition
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - toc: {permalink: true}
+nav:
+  - Home: index.md
+  - User manual:
+      - Getting started: manual/getting-started.md
+      - Using the display: manual/using.md
+      - What each screen shows: manual/screens.md
+      - Settings: manual/settings.md
+      - The settings file: manual/settings-file.md
+      - Fixing problems: manual/troubleshooting.md
+  - Developer guide:
+      - Set up your PC: developer/local-setup.md
+      - Simulator and mock race day: developer/simulator.md
+      - Making a change: developer/making-changes.md
+      - Automated tests: developer/testing.md
+      - How it fits together: developer/architecture.md

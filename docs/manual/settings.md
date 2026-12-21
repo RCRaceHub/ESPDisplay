@@ -1,0 +1,71 @@
+# Settings
+
+There are two places to change the settings. Both change the same [settings file](settings-file.md).
+
+## On the display
+
+Tap the screen, then **Settings**. Each tap is saved straight away.
+
+| Settings | Screens | Display |
+|---|---|---|
+| ![Settings](../images/menu-settings.png) | ![Screens for Automatic](../images/menu-screens.png) | ![Display](../images/menu-display.png) |
+
+| | |
+|---|---|
+| **Profile** | Switches between your saved profiles |
+| **Screens** | What [**Automatic**](using.md#automatic) steps through, for the profile in use. Tap a screen to add or remove it; the number is its turn. The other tiles step through their choices |
+| **Display** | Brightness, and turning the picture or its colours round |
+| **WiFi setup** | Restarts the display, ready to [join another network](getting-started.md#2-connect-it-to-wifi) |
+
+## On a phone or laptop
+
+This has every setting, including what needs typing. On the same WiFi, open the address at the top of the display's **Settings**, or `http://rc-display.local`. Nothing changes until you press **Save**.
+
+Anyone on the same WiFi can open this page and change things. It never shows saved WiFi passwords.
+
+### Profiles
+
+A profile holds everything about following one club or system. **Add a copy** makes a new one from the one you're looking at. The one selected when you save is the one the display uses.
+
+#### RC-Results
+
+| Setting | |
+|---|---|
+| Venue number | The number after `venueId=` in the club's address on [rc-results.com](https://www.rc-results.com/Viewer/). Glasgow RC is 1057 |
+| Meeting number | 0 finds today's meeting. A number follows that meeting |
+| Test address | Leave empty. Only for the [mock race day](../developer/simulator.md#mock-race-day-for-a-real-board) |
+
+#### RCTC
+
+| Setting | |
+|---|---|
+| RCTC address | On RCTC's About page, such as `http://192.168.1.50:8080`. Give the laptop a fixed address so it doesn't change |
+| Event number | 0 follows the event that is on |
+
+#### Screens
+
+The first three are for [**Automatic**](using.md#automatic).
+
+| Setting | |
+|---|---|
+| Screens | Which to step through, and in what order |
+| Go to the live race while one is on | Untick to keep stepping through your screens |
+| Seconds on each screen | 3 to 600 |
+| Drivers listed | 0 shows as many as fit |
+
+### The whole display
+
+| Setting | |
+|---|---|
+| Brightness | 5 to 100% |
+| Invert the colours | Tick if the screen looks like a photo negative |
+| Turn the picture upside down | For a stand that holds the board the other way up |
+| WiFi networks | Add as many as you like. It joins one it can find |
+
+### Backup
+
+**Download settings** saves a file without your WiFi passwords. **Load settings** reads one, here or on another display. It replaces the profiles and display settings but keeps the WiFi networks already on that display. You can also [write or edit the file yourself](settings-file.md). Press **Save** to use it.
+
+### The page
+
+![The settings page on a phone](../images/settings-page.png)

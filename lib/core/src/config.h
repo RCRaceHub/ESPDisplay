@@ -45,7 +45,7 @@ struct Config {
 Config defaultConfig();
 // Whether both read the same race data, so what has been read already can stay on screen.
 bool sameSource(const Profile& a, const Profile& b);
-// The settings file, described in docs/settings-file.md. Files from before it had a version are read too.
+// The settings file, described in docs/manual/settings-file.md. Files from before it had a version are read too.
 // Always leaves at least one profile and every value in range. False when it isn't valid JSON.
 // A network with no "password" key keeps the one `previous` has for it.
 bool configFromJson(const std::string& json, const Config& previous, Config& out);
