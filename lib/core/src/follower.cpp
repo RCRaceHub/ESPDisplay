@@ -1,12 +1,14 @@
 #include "follower.h"
 
+#include <algorithm>
+
 #include "rcresults.h"
 
 static constexpr uint32_t kMinute = 60000;
 
 bool Follower::due(uint32_t& last, uint32_t every) {
   if (last != 0 && out_.millis() - last < every) return false;
-  last = out_.millis() | 1;
+  last = std::max<uint32_t>(out_.millis(), 1);  // 0 means never
   return true;
 }
 

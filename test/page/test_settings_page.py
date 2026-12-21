@@ -109,9 +109,12 @@ class SettingsPageTest(unittest.TestCase):
         settings = json.loads(Path(download.value.path()).read_text())
         self.assertNotIn("password", settings["networks"][0])
         settings["profiles"][0]["name"] = "Loaded"
+        settings["networks"] = [{"ssid": "Elsewhere"}]
         self.page.set_input_files("#file", {"name": "s.json", "mimeType": "application/json",
                                             "buffer": json.dumps(settings).encode()})
         expect(self.page.locator("[data-k=name]")).to_have_value("Loaded")
+        expect(self.page.locator("#nets .row")).to_have_count(1)  # this display's own, not one with no password
+        expect(self.page.locator("#nets")).to_contain_text("Track")
         self.page.set_input_files("#file", {"name": "x.json", "mimeType": "application/json", "buffer": b"nope"})
         expect(self.page.locator("#msg")).to_have_text("That isn't a settings file")
 

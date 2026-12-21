@@ -11,6 +11,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
 WINDOWS = os.name == "nt"
+PYTHON = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
 PIO = VENV / ("Scripts/pio.exe" if WINDOWS else "bin/pio")
 PLATFORMIO = "platformio==6.2.0"  # the version the automatic build uses
 
@@ -37,9 +38,9 @@ def setup(args):
         sys.exit("Python 3.10 or newer is needed; this is " + sys.version.split()[0])
     if not shutil.which("git"):
         sys.exit("Git is needed to fetch the libraries: https://git-scm.com/downloads")
-    if not VENV.exists():
-        run(sys.executable, "-m", "venv", VENV)
-    run(VENV / ("Scripts/python.exe" if WINDOWS else "bin/python"), "-m", "pip", "install", PLATFORMIO)
+    if not PYTHON.exists() or subprocess.call([str(PYTHON), "-m", "pip", "--version"], stdout=subprocess.DEVNULL) != 0:
+        run(sys.executable, "-m", "venv", "--clear", VENV)
+    run(PYTHON, "-m", "pip", "install", PLATFORMIO)
     print("Fetching the compiler and libraries. The first time takes several minutes.", flush=True)
     pio("pkg", "install")
     print("\nReady. Plug the board in and run: python dev.py deploy")
@@ -82,6 +83,10 @@ def test(args):
     make("test", args)
 
 
+def follow(args):
+    make("check-sources", args)
+
+
 def images(args):
     make("images", args)
 
@@ -97,9 +102,8 @@ def mock(args):
 def manual(args):
     if not PIO.exists():
         sys.exit("Run setup first: python dev.py setup")
-    python = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
-    run(python, "-m", "pip", "install", "-q", "-r", ROOT / "docs/requirements.txt")
-    run(python, "-m", "mkdocs", "serve", "--open")
+    run(PYTHON, "-m", "pip", "install", "-q", "-r", ROOT / "docs/requirements.txt")
+    run(PYTHON, "-m", "mkdocs", "serve", "--open")
 
 
 COMMANDS = [
@@ -112,6 +116,7 @@ COMMANDS = [
     (simulate, "run the display in a window on this computer, with a mock race day"),
     (mock, "run only the mock race day, for a real board to follow"),
     (test, "test the data reading and settings code on this computer"),
+    (follow, "check that the device's code can follow a mock race from both sources"),
     (images, "redraw the mocked screens in docs/images"),
     (manual, "open the manual in a browser, updating as you edit it"),
 ]

@@ -82,7 +82,9 @@ $('#export').onclick=()=>{const a=el('a','');const copy=structuredClone(c);copy.
   a.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));a.download='rc-display.json';a.click()};
 $('#import').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{try{const n=JSON.parse(await e.target.files[0].text());if(!n.profiles?.length)throw 0;
-  c={active:0,networks:[],...n};draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
+  // The file has no WiFi passwords, so keep this display's networks and add only ones that can work.
+  const extra=(n.networks||[]).filter(w=>w.password!==undefined&&!c.networks.some(k=>k.ssid==w.ssid));
+  c={active:0,...n,networks:[...c.networks,...extra]};draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
 $('#save').onclick=async()=>{$('#msg').textContent='Saving';try{
   const r=await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
   if(!r.ok)throw new Error(await r.text());c=await r.json();draw();$('#msg').textContent='Saved'}

@@ -2,8 +2,10 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <map>
 
 #include "config.h"
+#include "follower.h"
 #include "rcresults.h"
 #include "rctc.h"
 #include "scheduler.h"
@@ -197,6 +199,146 @@ static void scheduler() {
   OK(sch.pick(p, s, 63000) != View::Live);
 }
 
+// A pretend site: `pages` by the end of the URL, and a clock the test moves.
+struct FakeSite {
+  std::map<std::string, std::string> pages;
+  std::vector<std::string> asked;
+  uint32_t now = 1000;
+  tm today{};
+  bool timeKnown = true;
+  Outside outside{[this](const std::string& url, std::string& body, const char*) {
+                    asked.push_back(url);
+                    for (auto& p : pages)
+                      if (url.size() >= p.first.size() &&
+                          url.compare(url.size() - p.first.size(), p.first.size(), p.first) == 0) {
+                        body = p.second;
+                        return true;
+                      }
+                    return false;
+                  },
+                  [this] { return now; },
+                  [this](tm& t) {
+                    t = today;
+                    return timeKnown;
+                  }};
+  FakeSite() { setDay(13, 11, 346); }  // the newest meeting in venue.html
+  void setDay(int day, int month, int yday) {
+    today.tm_mday = day;
+    today.tm_mon = month;
+    today.tm_year = 126;
+    today.tm_yday = yday;
+  }
+  int count(const std::string& part) const {
+    int n = 0;
+    for (auto& a : asked) n += a.find(part) != std::string::npos;
+    return n;
+  }
+};
+
+static Profile clubProfile() {
+  Profile p;
+  p.venueId = 1057;
+  return p;
+}
+
+static void followRcResults() {
+  FakeSite site;
+  site.pages = {{"venueId=1057", fixture("venue.html")},
+                {"LiveRace?meetingId=22334", fixture("live-racing.html")},
+                {"MeetingSummary?meetingId=22334", fixture("meeting.html")},
+                {"raceId=465402", fixture("race.html")}};
+  Follower f(clubProfile(), site.outside);
+  EQ(f.step(), 5000u);
+  EQ(f.status, "");
+  OK(f.data.phase == Phase::Racing);
+  EQ(site.asked[0], "https://www.rc-results.com/Viewer/Main/VenueMeetings?venueId=1057");
+  EQ(site.count("MeetingSummary"), 0);  // no results needed while racing
+
+  // One or two failures keep quiet and keep the data; the third says so, and it recovers.
+  auto live = site.pages["LiveRace?meetingId=22334"];
+  site.pages.erase("LiveRace?meetingId=22334");
+  f.step();
+  f.step();
+  EQ(f.status, "");
+  f.step();
+  EQ(f.status, "RC-Results not reachable");
+  OK(!f.data.live.empty());
+  site.pages["LiveRace?meetingId=22334"] = "<html>new design</html>";
+  f.step();
+  EQ(f.status, "Can't read the RC-Results page");
+  site.pages["LiveRace?meetingId=22334"] = live;
+  f.step();
+  EQ(f.status, "");
+
+  // The result is fetched as soon as the race ends, then looked for only now and then.
+  site.pages["LiveRace?meetingId=22334"] = fixture("live-finished.html");
+  f.step();
+  EQ(f.data.lastResult.size(), 6u);
+  f.step();
+  EQ(site.count("MeetingSummary"), 1);
+  site.now += 30000;
+  f.step();
+  EQ(site.count("MeetingSummary"), 2);
+  EQ(site.count("raceId="), 1);  // the same race isn't fetched twice
+
+  // A new day starts again: yesterday's data goes, and there is no meeting.
+  site.setDay(14, 11, 347);
+  f.step();
+  EQ(f.status, "No meeting on RC-Results today");
+  OK(f.data.lastResult.empty());
+}
+
+static void followWithoutAMeeting() {
+  FakeSite site;
+  site.setDay(1, 0, 0);
+  Follower f(clubProfile(), site.outside);
+  f.step();
+  EQ(f.status, "RC-Results not reachable");
+  site.pages["venueId=1057"] = fixture("venue.html");
+  f.step();
+  EQ(f.status, "No meeting on RC-Results today");
+  site.now += 119000;
+  f.step();
+  EQ(site.count("venueId"), 2);
+  site.now += 1000;
+  f.step();
+  EQ(site.count("venueId"), 3);  // every 2 minutes
+
+  FakeSite noTime;
+  noTime.timeKnown = false;
+  Follower g(clubProfile(), noTime.outside);
+  g.step();
+  EQ(g.status, "Waiting for the time");
+  Follower h(Profile(), noTime.outside);
+  h.step();
+  EQ(h.status, "Set the club's venue number in the settings");
+  EQ(noTime.asked.size(), 1u);
+}
+
+static void followRctc() {
+  FakeSite site;
+  site.pages = {{"/boards/now-next", fixture("now-next.json")},
+                {"/races/501/live-timing", fixture("live-timing.json")},
+                {"/races/501/clock", fixture("clock.json")},
+                {"/boards/results", fixture("results.json")}};
+  Profile p;
+  p.source = Source::Rctc;
+  p.rctcUrl = "http://10.0.0.2:8080";
+  Follower f(p, site.outside);
+  EQ(f.step(), 1500u);
+  EQ(f.status, "");
+  EQ(f.data.live.size(), 3u);
+  OK(f.data.clock.known);
+  EQ(f.data.lastResult.size(), 2u);
+  site.pages.clear();
+  f.step();
+  f.step();
+  EQ(f.status, "");
+  f.step();
+  EQ(f.status, "RCTC not reachable at 10.0.0.2:8080");
+  EQ(f.data.live.size(), 3u);
+}
+
 int main() {
   text();
   liveRacing();
@@ -206,6 +348,9 @@ int main() {
   rctcBoards();
   config();
   scheduler();
+  followRcResults();
+  followWithoutAMeeting();
+  followRctc();
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
 }

@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Fetches the libraries the PC tests and simulator need, at the versions in platformio.ini, into build/libs."""
+"""Fetches the libraries the PC tests and simulator need, at the versions in platformio.ini.
+
+Each version gets its own folder in build/libs, so changing version never mixes files. Prints the
+folder names for the Makefile.
+"""
 
 import configparser
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,15 +24,14 @@ def main():
         if name == "WiFiManager":  # only for the device
             continue
         folder = LIBS / f"{name}-{version}"
-        if not (folder / "src").exists():
-            print(f"Fetching {name} {version}", flush=True)
+        if not folder.exists():
+            print(f"Fetching {name} {version}", file=sys.stderr, flush=True)
+            partial = LIBS / f"{name}-{version}.partial"  # so an interrupted download isn't taken for a whole one
+            shutil.rmtree(partial, ignore_errors=True)
             subprocess.run(["git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", version,
-                            url, str(folder)], check=True, cwd=ROOT)
-        link = LIBS / name
-        if link.is_symlink():
-            link.unlink()
-        link.symlink_to(folder.name)
-    (LIBS / "ready").touch()
+                            url, str(partial)], check=True, cwd=ROOT)
+            partial.rename(folder)
+        print(f"{name}-{version}")
 
 
 if __name__ == "__main__":

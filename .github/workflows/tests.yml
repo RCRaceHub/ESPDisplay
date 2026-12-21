@@ -64,12 +64,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
+        id: python
         with:
           python-version: "3.13"
       - uses: actions/cache@v6
         with:
           path: ~/.platformio
-          key: platformio-${{ runner.os }}-${{ hashFiles('platformio.ini', 'dev.py') }}
+          key: platformio-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('platformio.ini', 'dev.py') }}
       - run: python dev.py setup
       - run: python dev.py build
       - uses: actions/upload-artifact@v7

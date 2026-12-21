@@ -43,7 +43,7 @@ A profile holds everything about following one club or system. **Add a copy** ma
 
 ## Backup
 
-**Download settings** saves a file without your WiFi passwords. **Load settings** reads one, here or on another display. Press **Save** to use it.
+**Download settings** saves a file without your WiFi passwords. **Load settings** reads one, here or on another display. It replaces the profiles and display settings but keeps the WiFi networks already on that display. Press **Save** to use it.
 
 ## The page
 

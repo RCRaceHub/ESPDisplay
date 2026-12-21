@@ -4,6 +4,8 @@ Everything runs through one script, `dev.py`. Run `python dev.py` for the list o
 
 ## Install once
 
+On Ubuntu or Debian, first run `sudo apt install python3-venv git`.
+
 1. Install [Python](https://www.python.org/downloads/) 3.10 or newer, ticking **Add Python to PATH**, and [Git](https://git-scm.com/downloads).
 2. In PowerShell or a terminal:
 
