@@ -1,0 +1,61 @@
+"""The mock race day as RCTimingControl's spectator board endpoints, following its docs/api.md."""
+
+
+def _race(r, status):
+    return {"raceId": r.id, "label": f"{r.phase} {r.round} — {r.class_name}",
+            "roundType": "FINAL" if r.final else "QUALIFIER", "roundNumber": r.round, "className": r.class_name,
+            "heatNumber": r.number, "finalLetter": r.final, "status": status, "classColour": None,
+            "bumpUpPlaces": 0, "finalsRound": None}
+
+
+def _ms(seconds):
+    return round(seconds * 1000) or None
+
+
+def now_next(day):
+    from race_day import Race
+    current = following = None
+    if day.meeting_today:
+        if day.stage == "RACING":
+            current = _race(day.race, "STOPPED" if day.stopped_at else "RUNNING")
+        if day.stage == "COUNTDOWN":
+            following = _race(day.race, "GRID" if day.countdown() <= 30 else "PENDING")
+        else:
+            following = _race(Race(day.number + 1, day.race_seconds), "PENDING")
+    last = _race(day.finished[-1], "FINISHED") if day.finished and day.meeting_today else None
+    return {"eventId": 1 if day.meeting_today else None, "eventName": "Mock Race Day" if day.meeting_today else None,
+            "currentRace": current, "nextRace": following, "lastCompletedRace": last}
+
+
+def live_timing(day, race_id):
+    if race_id != day.race.id or day.stage == "COUNTDOWN":
+        return []
+    rows = day.rows()
+    out = []
+    for pos, r in enumerate(rows, 1):
+        same_lap = r["laps"] == rows[0]["laps"]
+        out.append({"entryId": r["car"], "driverName": r["name"], "carNumber": str(r["car"]), "position": pos,
+                    "lapsCompleted": r["laps"], "lastLapMs": _ms(r["last"]), "bestLapMs": _ms(r["best"]),
+                    "lapsDown": rows[0]["laps"] - r["laps"], "totalTimeMs": _ms(r["total"]),
+                    "gapToLeaderMs": round((r["total"] - rows[0]["total"]) * 1000) if pos > 1 and same_lap else None,
+                    "finished": day.stage == "RESULT"})
+    return out
+
+
+def clock(day, race_id):
+    if race_id != day.race.id:
+        return None
+    elapsed = 0 if day.stage == "COUNTDOWN" else round(day.elapsed() * 1000)
+    duration = day.race_seconds * 1000
+    return {"raceId": race_id, "status": "RUNNING", "elapsedMs": elapsed, "durationMs": duration,
+            "remainingMs": max(0, duration - elapsed), "running": day.stage == "RACING" and not day.stopped_at}
+
+
+def results(day):
+    if not day.finished or not day.meeting_today:
+        return {"eventId": None, "eventName": None, "race": None, "results": [], "legs": None}
+    r = day.finished[-1]
+    rows = [{"position": pos, "entryId": x["car"], "driverName": x["name"], "carNumber": str(x["car"]),
+             "lapsCompleted": x["laps"], "totalTimeMs": round(x["total"] * 1000), "bestLapMs": _ms(x["best"]),
+             "gapToLeaderMs": None, "dnf": False, "dns": False} for pos, x in enumerate(r.order(r.length), 1)]
+    return {"eventId": 1, "eventName": "Mock Race Day", "race": _race(r, "FINISHED"), "results": rows, "legs": None}

@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Serves the mock race day to a real display or to the simulator. Run it with `python dev.py mock`."""
+
+import argparse
+import json
+import re
+import socket
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import rc_results
+import rctc
+from race_day import RaceDay
+
+ROOT = Path(__file__).resolve().parents[2]
+CONTROLS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Mock race day</title><style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:34rem;margin:2rem auto;padding:0 1rem}
+button{font:inherit;padding:.6rem 1rem;margin:.2rem}#now{font-size:1.3rem}</style>
+<h1>Mock race day</h1><p id="now" role="status"></p>
+<button data-a="next">Skip to the next stage</button><button data-a="stop">Stop or restart the race</button>
+<button data-a="drop">Drop the connection for 30 seconds</button><button data-a="meeting">Meeting today: on or off</button>
+<p>RC-Results has no "stopped" state, so there a stopped race only holds its clock.</p>
+SETTINGS<script>
+const show=s=>now.textContent=s.race+': '+s.stage.toLowerCase()+' '+s.seconds+'s'+(s.offline?', connection dropped':'')+(s.meeting?'':', no meeting today');
+const load=()=>fetch('/mock/state').then(r=>r.json()).then(show).catch(()=>now.textContent='The mock server has stopped');
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>fetch('/mock/'+b.dataset.a,{method:'POST'}).then(load));
+load();setInterval(load,1000)</script></html>"""
+
+
+def lan_address():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.0.2.1", 9))  # sends nothing; only asks which address would be used
+            return s.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
+
+
+class Handler(BaseHTTPRequestHandler):
+    day = None
+    settings = None  # the simulator's settings file, when there is a simulator
+
+    def log_message(self, *args):
+        pass
+
+    def send(self, body, kind="text/html; charset=utf-8", code=200):
+        if body is None:
+            body, code = "Not found", 404
+        if not isinstance(body, (str, bytes)):
+            body, kind = json.dumps(body), "application/json"
+        data = body.encode() if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        day = self.day
+        with day.lock:
+            day.update()
+            if url.path == "/":
+                link = '<p><a href="/settings">Settings page of the simulated display</a></p>' if self.settings else ""
+                return self.send(CONTROLS.replace("SETTINGS", link))
+            if url.path == "/mock/state":
+                return self.send(day.describe())
+            if self.settings and url.path == "/settings":
+                return self.send((ROOT / "src/page.h").read_text("utf-8").split('R"html(')[1].split(')html"')[0])
+            if self.settings and url.path == "/api/config":
+                config = json.loads(self.settings.read_text("utf-8"))
+                for n in config.get("networks", []):
+                    n.pop("password", None)
+                return self.send(config)
+            if day.offline():
+                self.close_connection = True
+                return self.connection.shutdown(socket.SHUT_RDWR)
+            self.send(self.race_data(url.path, query))
+
+    def race_data(self, path, query):
+        day = self.day
+        if path == "/Viewer/Main/VenueMeetings":
+            return rc_results.venue(day)
+        if path == "/Viewer/Main/LiveRace":
+            return rc_results.live(day)
+        if path == "/Viewer/Main/MeetingSummary":
+            return rc_results.meeting(day)
+        if path == "/Viewer/Main/RaceResult":
+            return rc_results.race(day, int(query.get("raceId", 0)))
+        if path == "/api/v1/boards/now-next":
+            return rctc.now_next(day)
+        if path == "/api/v1/boards/results":
+            return rctc.results(day)
+        match = re.fullmatch(r"/api/v1/boards/races/(\d+)/(live-timing|clock)", path)
+        if match:
+            return (rctc.clock if match[2] == "clock" else rctc.live_timing)(day, int(match[1]))
+        return None
+
+    def do_POST(self):
+        ok = self.path.startswith("/mock/") and self.day.action(self.path[6:])
+        self.send({"ok": True} if ok else None)
+
+    def do_PUT(self):
+        if not self.settings or self.path != "/api/config":
+            return self.send(None)
+        if not self.headers.get("Content-Type", "").startswith("application/json"):
+            return self.send("Send JSON", code=415)
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        try:
+            json.loads(body)
+        except ValueError:
+            return self.send("That isn't a settings file", code=400)
+        self.settings.write_bytes(body)  # the simulator sees the change and loads it
+        self.send(body, "application/json")
+
+
+def serve(port, day, settings=None, host="0.0.0.0"):
+    Handler.day = day
+    Handler.settings = settings
+    return ThreadingHTTPServer((host, port), Handler)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--race-seconds", type=int, default=90)
+    args = parser.parse_args()
+    server = serve(args.port, RaceDay(args.race_seconds))
+    address = f"http://{lan_address()}:{args.port}"
+    print(f"""Mock race day running. Ctrl+C to stop.
+
+  Controls, in a browser on this computer:  http://localhost:{args.port}
+
+  On the display's settings page, use one of these, with the display on the same WiFi:
+    RCTC:        RCTC address  {address}
+    RC-Results:  Test address  {address}   and any venue number, such as 1
+""", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()

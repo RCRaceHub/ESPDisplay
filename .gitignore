@@ -1,0 +1,6 @@
+.pio/
+.venv/
+build/
+.vscode/*
+!.vscode/extensions.json
+__pycache__/

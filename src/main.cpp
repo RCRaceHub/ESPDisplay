@@ -1,0 +1,103 @@
+#include <Arduino.h>
+#include <ESPmDNS.h>
+#include <WiFi.h>
+#include <WiFiManager.h>
+#include <WiFiMulti.h>
+
+#include "app.h"
+#include "board.h"
+#include "feed.h"
+#include "store.h"
+#include "web.h"
+
+static const char* const kPortalName = "RC-Display-Setup";
+static const char* const kHostName = "rc-display";
+static const char* const kUkTime = "GMT0BST,M3.5.0/1,M10.5.0";
+
+static Display lcd;
+static Config config;
+
+static std::string address() { return std::string("http://") + WiFi.localIP().toString().c_str(); }
+static void applyDisplaySettings() {
+  lcd.setRotation(config.upsideDown ? 3 : 1);  // landscape either way
+  lcd.invertDisplay(config.invertColours);
+  lcd.setBrightness(config.profile().brightness * 255 / 100);
+}
+static bool useConfig(const Config& c);
+
+static App app(lcd, {useConfig,
+                     [] {
+                       store::requestSetup();
+                       ESP.restart();
+                     },
+                     address, [] { return std::string(WiFi.SSID().c_str()); },
+                     [](tm& t) { return getLocalTime(&t, 0); }});
+
+static bool useConfig(const Config& c) {
+  if (!store::save(c)) return false;
+  config = c;
+  applyDisplaySettings();
+  app.setConfig(config, millis());
+  feed::setConfig(config);
+  return true;
+}
+
+// Joins a saved network, or opens the setup portal until one works.
+static void connectWifi() {
+  WiFi.mode(WIFI_STA);
+  WiFi.setHostname(kHostName);
+  bool asked = store::takeSetupRequest();
+  if (!asked && !config.networks.empty()) {
+    app.message(connectingLines());
+    WiFiMulti multi;
+    for (auto& n : config.networks) multi.addAP(n.ssid.c_str(), n.password.c_str());
+    for (uint32_t start = millis(); millis() - start < 20000;)
+      if (multi.run(10000) == WL_CONNECTED) return;
+  }
+  app.message(setupLines(kPortalName));
+  WiFiManager portal;
+  portal.setTitle("RC display");
+  // With networks saved, try them again after a while: the router may just have been slow to start.
+  if (!config.networks.empty()) portal.setConfigPortalTimeout(180);
+  if (!portal.startConfigPortal(kPortalName)) ESP.restart();
+  WifiNetwork joined{WiFi.SSID().c_str(), WiFi.psk().c_str()};
+  auto& nets = config.networks;
+  for (size_t i = nets.size(); i-- > 0;)
+    if (nets[i].ssid == joined.ssid) nets.erase(nets.begin() + i);
+  nets.insert(nets.begin(), joined);
+  store::save(config);
+}
+
+void setup() {
+  Serial.begin(115200);
+  store::begin();
+  config = store::load();
+  lcd.init();
+  if (lcd.getBoard() == lgfx::board_t::board_unknown) log_e("Screen not recognised");
+  applyDisplaySettings();
+  if (!app.begin()) log_e("No memory for the screen buffer");
+  connectWifi();
+  app.setConfig(config, millis());
+  configTzTime(kUkTime, "pool.ntp.org", "time.google.com");
+  MDNS.begin(kHostName);
+  MDNS.addService("http", "tcp", 80);
+  web::begin(config, useConfig);
+  feed::begin(config);
+  app.welcome(millis());
+}
+
+void loop() {
+  static uint32_t drawnAt = 0;
+  static Snapshot data;
+  static std::string status;
+  web::handle();
+  uint32_t now = millis();
+  int32_t x = 0, y = 0;
+  bool pressed = lcd.getTouch(&x, &y);
+  if (app.touch(pressed, y, now) || now - drawnAt >= 250) {
+    drawnAt = now;
+    feed::get(data, status);
+    app.draw(data, status, now);
+  }
+  delay(5);
+}

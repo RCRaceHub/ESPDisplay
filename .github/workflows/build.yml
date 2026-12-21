@@ -1,0 +1,39 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7  # older versions cannot check out a SHA-256 repository
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ hashFiles('platformio.ini') }}
+      - run: pip install platformio==6.2.0
+      - run: pio run
+      - run: make test
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libcurl4-openssl-dev
+      - run: make -j4 images
+      - name: Check that the images in the docs match the screens
+        run: git add -N docs/images && git diff --exit-code --stat -- docs/images
+      - name: Follow the mock race day from both sources
+        run: make -j4 check-sources
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: .pio/build/cyd/firmware.factory.bin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: |
+            docs/images
+            build/preview

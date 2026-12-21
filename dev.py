@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Build and deploy the display from this computer. Run `python dev.py` to see the commands."""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+VENV = ROOT / ".venv"
+WINDOWS = os.name == "nt"
+PIO = VENV / ("Scripts/pio.exe" if WINDOWS else "bin/pio")
+PLATFORMIO = "platformio==6.2.0"  # the version the automatic build uses
+
+
+def run(*command):
+    print(">", " ".join(str(c) for c in command), flush=True)
+    code = subprocess.call([str(c) for c in command], cwd=ROOT)
+    if code != 0:
+        sys.exit(code)
+
+
+def pio(*args):
+    if not PIO.exists():
+        sys.exit("Run setup first: python dev.py setup")
+    run(PIO, *args)
+
+
+def on_port(args):
+    return ["--port", args.port] if args.port else []
+
+
+def setup(args):
+    if sys.version_info < (3, 10):
+        sys.exit("Python 3.10 or newer is needed; this is " + sys.version.split()[0])
+    if not shutil.which("git"):
+        sys.exit("Git is needed to fetch the libraries: https://git-scm.com/downloads")
+    if not VENV.exists():
+        run(sys.executable, "-m", "venv", VENV)
+    run(VENV / ("Scripts/python.exe" if WINDOWS else "bin/python"), "-m", "pip", "install", PLATFORMIO)
+    print("Fetching the compiler and libraries. The first time takes several minutes.", flush=True)
+    pio("pkg", "install")
+    print("\nReady. Plug the board in and run: python dev.py deploy")
+
+
+def build(args):
+    pio("run")
+
+
+def deploy(args):
+    upload = ["--upload-port", args.port] if args.port else []
+    pio("run", "--target", "upload", *upload)
+    if not args.no_monitor:
+        monitor(args)
+
+
+def monitor(args):
+    print("Showing the board's messages. Ctrl+C to stop.", flush=True)
+    pio("device", "monitor", *on_port(args))
+
+
+def ports(args):
+    pio("device", "list")
+
+
+def erase(args):
+    upload = ["--upload-port", args.port] if args.port else []
+    pio("run", "--target", "erase", *upload)
+    print("\nThe board is empty, saved WiFi and profiles included. Run: python dev.py deploy")
+
+
+def make(target, args):
+    """The tests, images and simulator are built with a normal C++ compiler; on Windows that means inside WSL."""
+    if not (ROOT / ".pio/libdeps/cyd/ArduinoJson").exists():
+        pio("pkg", "install")
+    if WINDOWS and not shutil.which("wsl"):
+        sys.exit("On Windows this needs WSL. See docs/development.md")
+    run(*(["wsl", "-e"] if WINDOWS else []), "make", "-j4", target)
+
+
+def test(args):
+    make("test", args)
+
+
+def images(args):
+    make("images", args)
+
+
+def simulate(args):
+    make("simulate", args)
+
+
+def mock(args):
+    run(sys.executable, ROOT / "tools/mock/server.py")
+
+
+COMMANDS = [
+    (setup, "install the build tools into this folder (once)"),
+    (build, "compile the firmware"),
+    (deploy, "compile, send to the board over USB, then show its messages"),
+    (monitor, "show the board's messages"),
+    (ports, "list the USB serial ports"),
+    (erase, "wipe the board, including its saved settings"),
+    (simulate, "run the display in a window on this computer, with a mock race day"),
+    (mock, "run only the mock race day, for a real board to follow"),
+    (test, "test the data reading and settings code on this computer"),
+    (images, "redraw the mocked screens in docs/images"),
+]
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Build and deploy the display from this computer.")
+    commands = parser.add_subparsers(metavar="command", required=True)
+    for function, text in COMMANDS:
+        c = commands.add_parser(function.__name__, help=text, description=text)
+        c.set_defaults(function=function)
+        if function in (deploy, monitor, erase):
+            c.add_argument("--port", help="the board's port, such as COM5; found by itself when left out")
+        if function is deploy:
+            c.add_argument("--no-monitor", action="store_true", help="stop after sending")
+    if len(sys.argv) == 1:
+        parser.print_help()
+        return
+    args = parser.parse_args()
+    try:
+        args.function(args)
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
