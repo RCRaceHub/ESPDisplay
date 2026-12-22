@@ -88,6 +88,11 @@ class SettingsPageTest(unittest.TestCase):
         self.assertFalse(saved["display"]["analogueClock"])
         self.assertEqual(saved["networks"][1], {"ssid": "Phone", "password": "hotspot"})
         self.assertNotIn("password", saved["networks"][0])  # the page is never told saved passwords
+        self.page.uncheck("[data-g=twelveHour]")
+        self.page.check("[data-g=analogueClock]")
+        display = self.save()["display"]
+        self.assertTrue(display["analogueClock"])
+        self.assertFalse(display["twelveHour"])
 
     def test_a_button_clicked_straight_after_typing_works(self):
         self.page.fill("[data-k=dwellSec]", "20")

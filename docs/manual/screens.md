@@ -30,9 +30,9 @@ These pictures are drawn by the display's own code from saved race data with mad
 
 Choose how the clock looks under [**Settings**, **Display**](settings.md). 12-hour time also changes the time in the corner of the other screens:
 
-| Now and next, with 12-hour time |
-|---|
-| ![Now and next, with 12-hour time](../images/now-next-12-hour.png) |
+| Now and next, with 12-hour time | Analogue clock, with a problem |
+|---|---|
+| ![Now and next, with 12-hour time](../images/now-next-12-hour.png) | ![Analogue clock, with a problem](../images/clock-analogue-problem.png) |
 
 **Qualifying** shows the class on track or up next, or each class in turn when it can't tell which that is. Long lists turn a page every 5 seconds, and in Automatic they carry on from where they stopped.
 

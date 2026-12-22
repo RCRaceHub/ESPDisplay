@@ -105,6 +105,12 @@ static void screens(int w, int h) {
   options = {};
   options.analogueClock = true;
   view("clock-analogue", View::Clock, waiting);
+  const tm monday = evening;
+  evening.tm_wday = 3;  // the longest names, with the least room
+  evening.tm_mday = 28;
+  evening.tm_mon = 8;
+  view("clock-analogue-problem", View::Clock, waiting, "RC-Results not reachable");
+  evening = monday;
   options = {};
   view("live-finished", View::Live, rcResults("live-finished.html"));
   view("live-none", View::Live, nothing);

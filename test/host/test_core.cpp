@@ -283,6 +283,10 @@ static void config() {
   OK(back.profile().views == c.profile().views);
   OK(configFromJson(configToJson(c, true), Config(), back));
   EQ(back.networks[0].password, "secret");
+  c.display.twelveHour = false;
+  c.display.analogueClock = true;
+  OK(configFromJson(configToJson(c, false), c, back));
+  OK(back.display.analogueClock && !back.display.twelveHour);
   OK(configFromJson("{\"active\":9,\"profiles\":[{\"rctcUrl\":\" 10.0.0.2:8080/ \",\"views\":[\"nope\"],\"dwellSec\":0}]}", c, back));
   EQ(back.active, 0u);
   EQ(back.profile().rctcUrl, "http://10.0.0.2:8080");

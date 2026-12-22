@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 #include "text.h"
 
@@ -181,7 +182,7 @@ void analogueClock(Canvas& c, const Frame& f, int top, int bottom) {
   const int left = x + r + c.px(8), room = c.w - left - c.px(8), mid = left + room / 2;
   const std::string day = timePart(f.local, "%A"), month = timePart(f.local, "%B");
   // One size for every day and month, so they don't change size from one to the next.
-  const float size = c.fit("Wednesday", 16, room);
+  const float size = c.fit("Wednesday", 16, room - c.px(6));  // it can come out a little wider than asked
   c.text(day, mid, y - c.px(44), size, kDim, middle_center);
   c.text(std::to_string(f.local.tm_mday), mid, y, 40, kText, middle_center);
   c.text(month, mid, y + c.px(44), size, kDim, middle_center);
