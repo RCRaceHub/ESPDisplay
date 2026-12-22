@@ -14,7 +14,7 @@ The current choice is blue. Tap **Close** to leave the menu without changing any
 
 ## Automatic
 
-It steps through the screens you chose, 10 seconds each. A new display has **My races** and **Live race**; add others in the [settings](settings.md). To have it stay on the live race while one is on the grid or running, turn on **Go to live race** there. [What each screen shows](screens.md) has pictures of them all.
+It steps through the screens you chose, 10 seconds each. A new display has **My races** and **Live race**. Change them in the [settings](settings.md). To have it stay on the live race while one is on the grid or running, turn on **Go to live race** there. [What each screen shows](screens.md) has pictures of them all.
 
 The strip at the top left shows what's happening: **green** racing, **amber** on the grid, **red** stopped (RCTC only), **blue** waiting.
 

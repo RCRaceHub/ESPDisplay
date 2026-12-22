@@ -103,7 +103,8 @@ static void screens(int w, int h) {
   byRounds.drivers = heats[0].rows;
   byRounds.driversRace = {"Race 1 of 3", heats[0].name, "Qualifying, round 2"};
   rctc::parseLiveQualifying(fixture("live-qualifying.json"), rctcLists);
-  rctc::parseTicker(fixture("ticker.json"), rctcLists);
+  bool open = false;
+  rctc::parseTicker(fixture("ticker.json"), rctcLists, open);
   rctcLists.driversRace = rctcLists.next;
 
   Snapshot noLaps = rctcRace;
@@ -136,6 +137,9 @@ static void screens(int w, int h) {
   races("my-races-next", "Gus Example", on1);
   races("my-races-now", "Alex Example", on1);
   races("my-races-finals", "Hal Example", onLast);
+  races("my-races-moving-up", "Hal Example",
+        replaced(replaced(replaced(fixture("live-finished.html"), "Round 2 (of 2)", "Round 1 (of 2)"),
+                          "Race 3 (of 3) - MicroB - B Final", "Race 2 (of 3) - MicroB - C Final"), "Alex Example", "Hal Example"));
   races("my-races-not-listed", "Nobody Listed", on1);
   races("my-races-no-name", "", on1);
   races("my-races-rctc", "Hal Fixture", "");

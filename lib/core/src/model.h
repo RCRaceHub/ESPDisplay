@@ -57,6 +57,7 @@ struct ComingRace {
   bool onTrack = false;
   bool driversKnown = false;
   bool mine = false;      // the racer is in it
+  bool maybe = false;     // or will be, if they move up from the final below
   std::string car;        // their number in it, if known
 };
 
@@ -72,8 +73,9 @@ struct Snapshot {
   Tables qualifying;      // by class; null until known, never empty
   RaceLabel driversRace;  // the next race to start, for `drivers`
   std::vector<Row> drivers;
-  std::vector<ComingRace> coming;  // in running order
-  bool comingIsAll = false;  // false when only the next race's drivers can be known
+  std::shared_ptr<const std::vector<ComingRace>> coming;  // in running order; null until known
+  std::string notComing;   // what to say when the racer is in none of them
+  bool racerFound = false;  // in any list, so the name is right
 };
 
 // Fills lapsDown and gapMs from laps and total time, for sources that don't give them.

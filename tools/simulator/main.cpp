@@ -195,7 +195,8 @@ int check() {
         result |= !f.data.lastResult.empty();
         order |= f.data.qualifying != nullptr;
         drivers |= !f.data.drivers.empty();
-        for (const ComingRace& r : f.data.coming) coming |= r.mine;
+        if (f.data.coming)
+          for (const ComingRace& r : *f.data.coming) coming |= r.mine;
         std::this_thread::sleep_for(std::chrono::milliseconds(wait));
       }
       printf("%s: live race %s, last result %s, qualifying %s, next drivers %s, my races %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",

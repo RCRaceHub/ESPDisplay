@@ -274,7 +274,11 @@ static void pages() {
 // The race on now and the next stay in place while the later ones take turns.
 static void myRaces() {
   Device d;
-  for (int i = 1; i <= 12; i++) d.data.coming.push_back({"Race " + std::to_string(i), "Buggy", "Round 1", i == 1, true, false, ""});
+  auto races = std::make_shared<std::vector<ComingRace>>();
+  for (int i = 1; i <= 12; i++) races->push_back({"Race " + std::to_string(i), "Buggy", "Round 1", i == 1, true, false, false, ""});
+  d.data.coming = races;
+  d.data.notComing = "Finals not listed yet";
+  d.data.racerFound = true;
   d.tap(160, 120);
   d.tap(kLeft, kView1);
   auto turn = [&] {
@@ -294,11 +298,34 @@ static void myRaces() {
     seen.push_back(s);
     return is;
   };
-  for (int mine : {11, 2, 1, 0}) {  // so many before, one before, next, now
-    d.data.coming[mine].mine = true;
-    OK(fresh());
+  auto says = [&] { return nextRace(d.data).big; };
+  OK(says() == "Finals not listed yet" && nextRace(d.data).small.empty());
+  d.data.racerFound = false;
+  OK(!nextRace(d.data).small.empty() && fresh());
+  // The race on now isn't one to wait for.
+  const std::pair<int, const char*> waits[] = {{11, "10 races before you"}, {2, "1 race before you"}, {1, "You're next"}, {0, "You're racing now"}};
+  for (auto& w : waits) {
+    (*races)[w.first].mine = true;
+    OK(says() == w.second && fresh());
   }
-  d.data.coming.clear();
+  OK(nextRace(d.data).small == "Race 1  Round 1  Buggy");
+  (*races)[0].mine = (*races)[1].mine = false;
+  (*races)[1].maybe = true;
+  OK(says() == "Next, if you move up" && fresh());
+  (*races)[1].maybe = (*races)[2].mine = false;
+  (*races)[0].maybe = true;
+  OK(says() == "10 races before you");
+  (*races)[0].maybe = false;
+  (*races)[3].maybe = true;
+  OK(says() == "2 races, if you move up" && fresh());
+  // Nothing is racing: the first is the next, or on the grid.
+  (*races)[0].onTrack = false;
+  (*races)[0].mine = true;
+  d.data.phase = Phase::Waiting;
+  OK(says() == "You're next");
+  d.data.phase = Phase::Grid;
+  OK(says() == "On the grid now");
+  races->clear();
   OK(fresh());
 }
 

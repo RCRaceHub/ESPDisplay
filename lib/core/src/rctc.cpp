@@ -176,11 +176,13 @@ bool parseQualifying(const std::string& json, Snapshot& out) {
   return setOrder(tables, out);
 }
 
-bool parseTicker(const std::string& json, Snapshot& out) {
+bool parseTicker(const std::string& json, Snapshot& out, bool& open) {
   JsonDocument filter, doc;
-  filter["nextDrivers"] = true;
+  filter["nextDrivers"] = filter["marshalsPending"] = true;
   if (deserializeJson(doc, json, DeserializationOption::Filter(filter)) || !doc["nextDrivers"].is<JsonArray>())
     return false;
+  // RCTC doesn't know the marshals of a race while its drivers depend on the final below.
+  open = doc["marshalsPending"] | false;
   out.drivers.clear();
   for (JsonVariantConst name : doc["nextDrivers"].as<JsonArrayConst>()) {
     Row r;

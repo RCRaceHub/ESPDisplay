@@ -7,7 +7,7 @@
 namespace {
 
 constexpr uint32_t kBack = 0x0B0E13u, kPanel = 0x1A2029u, kText = 0xF2F4F7u, kDim = 0x9AA5B4u;
-constexpr uint32_t kGreen = 0x27C267u, kAmber = 0xF5A623u, kRed = 0xE5484Du, kBlue = 0x3E7BFAu;
+constexpr uint32_t kGreen = 0x27C267u, kAmber = 0xF5A623u, kRed = 0xE5484Du, kBlue = 0x3E7BFAu, kDarkBlue = 0x21407Du;
 
 // Draws in screen coordinates, shifted into the current band. `u` is 1 on a 240-line screen.
 class Canvas {
@@ -302,9 +302,9 @@ void nextDriversView(Canvas& c, const Frame& f, int top, int bottom) {
 
 void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
   const Snapshot& s = *f.data;
-  const std::vector<ComingRace>& races = s.coming;
-  const int n = races.size(), left = c.px(10), right = c.w - c.px(8);
-  if (n == 0) return emptyView(c, s.current.empty() ? "No races listed yet" : "No more races listed", top, bottom);
+  const int n = s.coming ? s.coming->size() : 0, left = c.px(10), right = c.w - c.px(8);
+  if (n == 0) return emptyView(c, s.coming ? s.notComing.c_str() : "No races listed yet", top, bottom);
+  const std::vector<ComingRace>& races = *s.coming;
 
   // When the racer is up, in the largest type: it is read from a step or two away.
   int y = top;
@@ -313,30 +313,11 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
     c.text("Add your name in the settings to find yours", left, y + c.px(31), 10, kDim, middle_left, right - left);
     y += c.px(44);
   } else {
-    const int next = races[0].onTrack ? 1 : 0;
-    int mine = 0, before = 0;
-    bool allKnown = true;
-    for (; mine < n && !races[mine].mine; mine++) {
-      if (!races[mine].onTrack) before++;
-      allKnown &= races[mine].driversKnown;
-    }
-    std::string big, small;
-    uint32_t colour = kText;
-    if (mine == n) {
-      big = s.comingIsAll && allKnown ? "Not in the races listed" : next < n && races[next].driversKnown ? "Not in the next race" : "Drivers not listed yet";
-      colour = kDim;
-    } else {
-      const ComingRace& r = races[mine];
-      bool grid = before == 0 && s.phase == Phase::Grid;
-      big = r.onTrack ? "You're racing now" : grid ? "On the grid now" : before == 0 ? "You're next"
-            : before == 1 ? "1 race before you" : std::to_string(before) + " races before you";
-      colour = r.onTrack ? kGreen : before == 0 ? kAmber : kText;
-      small = r.title + "  " + r.round + (r.car.empty() ? "" : "  Car " + r.car) + (r.className.empty() ? "" : "  " + r.className);
-    }
+    const NextRace up = nextRace(s);
     int name = c.text(f.racer, right, y + c.px(12), 10, kDim, middle_right, c.w / 2);
     c.text("YOUR NEXT RACE", left, y + c.px(12), 10, kBlue, middle_left, right - left - name - c.px(8));
-    c.text(big, left, y + c.px(34), c.fit(big, 20, right - left), colour);
-    c.text(small, left, y + c.px(57), 11, kDim, middle_left, right - left);
+    c.text(up.big, left, y + c.px(34), c.fit(up.big, 20, right - left), up.colour);
+    c.text(up.small, left, y + c.px(57), 11, kDim, middle_left, right - left);
     y += c.px(69);
   }
 
@@ -349,7 +330,7 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
     if (i >= n) break;
     const ComingRace& r = races[i];
     int mid = y + rowH / 2;
-    if (r.mine) c.box(0, y, c.w, rowH, kBlue);
+    if (r.mine || r.maybe) c.box(0, y, c.w, rowH, r.mine ? kBlue : kDarkBlue);
     else if (line % 2 == 0) c.box(0, y, c.w, rowH, kPanel);
     const char* when = r.onTrack ? "NOW" : i == (races[0].onTrack ? 1 : 0) ? "NEXT" : "";
     c.text(when, left, mid, 10, r.mine ? kText : r.onTrack ? kGreen : kAmber);
@@ -374,6 +355,25 @@ int menuRowHeight(int h, const Menu& m) {
 }
 
 }  // namespace
+
+NextRace nextRace(const Snapshot& s) {
+  if (!s.coming) return {"", "", kDim};
+  int before = 0;
+  for (const ComingRace& r : *s.coming) {
+    if (!r.mine && (!r.maybe || r.onTrack)) {  // who moved up is driving, not reading this
+      if (!r.onTrack) before++;
+      continue;
+    }
+    std::string where = r.title + "  " + r.round + (r.car.empty() ? "" : "  Car " + r.car) +
+                        (r.className.empty() ? "" : "  " + r.className);
+    const std::string wait = before == 1 ? "1 race" : std::to_string(before) + " races";
+    if (r.maybe) return {before == 0 ? "Next, if you move up" : wait + ", if you move up", where, before == 0 ? kAmber : kText};
+    if (r.onTrack) return {"You're racing now", where, kGreen};
+    if (before > 0) return {wait + " before you", where, kText};
+    return {s.phase == Phase::Grid ? "On the grid now" : "You're next", where, kAmber};
+  }
+  return {s.notComing, s.racerFound ? "" : "Is your name spelled as in the race lists?", kDim};
+}
 
 void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
   Canvas c(g, w, h, top);

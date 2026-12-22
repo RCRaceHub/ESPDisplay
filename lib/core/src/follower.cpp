@@ -14,6 +14,19 @@ bool Follower::due(uint32_t& last, uint32_t every) {
   return true;
 }
 
+template <class Drivers>
+static bool isExact(const Drivers& drivers, const std::string& name) {
+  return std::any_of(drivers.begin(), drivers.end(),
+                     [&](const auto& d) { return sameName(d.name, name) && sameName(name, d.name); });
+}
+
+const Follower::Driver* Follower::find(const std::vector<Driver>& drivers) const {
+  const std::string name = toAscii(racer);
+  for (const Driver& d : drivers)
+    if (sameName(d.name, name) && (!exact_ || sameName(name, d.name))) return &d;
+  return nullptr;
+}
+
 // One failed request is common on track WiFi, so only a run of them is worth showing.
 void Follower::result(bool ok, const std::string& problem) {
   failures_ = ok ? 0 : failures_ + 1;
@@ -50,10 +63,11 @@ uint32_t Follower::stepRctc() {
       data.drivers.clear();
       driversOf_ = ids_.nextId;
       driversAt_ = 0;
+      driversOpen_ = false;
     }
     data.driversRace = data.next;
-    if (ids_.nextId > 0 && due(driversAt_, (data.drivers.empty() ? 5 : 30) * kSecond) && out_.get(base + "/ticker" + event, body, nullptr))
-      rctc::parseTicker(body, data);
+    if (ids_.nextId > 0 && due(driversAt_, (data.drivers.empty() || driversOpen_ ? 5 : 30) * kSecond) && out_.get(base + "/ticker" + event, body, nullptr))
+      rctc::parseTicker(body, data, driversOpen_);
   }
   if (myRaces) {
     if (ids_.eventId != listedOf_ || ids_.nextId != listedNext_) {
@@ -73,21 +87,33 @@ uint32_t Follower::stepRctc() {
 }
 
 void Follower::listRctcRaces() {
-  data.coming.clear();
+  std::vector<ComingRace> coming;
+  std::vector<Driver> now, next;
+  for (const Row& r : data.live) now.push_back({r.car, r.name});
+  for (const Row& r : data.drivers) next.push_back({r.car, r.name});
+  exact_ = isExact(now, toAscii(racer)) || isExact(next, toAscii(racer));
+  auto add = [&](const RaceLabel& label, const std::vector<Driver>& drivers) {
+    ComingRace r = rctc::comingRace(label);
+    r.driversKnown = !drivers.empty();
+    if (const Driver* d = find(drivers)) {
+      r.mine = true;
+      r.car = d->car;
+    }
+    coming.push_back(std::move(r));
+  };
   if (data.phase == Phase::Racing || data.phase == Phase::Stopped) {
-    ComingRace r = rctc::comingRace(data.current);
-    r.onTrack = true;
-    mark(r, data.live);
-    data.coming.push_back(r);
+    add(data.current, now);
+    coming.back().onTrack = true;
   }
-  if (ids_.nextId > 0) {
-    ComingRace r = rctc::comingRace(data.next);
-    mark(r, data.drivers);
-    data.coming.push_back(r);
-  }
+  if (ids_.nextId > 0) add(data.next, next);
   for (const auto& l : listed_)
-    if (l.toCome && l.id != ids_.currentId && l.id != ids_.nextId && data.coming.size() < kMaxComing)
-      data.coming.push_back(l.race);
+    if (l.toCome && l.id != ids_.currentId && l.id != ids_.nextId && coming.size() < kMaxComing) coming.push_back(l.race);
+  data.racerFound = true;  // or not in a race so far; there is no telling
+  data.notComing = ids_.nextId == 0 ? "No next race yet"
+                   : next.empty()   ? "Drivers not listed yet"
+                   : driversOpen_   ? "Next drivers not final"
+                                    : "Not in the next race";
+  data.coming = std::make_shared<const std::vector<ComingRace>>(std::move(coming));
 }
 
 void Follower::readOrder(const std::string& site) {
@@ -125,18 +151,26 @@ static void advance(rcresults::Place& at) {
 }
 
 // The next race to start. False when the live page doesn't say where the meeting is.
-bool Follower::nextPlace(rcresults::Place& at) const {
+bool Follower::nextPlace(rcresults::Place& at, const std::string& site) {
   at = place_;
   if (at.race == 0) return false;
-  bool racing = data.phase == Phase::Racing;
-  bool lined = !data.live.empty() && !anyLaps(data.live);  // up on the page, but not run yet
-  if (racing || (data.clock.ms == 0 && !lined)) advance(at);  // else it is counting down to this one
+  bool over = data.clock.ms == 0 && data.phase != Phase::Grid && (data.live.empty() || anyLaps(data.live));
+  if (over && !data.live.empty()) {
+    // The page can already name the next race above the last one's laps. Then none of its drivers are in them.
+    for (const Heat& h : racesIn(at.part, site)) {
+      if (h.race != at.race) continue;
+      over = std::any_of(h.drivers.begin(), h.drivers.end(), [&](const Driver& d) {
+        return std::any_of(data.live.begin(), data.live.end(), [&](const Row& r) { return r.name == d.name; });
+      });
+    }
+  }
+  if (data.phase == Phase::Racing || over) advance(at);  // else it is this one
   return true;
 }
 
 // The races of a round, from the lists the club publishes; empty when there is no list.
-const std::vector<Table>& Follower::racesIn(const std::string& part, const std::string& site) {
-  static const std::vector<Table> none;
+const std::vector<Follower::Heat>& Follower::racesIn(const std::string& part, const std::string& site) {
+  static const std::vector<Heat> none;
   int i = partIndex(part);
   if (i < 0) return none;
   const long ids[] = {listings_.practice, listings_.heats, listings_.finals};
@@ -149,7 +183,16 @@ const std::vector<Table>& Follower::racesIn(const std::string& part, const std::
   // Read again now and then, since drivers are added on the day.
   if (due(list.readAt, list.races.empty() ? kMinute / 2 : 5 * kMinute)) {
     std::string body;
-    if (out_.get(site + rcresults::listingPath(list.id), body, "<footer")) rcresults::parseListing(body, list.races);
+    std::vector<Table> tables;
+    if (out_.get(site + rcresults::listingPath(list.id), body, "<footer") && rcresults::parseListing(body, tables)) {
+      std::string().swap(body);
+      list.races.clear();
+      for (Table& t : tables) {
+        Heat h{t.race, std::move(t.name), {}};
+        for (Row& r : t.rows) h.drivers.push_back({std::move(r.car), std::move(r.name)});
+        list.races.push_back(std::move(h));
+      }
+    }
   }
   return list.races;
 }
@@ -166,61 +209,112 @@ void Follower::readDrivers(const std::string& site) {
   data.drivers.clear();
   data.driversRace = RaceLabel();
   rcresults::Place at;
-  if (!nextPlace(at)) return;
-  const std::vector<Table>& races = racesIn(at.part, site);
-  for (const Table& t : races) {
-    if (t.race != at.race) continue;
-    data.drivers = t.rows;
+  if (!nextPlace(at, site)) return;
+  const std::vector<Heat>& races = racesIn(at.part, site);
+  for (const Heat& h : races) {
+    if (h.race != at.race) continue;
+    data.drivers.clear();
+    for (const Driver& d : h.drivers) {
+      Row r;
+      r.pos = (int)data.drivers.size() + 1;
+      r.car = d.car;
+      r.name = d.name;
+      data.drivers.push_back(r);
+    }
     data.driversRace.title = "Race " + std::to_string(at.race) + " of " + std::to_string(races.back().race);
-    data.driversRace.className = t.name;
+    data.driversRace.className = h.name;
     data.driversRace.round = at.part + ", round " + std::to_string(at.round);
   }
 }
 
-void Follower::mark(ComingRace& race, const std::vector<Row>& drivers) const {
-  if (drivers.empty()) return;
-  race.driversKnown = true;
-  const std::string wanted = toAscii(racer);
-  for (const Row& r : drivers) {
-    if (!sameName(r.name, wanted)) continue;
-    race.mine = true;
-    race.car = r.car;
-  }
+static bool hasOpenPlace(const std::vector<Follower::Driver>& drivers) {
+  return std::any_of(drivers.begin(), drivers.end(), [](const auto& d) { return d.name.rfind("BumpUp", 0) == 0; });
+}
+
+// Whether the racer can win a place in the race from the final below it. The places are called "BumpUp A1" and so on,
+// where clubs differ in what the letter means, and they keep that name on the live page and in the results.
+bool Follower::canMoveUpTo(const Heat& race, const std::vector<Heat>& all) const {
+  const std::string final = " Final";  // "MicroB B Final"
+  if (race.name.size() <= final.size() || !hasOpenPlace(race.drivers)) return false;
+  std::string below = race.name;
+  char& letter = below[below.size() - final.size() - 1];
+  if (letter < 'A' || letter >= 'Z') return false;
+  letter++;
+  return std::any_of(all.begin(), all.end(), [&](const Heat& h) {
+    return h.name == below && (find(h.drivers) || canMoveUpTo(h, all));
+  });
 }
 
 // The race on track and every one after it that the live page and the published lists tell of.
 void Follower::listRaces(const std::string& site) {
   rcresults::Place next;
-  data.coming.clear();
-  data.comingIsAll = true;
-  if (!nextPlace(next)) return;
+  data.coming.reset();
+  data.racerFound = false;
+  if (!nextPlace(next, site)) return;
   for (int i = 0; i < partIndex(place_.part); i++) lists_[i] = RaceList();  // over, and memory is short
+  std::vector<ComingRace> coming;
+  std::vector<Driver> live;
+  for (const Row& r : data.live) live.push_back({r.car, r.name});
+  const std::string wanted = toAscii(racer);
+  // The lists that can come up are read first, to know if somebody has just the racer's name.
+  exact_ = isExact(live, wanted);
+  for (int i = partIndex(place_.part); i >= 0 && i < 3; i++) {
+    static const char* const kParts[] = {"Practice", "Qualifying", "Finals"};
+    for (const Heat& h : racesIn(kParts[i], site)) exact_ |= isExact(h.drivers, wanted);
+  }
+  for (const RaceList& l : lists_)
+    for (const Heat& h : l.races) data.racerFound |= find(h.drivers) != nullptr;
+
   auto add = [&](const rcresults::Place& at, bool onTrack) {
     ComingRace r;
     r.title = "Race " + std::to_string(at.race);
     r.round = (at.part == "Qualifying" ? "Round " : at.part + " ") + std::to_string(at.round);
     r.onTrack = onTrack;
-    for (const Table& t : racesIn(at.part, site)) {
-      if (t.race != at.race) continue;
-      r.className = t.name;
-      mark(r, t.rows);
+    auto mark = [&](const std::vector<Driver>& drivers) {
+      r.driversKnown |= !drivers.empty();
+      if (const Driver* d = find(drivers)) {
+        r.mine = true;
+        r.car = d->car;
+      }
+    };
+    const std::vector<Heat>& all = racesIn(at.part, site);
+    for (const Heat& h : all) {
+      if (h.race != at.race) continue;
+      r.className = h.name;
+      mark(h.drivers);
+      r.maybe = !r.mine && canMoveUpTo(h, all);
     }
     if (at.part == place_.part && at.round == place_.round && at.race == place_.race) {
       // The live page has late changes, such as who moved up from the final below.
       if (!data.current.className.empty()) r.className = data.current.className;
-      if (onTrack || !anyLaps(data.live)) mark(r, data.live);
+      if (!live.empty() && (onTrack || !anyLaps(data.live))) {
+        mark(live);
+        r.maybe &= !r.mine && hasOpenPlace(live);
+      }
     }
-    data.coming.push_back(std::move(r));
+    coming.push_back(std::move(r));
   };
   if (data.phase == Phase::Racing) add(place_, true);
-  for (; !next.part.empty() && data.coming.size() < kMaxComing; advance(next)) {
+  std::string missing;  // the part of the meeting that isn't listed yet
+  for (; !next.part.empty() && coming.size() < kMaxComing; advance(next)) {
     if (next.races == 0) {
-      const std::vector<Table>& races = racesIn(next.part, site);
-      if (races.empty()) break;  // not drawn yet
+      // After practice nothing says how many qualifying rounds there are, so what follows them isn't known.
+      if (next.part == "Finals" && place_.part == "Practice") break;
+      const std::vector<Heat>& races = racesIn(next.part, site);
+      if (races.empty()) {
+        missing = next.part;
+        break;
+      }
       next.races = races.back().race;
     }
     add(next, false);
   }
+  bool known = std::all_of(coming.begin(), coming.end(), [](const ComingRace& r) { return r.driversKnown; });
+  known &= coming.size() < kMaxComing;
+  if (!known) data.notComing = "Drivers not listed yet";
+  else if (!missing.empty() && (data.racerFound || coming.empty())) data.notComing = missing + " not listed yet";
+  else data.notComing = data.racerFound || coming.empty() ? "No more races listed" : "Not in the races listed";
+  data.coming = std::make_shared<const std::vector<ComingRace>>(std::move(coming));
 }
 
 uint32_t Follower::stepRcResults() {

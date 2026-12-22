@@ -23,6 +23,13 @@ struct Frame {
   uint32_t shownMs = 0;  // how long this view has been up, in all; long lists turn their pages by it
 };
 
+// What My races says at the top.
+struct NextRace {
+  std::string big, small;
+  uint32_t colour;
+};
+NextRace nextRace(const Snapshot& s);
+
 // Draws the part of a w x h screen that starts at line `top` into g.
 void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f);
 // A few centred lines, the first one large.

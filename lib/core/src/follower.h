@@ -21,6 +21,11 @@ struct Outside {
 // returns how many milliseconds to wait before the next.
 class Follower {
  public:
+  // A race as the lists have it, without the columns of a Row it has no use for: a big meeting has many drivers.
+  struct Driver {
+    std::string car, name;
+  };
+
   Follower(const Profile& p, const Outside& out) : p_(p), out_(out) {}
 
   uint32_t step() { return p_.source == Source::Rctc ? stepRctc() : stepRcResults(); }
@@ -37,9 +42,15 @@ class Follower {
   void readDrivers(const std::string& site);
   void listRaces(const std::string& site);
   void listRctcRaces();
-  bool nextPlace(rcresults::Place& at) const;
-  const std::vector<Table>& racesIn(const std::string& part, const std::string& site);
-  void mark(ComingRace& race, const std::vector<Row>& drivers) const;
+  struct Heat {
+    int race = 0;
+    std::string name;
+    std::vector<Driver> drivers;
+  };
+  bool nextPlace(rcresults::Place& at, const std::string& site);
+  const std::vector<Heat>& racesIn(const std::string& part, const std::string& site);
+  const Driver* find(const std::vector<Driver>& drivers) const;
+  bool canMoveUpTo(const Heat& race, const std::vector<Heat>& all) const;
   bool due(uint32_t& last, uint32_t every);
   void result(bool ok, const std::string& problem);
 
@@ -68,8 +79,10 @@ class Follower {
   struct RaceList {
     long id = 0;
     uint32_t readAt = 0;
-    std::vector<Table> races;
+    std::vector<Heat> races;
   } lists_[3];
+  bool exact_ = false;      // somebody has the racer's name and no more, so nobody else is them
+  bool driversOpen_ = false;  // RCTC: some of the next race's are still to move up
   std::vector<rctc::ListedRace> listed_;  // RCTC's
   uint32_t listedAt_ = 0;
   long listedOf_ = 0;    // the event
