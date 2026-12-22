@@ -377,10 +377,11 @@ struct Without {
 static void screensPerSource() {
   using Views = std::vector<View>;
   for (Source s : {Source::RcResults, Source::Rctc})
-    for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult, View::Qualifying, View::NextDrivers}) OK(canShow(s, v));
+    for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult, View::Qualifying, View::NextDrivers, View::MyRaces}) OK(canShow(s, v));
 
   Config c = defaultConfig();
   c.profiles[0].views = c.profiles[1].views = {View::LastResult, View::NowNext, View::Clock};
+  c.profiles[0].followRace = c.profiles[1].followRace = true;
   const Profile &club = c.profiles[0], &rctc = c.profiles[1];
   Snapshot s;
   s.current.title = "Race 1";
@@ -690,8 +691,133 @@ static void followRctcLists() {
   OK(!f.data.qualifying && f.data.lastResult.empty());
 }
 
+static std::string shown(const Snapshot& s) {
+  std::string out;
+  for (auto& r : s.coming)
+    out += (r.onTrack ? "*" : "") + r.title + "/" + r.round + (r.mine ? "!" + r.car : "") + (r.driversKnown ? "" : "?") + " ";
+  return out;
+}
+
+static void names() {
+  OK(sameName("Dave Smith", "dave smith") && sameName("SMITH, Dave", "Dave Smith") && sameName("Dave P Smith", "Dave Smith"));
+  OK(sameName("Shaun O'Neil", "shaun oneil"));
+  OK(!sameName("Dave Smithson", "Dave Smith") && !sameName("Dave", "Dave Smith"));
+  OK(!sameName("Dave Smith", "") && !sameName("Dave Smith", " - ") && !sameName("", "Dave"));
+}
+
+static void myRacesRcResults() {
+  FakeSite site;
+  std::string& live = site.pages["LiveRace?meetingId=22334"];
+  site.pages["venueId=1057"] = fixture("venue.html");
+  site.pages["MeetingSummary?meetingId=22334"] = fixture("meeting.html");
+  site.pages["raceId=465402"] = fixture("race.html");
+  site.pages["listingId=128541"] = fixture("heat-list.html");
+  site.pages["listingId=128620"] = fixture("final-list.html");
+  auto race = [&](const std::string& page, const std::string& round, const std::string& number) {
+    live = changed(changed(fixture(page.c_str()), "Round 3 (of 4) - Finals", round), "Race 5 (of 6)", number);
+  };
+  race("live-racing.html", "Round 1 (of 2) - Qualifying", "Race 2 (of 3)");
+  Follower f(clubProfile(), site.outside);
+  f.racer = "example gus";
+  f.step();
+  OK(f.data.coming.empty() && site.count("istingId") == 0);  // nobody asked
+  f.need.set((size_t)View::MyRaces);
+  f.step();
+  EQ(shown(f.data), "*Race 2/Round 1!1 Race 3/Round 1 Race 1/Round 2 Race 2/Round 2!1 Race 3/Round 2 "
+                    "Race 1/Finals 1 Race 2/Finals 1!1 Race 3/Finals 1 ");
+  EQ(f.data.coming[1].className, "MicroB");
+  EQ(f.data.coming[5].className, "MicroB D Final");
+  OK(f.data.comingIsAll);
+  f.step();
+  EQ(site.count("istingId"), 2);  // each list once
+
+  // The live page adds who isn't on the list, such as a late entry.
+  f.racer = "Bo Sample";
+  f.step();
+  OK(f.data.coming[0].mine && f.data.coming[0].car == "3");
+  f.racer = "";
+  f.step();
+  EQ(shown(f.data).find('!'), std::string::npos);
+
+  // Counting down: the race on the page is the next one, and old laps on it are the last race's.
+  f.racer = "Bo Sample";
+  live = changed(changed(fixture("live-countdown.html"), "Round 1 (of 1)", "Round 2 (of 2)"), "Race 3 (of 6)", "Race 2 (of 3)");
+  f.step();
+  EQ(shown(f.data).substr(0, 32), "Race 2/Round 2 Race 3/Round 2!4 ");
+
+  // Finals under way, then over.
+  race("live-racing.html", "Round 2 (of 2) - Finals", "Race 2 (of 3)");
+  f.step();
+  EQ(f.data.coming.size(), 2u);
+  live = fixture("live-finished.html");
+  f.step();
+  OK(f.data.coming.empty());
+  // A round the lists don't cover still shows, without its drivers.
+  race("live-racing.html", "Round 1 (of 1) - Finals", "Race 3 (of 4)");
+  f.step();
+  OK(f.data.coming.size() == 2 && !f.data.coming[1].driversKnown);
+
+  // A connection that fails keeps the list.
+  live = "";
+  f.step();
+  EQ(f.data.coming.size(), 2u);
+  // A misread page can't fill the memory.
+  race("live-racing.html", "Round 1 (of 99999) - Qualifying", "Race 1 (of 3)");
+  f.step();
+  EQ(f.data.coming.size(), 80u);
+  site.setDay(14, 11, 347);
+  f.step();
+  OK(f.data.coming.empty());
+}
+
+static void myRacesBeforeFinalsAreDrawn() {
+  FakeSite site;
+  std::string meeting = fixture("meeting.html");
+  meeting = changed(meeting, "Final List", "Not yet");
+  site.pages = {{"venueId=1057", fixture("venue.html")}, {"MeetingSummary?meetingId=22334", meeting},
+                {"listingId=128541", fixture("heat-list.html")},
+                {"LiveRace?meetingId=22334", changed(changed(fixture("live-racing.html"), "Round 3 (of 4) - Finals",
+                                                             "Round 4 (of 4) - Qualifying"), "Race 5 (of 6)", "Race 2 (of 3)")}};
+  Follower f(clubProfile(), site.outside);
+  f.need.set((size_t)View::MyRaces);
+  f.step();
+  EQ(shown(f.data), "*Race 2/Round 4 Race 3/Round 4 ");
+}
+
+static void myRacesRctc() {
+  FakeSite site;
+  site.pages = {{"/boards/now-next", fixture("now-next.json")},
+                {"/races/501/live-timing", fixture("live-timing.json")},
+                {"/races/501/clock", fixture("clock.json")},
+                {"/boards/ticker", fixture("ticker.json")}};
+  Profile p;
+  p.source = Source::Rctc;
+  p.rctcUrl = "http://10.0.0.2:8080";
+  Follower f(p, site.outside);
+  f.racer = "Zo\u00eb Example";  // the accent is folded on both sides
+  f.need.set((size_t)View::MyRaces);
+  f.step();
+  EQ(shown(f.data), "*Heat 2/Round 1!4 A Final/Finals 2! ");  // the list of races is switched off
+  OK(!f.data.comingIsAll);
+  f.step();
+  EQ(site.count("/api/v1/public/events/7/races"), 1);  // not asked for each time
+  site.pages["/api/v1/public/events/7/races"] = fixture("event-races.json");
+  site.now += 60000;
+  f.step();
+  EQ(shown(f.data), "*Heat 2/Round 1!4 A Final/Finals 2! Heat 1/Round 1? B Final/Finals? A Final/Finals? ");
+
+  // On the grid: one row for it, not two.
+  site.pages["/boards/now-next"] = "{\"eventId\":7,\"nextRace\":{\"raceId\":502,\"roundType\":\"FINAL\",\"finalLetter\":\"A\",\"status\":\"GRID\"}}";
+  f.step();
+  OK(f.data.phase == Phase::Grid);
+  EQ(f.data.coming[0].title, "A Final");
+  OK(!f.data.coming[0].onTrack && f.data.coming[0].mine);
+  EQ(f.data.coming.size(), 4u);
+}
+
 int main() {
   text();
+  names();
   liveRacing();
   livePhases();
   rcResultsPages();
@@ -709,6 +835,9 @@ int main() {
   followWithoutAMeeting();
   followRctc();
   followRctcLists();
+  myRacesRcResults();
+  myRacesBeforeFinalsAreDrawn();
+  myRacesRctc();
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
 }

@@ -100,7 +100,9 @@ void followMeeting(const std::atomic<bool>& running) {
     {
       std::lock_guard<std::mutex> hold(lock);
       if ((wanted & ~follower->need).any()) wait = 0;
+      if (config.display.racer != follower->racer) wait = 0;
       follower->need = wanted;
+      follower->racer = config.display.racer;
     }
     if (now() - from < wait) continue;
     wait = follower->step();
@@ -185,18 +187,20 @@ int check() {
     threads.emplace_back([&p, &failed] {
       Follower f(p, outside);
       f.need.set();
-      bool live = false, result = false, order = false, drivers = false;
-      for (uint32_t until = now() + 90000; now() < until && !(live && result && order && drivers);) {
+      f.racer = "Alex Example";
+      bool live = false, result = false, order = false, drivers = false, coming = false;
+      for (uint32_t until = now() + 90000; now() < until && !(live && result && order && drivers && coming);) {
         uint32_t wait = f.step();
         live |= f.data.phase == Phase::Racing && !f.data.live.empty() && f.data.live[0].laps > 0;
         result |= !f.data.lastResult.empty();
         order |= f.data.qualifying != nullptr;
         drivers |= !f.data.drivers.empty();
+        for (const ComingRace& r : f.data.coming) coming |= r.mine;
         std::this_thread::sleep_for(std::chrono::milliseconds(wait));
       }
-      printf("%s: live race %s, last result %s, qualifying %s, next drivers %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
-             result ? "read" : "NOT READ", order ? "read" : "NOT READ", drivers ? "read" : "NOT READ", f.status.c_str());
-      if (!live || !result || !order || !drivers) failed++;
+      printf("%s: live race %s, last result %s, qualifying %s, next drivers %s, my races %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
+             result ? "read" : "NOT READ", order ? "read" : "NOT READ", drivers ? "read" : "NOT READ", coming ? "read" : "NOT READ", f.status.c_str());
+      if (!live || !result || !order || !drivers || !coming) failed++;
     });
   for (auto& t : threads) t.join();
   return failed != 0;

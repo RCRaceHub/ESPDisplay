@@ -57,6 +57,7 @@ The first three are for [**Automatic**](using.md#automatic).
 
 | Setting | |
 |---|---|
+| Your name | As the race lists show it, so [**My races**](screens.md#my-races) can find you. Capitals and the order of the names don't matter. A club that shows only initials needs those here |
 | Brightness | 5 to 100% |
 | Invert the colours | Tick if the screen looks like a photo negative |
 | Turn the picture upside down | For a stand that holds the board the other way up |

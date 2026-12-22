@@ -15,6 +15,7 @@ const char* viewName(View v) {
     case View::LastResult: return "Last result";
     case View::Qualifying: return "Qualifying";
     case View::NextDrivers: return "Next drivers";
+    case View::MyRaces: return "My races";
     case View::Clock: return "Clock";
   }
   return "";

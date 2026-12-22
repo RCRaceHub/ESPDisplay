@@ -2,6 +2,7 @@
 // Run with: make test-app
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 
 #include "app.h"
 
@@ -37,6 +38,8 @@ struct Device {
     lcd.setColorDepth(16);
     lcd.createSprite(320, 240);
     OK(app.begin());
+    config.profiles[0].views = {View::NowNext, View::LastResult, View::Clock};
+    config.profiles[0].followRace = true;
     app.setConfig(config, now);
     Row r;
     r.pos = 1;
@@ -75,15 +78,15 @@ struct Device {
 };
 
 // Middles of the tiles: on the menu, which has four rows, and on the Display page, which has three.
-constexpr int kLeft = 80, kRight = 240, kView1 = 58, kView2 = 109, kView3 = 160, kView4 = 211;
+constexpr int kLeft = 80, kRight = 240, kView1 = 54, kView2 = 95, kView3 = 136, kView4 = 177, kView5 = 218;
 constexpr int kRow1 = 66, kRow2 = 134;
 // Middles of the rows of the Settings list, and of the tiles on its Screens page.
 constexpr int kProfile = 54, kScreens = 95, kDisplay = 136, kWifi = 177, kBack = 218;
-constexpr int kTile1 = 54, kTile2 = 95, kTile3 = 136, kTile4 = 177, kTile5 = 218;
+constexpr int kTile1 = 49, kTile2 = 83, kTile4 = 151, kTile5 = 185, kTile6 = 219;
 
 static void openSettings(Device& d, int row) {
   d.tap(160, 120);
-  d.tap(kRight, kView4);
+  d.tap(kLeft, kView5);
   d.tap(160, row);
 }
 
@@ -96,7 +99,7 @@ static void views() {
   d.tap(300, 10);  // Close
   OK(d.screen() == live);
 
-  const int tiles[][2] = {{kRight, kView1}, {kLeft, kView2}, {kRight, kView2}, {kLeft, kView3}, {kRight, kView3}};
+  const int tiles[][2] = {{kLeft, kView1}, {kLeft, kView2}, {kRight, kView2}, {kLeft, kView3}, {kRight, kView3}, {kLeft, kView4}};
   std::string before = live;
   for (auto& t : tiles) {
     d.tap(160, 120);
@@ -109,7 +112,7 @@ static void views() {
   }
   d.tap(160, 120);
   OK(d.screen() != menu);  // the chosen one is marked instead of Automatic
-  d.tap(kLeft, kView4);
+  d.tap(kRight, kView4);
   OK(d.screen() == live);
 
   d.tap(160, 120);
@@ -123,7 +126,7 @@ static void settings() {
   Device d;
   d.tap(160, 120);
   const std::string menu = d.screen();
-  d.tap(kRight, kView4);
+  d.tap(kLeft, kView5);
   const std::string settings = d.screen();
   OK(settings != menu);
   d.tap(160, kBack);
@@ -153,29 +156,29 @@ static void screenSettings() {
   openSettings(d, kScreens);
   const std::string before = d.screen();
   auto p = [&]() -> const Profile& { return d.config.profile(); };
-  d.tap(kLeft, kTile1);  // Live race goes last
+  d.tap(kRight, kTile1);  // Live race goes last
   OK(p().views == (std::vector<View>{View::NowNext, View::LastResult, View::Clock, View::Live}));
   OK(d.screen() != before);  // still open, with the new value
-  d.tap(kLeft, kTile1);
-  OK(d.screen() == before);
   d.tap(kRight, kTile1);
+  OK(d.screen() == before);
   d.tap(kLeft, kTile2);
+  d.tap(kRight, kTile2);
   int saves = d.saves;
-  d.tap(kRight, kTile3);  // the only one left stays
+  d.tap(kLeft, kTile4);  // the only one left stays
   OK(p().views == std::vector<View>{View::Clock} && d.saves == saves);
-  d.tap(kLeft, kTile4);
+  d.tap(kRight, kTile4);
   OK(!p().followRace);
   for (int want : {15, 20, 30, 60, 5}) {
-    d.tap(kRight, kTile4);
+    d.tap(kLeft, kTile5);
     OK(p().dwellSec == want);
   }
   for (int want : {3, 4, 5, 6, 0}) {
-    d.tap(kLeft, kTile5);
+    d.tap(kRight, kTile5);
     OK(p().rows == want);
   }
-  OK(d.config.profiles[1].followRace);  // the other profile is left alone
+  OK(!d.config.profiles[1].followRace && d.config.profiles[1].dwellSec == 10);  // the other profile is left alone
   d.now += 15000;
-  d.tap(kRight, kTile5);  // Back, as each tap starts the 20 seconds again
+  d.tap(kLeft, kTile6);  // Back, as each tap starts the 20 seconds again
   d.now += 15000;
   d.tap(160, kDisplay);
   d.tap(kRight, kRow1);
@@ -216,7 +219,7 @@ static void pages() {
   Device d;
   auto choose = [&] {
     d.tap(160, 120);
-    d.tap(kRight, kView2);
+    d.tap(kLeft, kView3);
   };
   OK(d.app.needed() == Views(0b1011));  // the profile's three
   choose();
@@ -260,12 +263,43 @@ static void pages() {
   h.data.current.className = "Truck";
   h.data.qualifying = std::make_shared<const std::vector<Table>>(std::vector<Table>{{0, "Buggy", h.data.drivers}, one, two});
   h.tap(160, 120);
-  h.tap(kRight, kView2);
+  h.tap(kLeft, kView3);
   const std::string heat1 = h.screen();
   h.now += 5000;
   OK(h.screen() != heat1);
   h.now += 5000;
   OK(h.screen() == heat1);
+}
+
+// The race on now and the next stay in place while the later ones take turns.
+static void myRaces() {
+  Device d;
+  for (int i = 1; i <= 12; i++) d.data.coming.push_back({"Race " + std::to_string(i), "Buggy", "Round 1", i == 1, true, false, ""});
+  d.tap(160, 120);
+  d.tap(kLeft, kView1);
+  auto turn = [&] {
+    d.now += 5000;
+    return d.screen();
+  };
+  // Without a name there are 7 lines, so the last 10 races take two turns.
+  const std::string first = d.screen(), second = turn();
+  OK(first != second && turn() == first);
+  d.config.display.racer = "Alex Example";
+  d.app.setConfig(d.config, d.now);
+  const std::string notIn = d.screen();
+  std::vector<std::string> seen = {first, notIn};
+  auto fresh = [&] {
+    std::string s = d.screen();
+    bool is = std::find(seen.begin(), seen.end(), s) == seen.end();
+    seen.push_back(s);
+    return is;
+  };
+  for (int mine : {11, 2, 1, 0}) {  // so many before, one before, next, now
+    d.data.coming[mine].mine = true;
+    OK(fresh());
+  }
+  d.data.coming.clear();
+  OK(fresh());
 }
 
 static void displaySettings() {
@@ -302,17 +336,17 @@ static void displaySettings() {
 
 static void clumsyTaps() {
   Device d;
-  constexpr int kBoth = 195;  // on Settings in the menu, and on WiFi setup in Settings
+  constexpr int kBoth = 218;  // on Settings in the menu, and on Back in Settings
   const std::string live = d.screen();
   d.tap(160, 120);
   const std::string menu = d.screen();
   OK(!d.press(kRight, kView3));  // a bounce chooses nothing
   OK(d.screen() == menu);
-  d.tap(kRight, kBoth);
+  d.tap(kLeft, kBoth);
   const std::string settings = d.screen();
-  OK(!d.press(kRight, kBoth));
-  OK(d.wifiSetups == 0 && d.screen() == settings);
-  d.tap(kRight, kBoth);
+  OK(!d.press(kLeft, kBoth));
+  OK(d.screen() == settings);
+  d.tap(160, kWifi);
   OK(d.wifiSetups == 1);
 
   d.tap(160, 120);
@@ -323,13 +357,13 @@ static void clumsyTaps() {
   // Just past the edge is still the tile there.
   const std::string clock = d.screen();
   d.tap(160, 120);
-  d.tap(-10, kView1);
+  d.tap(330, kView1);
   OK(d.screen() == live);
   d.tap(160, 120);
   d.tap(330, kView3);
   OK(d.screen() == clock);
   d.tap(160, 120);
-  d.tap(330, 250);
+  d.tap(-10, 250);
   OK(d.screen() == settings);
 }
 
@@ -353,6 +387,7 @@ int main() {
   screenSettings();
   screensPerSource();
   pages();
+  myRaces();
   displaySettings();
   clumsyTaps();
   welcome();

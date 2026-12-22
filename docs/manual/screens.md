@@ -2,6 +2,26 @@
 
 These pictures are drawn by the display's own code from saved race data with made-up driver names. They are not photos of a real screen.
 
+## My races
+
+When you race next, for the name in the [settings](settings.md#the-whole-display). Below it are the race on now, the next one and every race still to come, with yours in blue. The first two stay while a long list turns a page every 5 seconds.
+
+| Some races to wait | You're next | Racing now |
+|---|---|---|
+| ![Two races before you](../images/my-races.png) | ![You're next](../images/my-races-next.png) | ![You're racing now](../images/my-races-now.png) |
+
+| Finals still to come | Not in any race listed | No name in the settings |
+|---|---|---|
+| ![Finals still to come](../images/my-races-finals.png) | ![Not in the races listed](../images/my-races-not-listed.png) | ![No name in the settings](../images/my-races-no-name.png) |
+
+- **RC-Results:** it reads the club's heat list and final list. The finals appear once the club has published them, with their later rounds once the finals are under way. A place you win in the final above shows when that race is up on the live page.
+- **RCTC:** it only gives out the drivers of this race and the next, so it can't count the races before yours. The list goes past the next race only if the club has switched on [RCTC's public data API](https://github.com/RCRaceHub/RCTimingControl/blob/main/docs/api.md#public-data-api).
+- It counts races, not minutes, and the order can change on the day. Listen for the call too.
+
+| RCTC | RCTC with its public data API on |
+|---|---|
+| ![RCTC](../images/my-races-rctc.png) | ![RCTC with its public data API on](../images/my-races-rctc-list.png) |
+
 ## Race screens
 
 | Live race, RC-Results | Live race, RCTC | Race stopped, RCTC |
@@ -38,9 +58,9 @@ Chosen from the menu before there is anything to show:
 |---|---|---|
 | ![No race on](../images/live-none.png) | ![No races yet](../images/now-next-none.png) | ![No results yet](../images/last-result-none.png) |
 
-| No qualifying order yet | No drivers listed yet |
-|---|---|
-| ![No qualifying order yet](../images/qualifying-none.png) | ![No drivers listed yet](../images/next-drivers-none.png) |
+| No qualifying order yet | No drivers listed yet | No races listed yet |
+|---|---|---|
+| ![No qualifying order yet](../images/qualifying-none.png) | ![No drivers listed yet](../images/next-drivers-none.png) | ![No races listed yet](../images/my-races-none.png) |
 
 ## What each system can show
 
@@ -48,6 +68,7 @@ The menu and the settings offer only the screens the profile's system has the da
 
 | | RC-Results (RC-Timing) | RCTC |
 |---|---|---|
+| **My races** | When you race next, the race on now and all those still to come | Whether you are in this race or the next one. The later races too, without their drivers, if its public data API is on |
 | **Live race** | Laps, best laps, gaps and time raced | Laps, last laps, gaps and time left. Says when the race is stopped |
 | **Now and next** | Class and round on track, time raced, number of the next race. Between races, the next class and a countdown | Class and round on track and next, time left |
 | **Last result** | Laps, best laps and gaps | Laps, best laps and gaps |

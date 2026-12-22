@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-enum class View { Clock, NowNext, Live, LastResult, Qualifying, NextDrivers };
+enum class View { Clock, NowNext, Live, LastResult, Qualifying, NextDrivers, MyRaces };
 using Views = std::bitset<8>;  // by View
 enum class Source { RcResults, Rctc };
 
@@ -37,6 +37,7 @@ struct WifiNetwork {
 
 // About the board and its stand, whichever profile is in use.
 struct DisplayOptions {
+  std::string racer;           // whose stand it is, as the race lists name them; empty = nobody
   int brightness = 80;         // percent
   bool upsideDown = false;     // for a stand that holds the board the other way up
   bool invertColours = false;  // some versions of the board show a negative without it

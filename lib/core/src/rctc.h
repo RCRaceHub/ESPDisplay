@@ -27,4 +27,14 @@ bool parseQualifying(const std::string& json, Snapshot& out);
 // GET /boards/ticker. Sets drivers to the next race's, in grid order.
 bool parseTicker(const std::string& json, Snapshot& out);
 
+// GET /api/v1/public/events/{id}/races: every race of the event in running order. RCTC has it switched off at first.
+struct ListedRace {
+  long id = 0;
+  bool toCome = false;
+  ComingRace race;
+};
+bool parseRaces(const std::string& json, std::vector<ListedRace>& out);
+// A race as `coming` has it.
+ComingRace comingRace(const RaceLabel& l);
+
 }  // namespace rctc

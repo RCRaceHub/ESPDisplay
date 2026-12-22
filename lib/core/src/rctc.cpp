@@ -191,4 +191,29 @@ bool parseTicker(const std::string& json, Snapshot& out) {
   return true;
 }
 
+ComingRace comingRace(const RaceLabel& l) {
+  ComingRace r;
+  r.title = l.title;
+  r.className = l.className;
+  // "Qualifying, round 2" -> "Round 2", "Finals, round 2" -> "Finals 2"
+  const std::string comma = ", round ";
+  size_t at = l.round.find(comma);
+  std::string part = l.round.substr(0, at);
+  r.round = at == std::string::npos ? part : (part == "Qualifying" ? "Round" : part) + " " + l.round.substr(at + comma.size());
+  return r;
+}
+
+bool parseRaces(const std::string& json, std::vector<ListedRace>& out) {
+  JsonDocument filter, doc;
+  for (const char* k : {"raceId", "roundType", "roundNumber", "className", "heatNumber", "finalLetter", "finalsRound", "status"})
+    filter[0][k] = true;
+  if (deserializeJson(doc, json, DeserializationOption::Filter(filter)) || !doc.is<JsonArray>()) return false;
+  out.clear();
+  for (JsonObjectConst o : doc.as<JsonArrayConst>()) {
+    std::string status = o["status"] | "";
+    out.push_back({o["raceId"] | 0L, status == "PENDING" || status == "GRID", comingRace(label(o))});
+  }
+  return true;
+}
+
 }  // namespace rctc

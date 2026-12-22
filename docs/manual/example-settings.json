@@ -1,6 +1,7 @@
 {
   "version": 2,
   "display": {
+    "racer": "Alex Example",
     "brightness": 80,
     "upsideDown": false,
     "invertColours": false
@@ -19,8 +20,8 @@
       "siteUrl": "",
       "rctcUrl": "",
       "eventId": 0,
-      "views": ["now-next", "last-result", "clock"],
-      "followRace": true,
+      "views": ["my-races", "live"],
+      "followRace": false,
       "dwellSec": 10,
       "rows": 0
     },

@@ -98,11 +98,13 @@ void run(void*) {
     Config c;
     bool changed;
     Views need;
+    std::string racer;
     {
       std::lock_guard<std::mutex> hold(lock);
       changed = version != seen;
       seen = version;
       need = wanted;
+      racer = config.display.racer;
       if (changed || WiFi.status() != WL_CONNECTED) c = config;
     }
     if (changed) {
@@ -111,7 +113,9 @@ void run(void*) {
       wait = 0;
     }
     if ((need & ~follower->need).any()) wait = 0;  // one more to read for, such as from the menu
+    if (racer != follower->racer) wait = 0;
     follower->need = need;
+    follower->racer = racer;
     if (WiFi.status() != WL_CONNECTED) {
       {
         std::lock_guard<std::mutex> hold(lock);

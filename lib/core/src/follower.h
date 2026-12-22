@@ -27,6 +27,7 @@ class Follower {
 
   Snapshot data;
   Views need;          // the views to read data for, besides the race itself
+  std::string racer;   // whose races to mark in `coming`
   std::string status;  // a problem to show, empty for none
 
  private:
@@ -34,6 +35,11 @@ class Follower {
   uint32_t stepRcResults();
   void readOrder(const std::string& site);
   void readDrivers(const std::string& site);
+  void listRaces(const std::string& site);
+  void listRctcRaces();
+  bool nextPlace(rcresults::Place& at) const;
+  const std::vector<Table>& racesIn(const std::string& part, const std::string& site);
+  void mark(ComingRace& race, const std::vector<Row>& drivers) const;
   bool due(uint32_t& last, uint32_t every);
   void result(bool ok, const std::string& problem);
 
@@ -50,7 +56,7 @@ class Follower {
   // The qualifying order, and the races' drivers. The listings are RC-Results' only.
   uint32_t orderAt_ = 0;
   uint32_t driversAt_ = 0;
-  long driversOf_ = 0;  // the race (RCTC) or listing (RC-Results) the drivers were read for
+  long driversOf_ = 0;  // the race the drivers were read for; RCTC only
   long orderOf_ = 0;    // the listing
   long orderRace_ = 0;  // the newest result when it was read
   bool orderRead_ = false;
@@ -58,6 +64,15 @@ class Follower {
     long practice = 0, heats = 0, finals = 0, order = 0, newestRace = 0;
   } listings_;
   bool meetingRead_ = false;
-  std::vector<Table> races_;
+  // Who is in each race of a round, for practice, qualifying and the finals.
+  struct RaceList {
+    long id = 0;
+    uint32_t readAt = 0;
+    std::vector<Table> races;
+  } lists_[3];
+  std::vector<rctc::ListedRace> listed_;  // RCTC's
+  uint32_t listedAt_ = 0;
+  long listedOf_ = 0;    // the event
+  long listedNext_ = 0;  // the next race when it was read
   rcresults::Place place_;
 };

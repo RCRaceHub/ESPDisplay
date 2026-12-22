@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "text.h"
+
 namespace {
 constexpr int kBandHeight = 40;
 constexpr uint32_t kMenuTimeoutMs = 20000;
@@ -121,6 +123,7 @@ void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
   f.shownMs = shownMs_[(size_t)view_] + now - viewSince_;
   f.data = &data_;
   f.status = status;
+  f.racer = toAscii(config_.display.racer);
   f.rows = config_.profile().rows;
   f.now = now;
   tm t;

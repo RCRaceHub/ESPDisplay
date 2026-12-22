@@ -300,6 +300,70 @@ void nextDriversView(Canvas& c, const Frame& f, int top, int bottom) {
   }
 }
 
+void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
+  const Snapshot& s = *f.data;
+  const std::vector<ComingRace>& races = s.coming;
+  const int n = races.size(), left = c.px(10), right = c.w - c.px(8);
+  if (n == 0) return emptyView(c, s.current.empty() ? "No races listed yet" : "No more races listed", top, bottom);
+
+  // When the racer is up, in the largest type: it is read from a step or two away.
+  int y = top;
+  if (f.racer.empty()) {
+    c.text("RACES TO COME", left, y + c.px(13), 11, kBlue);
+    c.text("Add your name in the settings to find yours", left, y + c.px(31), 10, kDim, middle_left, right - left);
+    y += c.px(44);
+  } else {
+    const int next = races[0].onTrack ? 1 : 0;
+    int mine = 0, before = 0;
+    bool allKnown = true;
+    for (; mine < n && !races[mine].mine; mine++) {
+      if (!races[mine].onTrack) before++;
+      allKnown &= races[mine].driversKnown;
+    }
+    std::string big, small;
+    uint32_t colour = kText;
+    if (mine == n) {
+      big = s.comingIsAll && allKnown ? "Not in the races listed" : next < n && races[next].driversKnown ? "Not in the next race" : "Drivers not listed yet";
+      colour = kDim;
+    } else {
+      const ComingRace& r = races[mine];
+      bool grid = before == 0 && s.phase == Phase::Grid;
+      big = r.onTrack ? "You're racing now" : grid ? "On the grid now" : before == 0 ? "You're next"
+            : before == 1 ? "1 race before you" : std::to_string(before) + " races before you";
+      colour = r.onTrack ? kGreen : before == 0 ? kAmber : kText;
+      small = r.title + "  " + r.round + (r.car.empty() ? "" : "  Car " + r.car) + (r.className.empty() ? "" : "  " + r.className);
+    }
+    int name = c.text(f.racer, right, y + c.px(12), 10, kDim, middle_right, c.w / 2);
+    c.text("YOUR NEXT RACE", left, y + c.px(12), 10, kBlue, middle_left, right - left - name - c.px(8));
+    c.text(big, left, y + c.px(34), c.fit(big, 20, right - left), colour);
+    c.text(small, left, y + c.px(57), 11, kDim, middle_left, right - left);
+    y += c.px(69);
+  }
+
+  // The race on now and the next one stay; the rest take turns below them.
+  const int rowH = c.px(24), lines = std::max(3, (bottom - y) / rowH);
+  const int fixed = std::min(n, races[0].onTrack ? 2 : 1), turning = lines - fixed;
+  const int pages = std::max(1, (n - fixed + turning - 1) / turning), page = f.shownMs / kPageMs % pages;
+  for (int line = 0; line < lines; line++) {
+    int i = line < fixed ? line : page * turning + line;
+    if (i >= n) break;
+    const ComingRace& r = races[i];
+    int mid = y + rowH / 2;
+    if (r.mine) c.box(0, y, c.w, rowH, kBlue);
+    else if (line % 2 == 0) c.box(0, y, c.w, rowH, kPanel);
+    const char* when = r.onTrack ? "NOW" : i == (races[0].onTrack ? 1 : 0) ? "NEXT" : "";
+    c.text(when, left, mid, 10, r.mine ? kText : r.onTrack ? kGreen : kAmber);
+    int x = c.px(56);
+    x += std::max(c.text(r.title, x, mid, 12, kText), c.px(58)) + c.px(8);
+    // The race on now has its clock where the others have their round.
+    bool clock = (r.onTrack || (i == 0 && s.clock.direction < 0)) && s.clock.known;
+    int end = clock ? c.text(formatClock(s.clock.at(f.now)), right, mid, 13, kText, middle_right)
+                    : c.text(r.round, right, mid, 11, r.mine ? kText : kDim, middle_right);
+    c.text(r.className, x, mid, 12, kText, middle_left, right - end - c.px(8) - x);
+    y += rowH;
+  }
+}
+
 int menuTop(int h) { return h * 34 / 240; }
 int menuRows(const Menu& m) { return std::max<int>(1, (m.items.size() + m.columns - 1) / m.columns); }
 
@@ -323,6 +387,7 @@ void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
     case View::LastResult: resultView(c, f, y, bottom); break;
     case View::Qualifying: qualifyingView(c, f, y, bottom); break;
     case View::NextDrivers: nextDriversView(c, f, y, bottom); break;
+    case View::MyRaces: myRacesView(c, f, y, bottom); break;
   }
 }
 

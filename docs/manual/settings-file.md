@@ -2,7 +2,7 @@
 
 Everything you can change is in one JSON file, kept on the display. The touch menu, the [settings page](settings.md) and its **Backup** all work on this same file. [example-settings.json](example-settings.json) is a complete one.
 
-To write or edit one on a computer, start from the example or from **Download settings**, then use **Load settings** and **Save** on the settings page. It needs at least one profile. Any other setting you leave out gets its default, and numbers out of range are moved into range.
+To write or edit one on a computer, start from the example or from **Download settings**, then use **Load settings** and **Save** on the settings page. It needs at least one profile. Any other setting you leave out gets its default below (a new display starts with `my-races` and `live`, and `followRace` off), and numbers out of range are moved into range.
 
 Loading a file replaces the profiles and display settings. The display keeps the WiFi networks it already has, and adds the file's only if they have a password.
 
@@ -10,6 +10,7 @@ Loading a file replaces the profiles and display settings. The display keeps the
 |---|---|---|---|
 | `version` | 2 | | The layout of the file. Files from before it had one still load |
 | **`display`** | | | For the whole display |
+| `racer` | empty | Page | Your name, as the race lists show it, for `my-races` |
 | `brightness` | 80 | Menu, page | 5 to 100 |
 | `upsideDown` | false | Menu, page | For a stand that holds the board the other way up |
 | `invertColours` | false | Menu, page | For a board that looks like a photo negative |
@@ -25,7 +26,7 @@ Loading a file replaces the profiles and display settings. The display keeps the
 | `siteUrl` | empty | Page | RC-Results: only for the mock race day |
 | `rctcUrl` | empty | Page | RCTC: such as `http://192.168.1.50:8080` |
 | `eventId` | 0 | Page | RCTC: 0 follows the event that is on |
-| `views` | now-next, last-result, clock | Menu, page | What **Automatic** steps through, in order: `live`, `now-next`, `last-result`, `qualifying`, `next-drivers`, `clock`. Any the `source` can't show are kept but skipped |
+| `views` | now-next, last-result, clock | Menu, page | What **Automatic** steps through, in order: `my-races`, `live`, `now-next`, `last-result`, `qualifying`, `next-drivers`, `clock`. Any the `source` can't show are kept but skipped |
 | `followRace` | true | Menu, page | Whether **Automatic** goes to the live race while one is on |
 | `dwellSec` | 10 | Menu, page | Seconds on each screen, 3 to 600 |
 | `rows` | 0 | Menu, page | Drivers listed, up to 30. 0 shows as many as fit |

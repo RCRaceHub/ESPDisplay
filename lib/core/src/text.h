@@ -19,6 +19,8 @@ class Packed {
  private:
   bool inClass_ = false;
 };
+// Whether every word of `wanted` is in `listed`, in any order: "Dave Smith" is "SMITH, Dave". Both ASCII.
+bool sameName(const std::string& listed, const std::string& wanted);
 // "10.89" -> 10890, "0.00" or rubbish -> 0
 long secondsToMs(const std::string& s);
 std::string formatLap(long ms);    // 18.52, 1:02.40

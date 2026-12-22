@@ -17,6 +17,7 @@ struct Frame {
   std::string time;     // "20:41", empty until the time is known
   std::string date;     // "Mon 21 Dec"
   std::string status;   // a problem or hint shown along the bottom; empty for none
+  std::string racer;    // whose stand it is; empty for nobody
   int rows = 0;         // rows of a table; 0 = as many as fit
   uint32_t now = 0;     // device millis()
   uint32_t shownMs = 0;  // how long this view has been up, in all; long lists turn their pages by it

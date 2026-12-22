@@ -38,6 +38,7 @@ small{display:block;opacity:.7}
 <label>Drivers listed<input data-k="rows" type="number" min="0" max="30"><small>0 shows as many as fit. Qualifying turns a page after this many</small></label>
 </div>
 <h2>Display</h2>
+<label>Your name<input data-g="racer" maxlength="40" autocomplete="off"><small>As the race lists show it. My races uses it to find when you race next</small></label>
 <label>Brightness<input data-g="brightness" type="range" min="5" max="100"></label>
 <label><input data-g="invertColours" type="checkbox">Invert the colours<small>Tick this if the screen looks like a photo negative</small></label>
 <label><input data-g="upsideDown" type="checkbox">Turn the picture upside down</label>
@@ -49,13 +50,13 @@ small{display:block;opacity:.7}
 <div id="bar"><button id="save">Save</button> <span id="msg" role="status"></span></div>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-const NAMES={'now-next':'Now and next','live':'Live race','last-result':'Last result','qualifying':'Qualifying','next-drivers':'Next drivers','clock':'Clock'};
+const NAMES={'my-races':'My races','now-next':'Now and next','live':'Live race','last-result':'Last result','qualifying':'Qualifying','next-drivers':'Next drivers','clock':'Clock'};
 // The screens each source has the data for, as in lib/core/src/config.cpp, and what they show with it.
 const SHOWS={
-  'rc-results':{live:'Laps, best laps, gaps and time raced','now-next':'Class and round on track, time raced, number of the next race. Between races, the next class and a countdown',
+  'rc-results':{'my-races':'When you race next, the race on now and all those still to come',live:'Laps, best laps, gaps and time raced','now-next':'Class and round on track, time raced, number of the next race. Between races, the next class and a countdown',
     'last-result':'Laps, best laps and gaps',qualifying:'Points and best runs, after each race',
     'next-drivers':'Who is in the next race, with car numbers',clock:'Time and date'},
-  rctc:{live:'Laps, last laps, gaps and time left, and when the race is stopped','now-next':'Class and round on track and next, time left',
+  rctc:{'my-races':'Whether you are in this race or the next one. The later races too if RCTC\'s public data API is on',live:'Laps, last laps, gaps and time left, and when the race is stopped','now-next':'Class and round on track and next, time left',
     'last-result':'Laps, best laps and gaps',qualifying:'Points and best laps, live during a heat if ranked on points',
     'next-drivers':'Who is in the next race, in grid order',clock:'Time and date'}};
 // What a settings file may leave out. The same as in lib/core/src/config.h.
@@ -66,8 +67,8 @@ let c,seen;
 function complete(n){
   if(!Array.isArray(n?.profiles)||!n.profiles.length)throw Error('no profiles');
   const active=n.profiles[n.active]?n.active:0;
-  const {brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours}=n.display??{};
-  return {version:2,display:{brightness,upsideDown,invertColours},networks:n.networks??[],active,
+  const {racer='',brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours}=n.display??{};
+  return {version:2,display:{racer,brightness,upsideDown,invertColours},networks:n.networks??[],active,
     profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;
       if(!SHOWS[r.source])r.source=PROFILE.source;
       r.views=Array.isArray(r.views)?r.views.filter(v=>NAMES[v]):[];if(!r.views.length)r.views=[...PROFILE.views];return r})};
