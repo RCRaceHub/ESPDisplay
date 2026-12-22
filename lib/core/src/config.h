@@ -24,11 +24,8 @@ struct Profile {
   bool followRace = true;  // go to the live race while one is on
   int dwellSec = 10;
   int rows = 0;  // 0 = as many as fit
-<<<<<<< HEAD
 
   std::vector<View> shownViews() const;  // `views` without the ones the source can't show
-=======
->>>>>>> origin/main
 };
 
 struct WifiNetwork {

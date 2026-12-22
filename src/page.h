@@ -50,15 +50,12 @@ small{display:block;opacity:.7}
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const NAMES={'now-next':'Now and next','live':'Live race','last-result':'Last result','clock':'Clock'};
-<<<<<<< HEAD
 // The screens each source has the data for, as in lib/core/src/config.cpp, and what they show with it.
 const SHOWS={
   'rc-results':{live:'Laps, best laps, gaps and time raced','now-next':'Class and round on track, time raced, number of the next race. Between races, the next class and a countdown',
     'last-result':'Laps, best laps and gaps',clock:'Time and date'},
   rctc:{live:'Laps, last laps, gaps and time left, and when the race is stopped','now-next':'Class and round on track and next, time left',
     'last-result':'Laps, best laps and gaps',clock:'Time and date'}};
-=======
->>>>>>> origin/main
 // What a settings file may leave out. The same as in lib/core/src/config.h.
 const PROFILE={name:'New profile',source:'rc-results',venueId:0,meetingId:0,siteUrl:'',rctcUrl:'',eventId:0,
   views:['now-next','last-result','clock'],followRace:true,dwellSec:10,rows:0};
@@ -70,10 +67,7 @@ function complete(n){
   const {brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours}=n.display??{};
   return {version:2,display:{brightness,upsideDown,invertColours},networks:n.networks??[],active,
     profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;
-<<<<<<< HEAD
       if(!SHOWS[r.source])r.source=PROFILE.source;
-=======
->>>>>>> origin/main
       r.views=Array.isArray(r.views)?r.views.filter(v=>NAMES[v]):[];if(!r.views.length)r.views=[...PROFILE.views];return r})};
 }
 const p=()=>c.profiles[c.active];
@@ -91,7 +85,6 @@ function draw(){
   $('#del').disabled=c.profiles.length<2;
   all('[data-k]').forEach(i=>show(i,p()[i.dataset.k]));
   all('[data-g]').forEach(i=>show(i,c.display[i.dataset.g]));
-<<<<<<< HEAD
   // Screens this source can't show stay in the profile, unseen, for when the source is changed back.
   const box=$('#views'),on=p().views,can=SHOWS[p().source],shown=[...on.keys()].filter(k=>can[on[k]]);box.replaceChildren();
   const add=(v,text,...buttons)=>row(box,text,...buttons).firstChild.append(el('small',can[v]));
@@ -103,16 +96,6 @@ function draw(){
   c.networks.forEach((n,i)=>row(nets,n.ssid,el('button','Forget',()=>{c.networks.splice(i,1);draw()})));
 }
 all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=read(i);i.dataset.k=='source'?draw():labels()});
-=======
-  const box=$('#views'),on=p().views;box.replaceChildren();
-  on.forEach((v,i)=>{const up=el('button','Up',()=>{on.splice(i-1,0,...on.splice(i,1));draw()});up.disabled=!i;
-    const off=el('button','Remove',()=>{on.splice(i,1);draw()});off.disabled=on.length<2;row(box,(i+1)+'. '+NAMES[v],up,off)});
-  Object.keys(NAMES).filter(v=>!on.includes(v)).forEach(v=>row(box,NAMES[v],el('button','Add',()=>{on.push(v);draw()})));
-  const nets=$('#nets');nets.replaceChildren();
-  c.networks.forEach((n,i)=>row(nets,n.ssid,el('button','Forget',()=>{c.networks.splice(i,1);draw()})));
-}
-all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=read(i);labels()});
->>>>>>> origin/main
 all('[data-g]').forEach(i=>i.onchange=()=>c.display[i.dataset.g]=read(i));
 $('#active').onchange=e=>{c.active=+e.target.value;draw()};
 $('#add').onclick=()=>{c.profiles.push({...structuredClone(p()),name:p().name+' copy'});c.active=c.profiles.length-1;draw()};

@@ -20,11 +20,7 @@ RC-Results is read as web pages. Every parser returns false when a page no longe
 
 ## Adding to it
 
-<<<<<<< HEAD
 - **A screen:** add it to `View` in `config.h`, draw it in `views.cpp`, name it in `menu.cpp` and `src/page.h`, and say when it has data in `scheduler.cpp`. Add it to the list of each source that has the data for it, in `viewsFrom` in `config.cpp` and `SHOWS` in `src/page.h`.
-=======
-- **A screen:** add it to `View` in `config.h`, draw it in `views.cpp`, add it to `menu.cpp`, say when it has data in `scheduler.cpp`, and name it in `src/page.h`.
->>>>>>> origin/main
 - **A setting:** add it to `config.h`, read and write it in `config.cpp`, then add it to `docs/manual/example-settings.json`, [The settings file](../manual/settings-file.md) and `src/page.h`. If it needs no typing, add it to `lib/ui/src/menu.cpp` too.
 - **A source:** turn its data into a `Snapshot` and add it to `Follower`.
 - **A board:** define `Display` for it in `src/board.h` and add an environment to `platformio.ini`. The layouts scale to its size.
