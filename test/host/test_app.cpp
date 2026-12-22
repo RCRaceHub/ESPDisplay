@@ -176,6 +176,7 @@ static void screenSettings() {
   OK(d.config.display.brightness == 90);
 }
 
+<<<<<<< HEAD
 // A screen the source has no data for isn't offered, and the profile keeps it.
 static void screensPerSource() {
   Device d;
@@ -205,6 +206,8 @@ static void screensPerSource() {
   OK(d.screen() == clock);
 }
 
+=======
+>>>>>>> origin/main
 static void displaySettings() {
   Device d;
   openSettings(d, kDisplay);
@@ -287,7 +290,10 @@ int main() {
   views();
   settings();
   screenSettings();
+<<<<<<< HEAD
   screensPerSource();
+=======
+>>>>>>> origin/main
   displaySettings();
   clumsyTaps();
   welcome();

@@ -4,6 +4,10 @@
 
 namespace {
 
+<<<<<<< HEAD
+=======
+constexpr View kViews[] = {View::Live, View::NowNext, View::LastResult, View::Clock};
+>>>>>>> origin/main
 // What a tap steps through. The settings page takes any number.
 const std::vector<int> kDwell = {5, 10, 15, 20, 30, 60};
 const std::vector<int> kRows = {0, 3, 4, 5, 6};
@@ -31,9 +35,15 @@ int next(const std::vector<int>& choices, int value) {
   return choices[0];
 }
 
+<<<<<<< HEAD
 Menu views(const Profile& p, const Scheduler& s) {
   Menu m{"Choose a screen", 2, {}};
   for (View v : viewsFrom(p.source)) m.items.push_back({viewName(v), Action::ShowView, (int)v, "", s.isChosen(v)});
+=======
+Menu views(const Scheduler& s) {
+  Menu m{"Choose a screen", 2, {}};
+  for (View v : kViews) m.items.push_back({viewName(v), Action::ShowView, (int)v, "", s.isChosen(v)});
+>>>>>>> origin/main
   m.items.push_back({"Automatic", Action::Automatic, 0, "", s.isAutomatic()});
   m.items.push_back(link("Settings", Page::Settings));
   return m;
@@ -50,11 +60,18 @@ Menu profiles(const Config& c) {
 
 Menu screens(const Profile& p) {
   Menu m{"Automatic, for " + p.name, 2, {}};
+<<<<<<< HEAD
   const std::vector<View> shown = p.shownViews();
   for (View v : viewsFrom(p.source)) {
     auto at = std::find(shown.begin(), shown.end(), v);
     bool on = at != shown.end();
     std::string place = on ? std::to_string(at - shown.begin() + 1) : "Off";
+=======
+  for (View v : kViews) {
+    auto at = std::find(p.views.begin(), p.views.end(), v);
+    bool on = at != p.views.end();
+    std::string place = on ? std::to_string(at - p.views.begin() + 1) : "Off";
+>>>>>>> origin/main
     m.items.push_back({viewName(v), Action::ToggleView, (int)v, place, on});
   }
   m.items.push_back({"Go to live race", Action::ToggleFollowRace, 0, onOff(p.followRace)});
@@ -86,7 +103,11 @@ Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string&
     case Page::Profiles: return profiles(c);
     case Page::Screens: return screens(c.profile());
     case Page::Display: return display(c.display);
+<<<<<<< HEAD
     default: return views(c.profile(), s);
+=======
+    default: return views(s);
+>>>>>>> origin/main
   }
 }
 
@@ -102,7 +123,11 @@ bool applyChange(Config& c, const MenuItem& item) {
     case Action::ToggleView: {
       auto at = std::find(p.views.begin(), p.views.end(), (View)item.arg);
       if (at == p.views.end()) p.views.push_back((View)item.arg);
+<<<<<<< HEAD
       else if (p.shownViews().size() > 1) p.views.erase(at);
+=======
+      else if (p.views.size() > 1) p.views.erase(at);
+>>>>>>> origin/main
       else return false;  // Automatic needs something to show
       return true;
     }
