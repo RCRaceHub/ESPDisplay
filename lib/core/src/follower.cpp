@@ -41,7 +41,7 @@ uint32_t Follower::stepRctc() {
   if (need[(size_t)View::Qualifying] && due(orderAt_, (data.phase == Phase::Racing ? 10 : 30) * kSecond) &&
       !(out_.get(base + "/live-qualifying" + event, body, nullptr) && rctc::parseLiveQualifying(body, data)) &&
       out_.get(base + "/qualifying" + event, body, nullptr))
-    rctc::parseQualifying(body, data);  // before any heat, and for clubs that don't rank by points
+    rctc::parseQualifying(body, data);  // every class; also for clubs that don't rank by points
   if (need[(size_t)View::NextDrivers]) {
     if (ids_.nextId != driversOf_) {
       data.drivers.clear();
@@ -49,7 +49,7 @@ uint32_t Follower::stepRctc() {
       driversAt_ = 0;
     }
     data.driversRace = data.next;
-    if (ids_.nextId > 0 && due(driversAt_, 30 * kSecond) && out_.get(base + "/ticker" + event, body, nullptr))
+    if (ids_.nextId > 0 && due(driversAt_, (data.drivers.empty() ? 5 : 30) * kSecond) && out_.get(base + "/ticker" + event, body, nullptr))
       rctc::parseTicker(body, data);
   }
   return data.phase == Phase::Racing ? 1500 : 3000;
@@ -57,16 +57,18 @@ uint32_t Follower::stepRctc() {
 
 void Follower::readOrder(const std::string& site) {
   using namespace rcresults;
-  bool changed = listings_.order != orderOf_ || listings_.newestRace != orderRace_;
+  if (listings_.order == 0) return;
+  if (listings_.order != orderOf_ || listings_.newestRace != orderRace_) {
+    orderOf_ = listings_.order;
+    orderRace_ = listings_.newestRace;
+    orderAt_ = 0;
+  }
+  if (!due(orderAt_, orderRead_ ? 5 * kMinute : kMinute / 2)) return;
   std::string body;
   std::vector<Table> tables;
-  if (listings_.order == 0 || !due(orderAt_, changed ? 10 * kSecond : 5 * kMinute) ||
-      !out_.get(site + listingPath(listings_.order), body, "<footer"))
-    return;
   // A round that has only just been listed has no order yet, so the one before stays.
-  if (parseListing(body, tables)) data.qualifying = std::make_shared<const std::vector<Table>>(std::move(tables));
-  orderOf_ = listings_.order;
-  orderRace_ = listings_.newestRace;
+  orderRead_ = out_.get(site + listingPath(listings_.order), body, "<footer") && parseListing(body, tables);
+  if (orderRead_) data.qualifying = std::make_shared<const std::vector<Table>>(std::move(tables));
 }
 
 void Follower::readDrivers(const std::string& site) {
@@ -98,12 +100,16 @@ void Follower::readDrivers(const std::string& site) {
               : at.part == "Finals"     ? listings_.finals
                                         : 0;
   if (list == 0) return;
-  std::string body;
-  // Read again now and then, since drivers are added on the day.
-  if (due(driversAt_, list != driversOf_ ? 10 * kSecond : 5 * kMinute) &&
-      out_.get(site + listingPath(list), body, "<footer") && parseListing(body, races_))
+  if (list != driversOf_) {
     driversOf_ = list;
-  if (list != driversOf_) return;
+    driversAt_ = 0;
+    races_.clear();
+  }
+  // Read again now and then, since drivers are added on the day.
+  if (due(driversAt_, races_.empty() ? kMinute / 2 : 5 * kMinute)) {
+    std::string body;
+    if (out_.get(site + listingPath(list), body, "<footer")) parseListing(body, races_);
+  }
   for (const Table& t : races_) {
     if (t.race != at.race) continue;
     data.drivers = t.rows;
@@ -169,13 +175,17 @@ uint32_t Follower::stepRcResults() {
   if ((!racing || (lists && !meetingRead_)) && due(resultAt_, kMinute / 2) &&
       out_.get(site + meetingPath(meeting_), body, "<footer")) {
     long newest = newestRace(body);
-    listings_ = {findListing(body, "Practice List"), findListing(body, "Heat List"), findListing(body, "Final List"),
-                 findListing(body, "Qualifying - Round"), newest};
-    meetingRead_ = true;
+    Listings found = {findListing(body, "Practice List"), findListing(body, "Heat List"),
+                      findListing(body, "Final List"), findListing(body, "Qualifying - Round"), newest};
+    if (found.practice || found.heats || found.finals || found.order) {  // else it may not be the meeting's page
+      listings_ = found;
+      meetingRead_ = true;
+    }
     if (newest > 0 && newest != lastRace_ && out_.get(site + racePath(newest), body, "<footer") &&
         parseRace(body, data))
       lastRace_ = newest;
   }
+  std::string().swap(body);  // its memory is needed for a long listing
   if (need[(size_t)View::Qualifying]) readOrder(site);
   if (need[(size_t)View::NextDrivers]) readDrivers(site);
   return 5000;

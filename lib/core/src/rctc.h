@@ -7,6 +7,7 @@
 namespace rctc {
 
 struct Races {
+  long eventId = 0;
   long currentId = 0;  // the race to show live: on track, stopped or on the grid
   long nextId = 0;
   long lastId = 0;

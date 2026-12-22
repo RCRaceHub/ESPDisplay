@@ -48,6 +48,7 @@ class App {
   Snapshot data_;
   View view_ = View::Clock;  // on screen, since viewSince_
   uint32_t viewSince_ = 0;
+  uint32_t shownMs_[Views().size()] = {};  // each view, before this time; whole pages, so the next one follows on
   Page page_ = Page::None;
   uint32_t openedAt_ = 0;
   bool notSaved_ = false;  // the last change made from the menu

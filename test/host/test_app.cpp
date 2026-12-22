@@ -220,7 +220,7 @@ static void pages() {
   };
   OK(d.app.needed() == Views(0b1011));  // the profile's three
   choose();
-  OK(d.app.needed() == Views(0b11011));
+  OK(d.app.needed() == Views(0b10000));  // it stays, so only its data
   auto turn = [&] {
     d.now += 5000;
     return d.screen();
@@ -242,6 +242,30 @@ static void pages() {
   d.config.profiles[0].rows = 3;
   d.app.setConfig(d.config, d.now);
   OK(d.screen() != buggy);
+
+  // In Automatic each showing carries on from the last, so every page comes up in time.
+  Device a;
+  a.data.phase = Phase::Waiting;
+  a.config.profiles[0].views = {View::Qualifying, View::Clock};
+  a.config.profiles[0].dwellSec = 5;
+  a.app.setConfig(a.config, a.now);
+  std::vector<std::string> seen;
+  for (int i = 0; i < 6; i++, a.now += 5000) seen.push_back(a.screen());
+  OK(seen[0] != seen[2] && seen[2] != seen[4] && seen[0] != seen[4]);
+  OK(seen[1] == seen[3] && seen[3] == seen[5]);  // the clock
+
+  // A class with an order for each heat shows them all, and no other class.
+  Device h;
+  Table one{0, "Truck, heat 1", h.data.live}, two{0, "Truck, heat 2", h.data.lastResult};
+  h.data.current.className = "Truck";
+  h.data.qualifying = std::make_shared<const std::vector<Table>>(std::vector<Table>{{0, "Buggy", h.data.drivers}, one, two});
+  h.tap(160, 120);
+  h.tap(kRight, kView2);
+  const std::string heat1 = h.screen();
+  h.now += 5000;
+  OK(h.screen() != heat1);
+  h.now += 5000;
+  OK(h.screen() == heat1);
 }
 
 static void displaySettings() {

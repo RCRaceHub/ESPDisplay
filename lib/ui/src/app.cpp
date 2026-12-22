@@ -50,6 +50,8 @@ void App::choose(const MenuItem& item, uint32_t now) {
     case Action::Open: return open((Page)item.arg, now);
     case Action::ShowView:
       scheduler_.choose((View)item.arg);
+      shownMs_[item.arg] = 0;  // from the first page
+      if (view_ == (View)item.arg) viewSince_ = now;
       return open(Page::None, now);
     case Action::Automatic:
       scheduler_.automatic(now);
@@ -112,10 +114,11 @@ void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
   Frame f;
   f.view = scheduler_.pick(config_.profile(), data_, now);
   if (f.view != view_) {
+    shownMs_[(size_t)view_] += (now - viewSince_ + kPageMs - 1) / kPageMs * kPageMs;
     view_ = f.view;
     viewSince_ = now;
   }
-  f.shownMs = now - viewSince_;
+  f.shownMs = shownMs_[(size_t)view_] + now - viewSince_;
   f.data = &data_;
   f.status = status;
   f.rows = config_.profile().rows;

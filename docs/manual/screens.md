@@ -24,7 +24,7 @@ These pictures are drawn by the display's own code from saved race data with mad
 |---|---|
 | ![Next drivers, RC-Results](../images/next-drivers.png) | ![Next drivers, RCTC](../images/next-drivers-rctc.png) |
 
-**Qualifying** shows the class on track or up next, or each class in turn when it can't tell which that is. Long lists turn a page every 5 seconds.
+**Qualifying** shows the class on track or up next, or each class in turn when it can't tell which that is. Long lists turn a page every 5 seconds, and in Automatic they carry on from where they stopped.
 
 Kept on screen after the race ends:
 
@@ -51,7 +51,7 @@ The menu and the settings offer only the screens the profile's system has the da
 | **Live race** | Laps, best laps, gaps and time raced | Laps, last laps, gaps and time left. Says when the race is stopped |
 | **Now and next** | Class and round on track, time raced, number of the next race. Between races, the next class and a countdown | Class and round on track and next, time left |
 | **Last result** | Laps, best laps and gaps | Laps, best laps and gaps |
-| **Qualifying** | Points, or none if the club ranks by best run, and each driver's best run as laps / time. Updated after each race | Points or laps, and best laps. Live during a heat |
+| **Qualifying** | Points, or none if the club ranks by best run, and each driver's best run as laps / time. Updated after each race | Points or laps, and best laps. Live during a heat if the class is ranked on points |
 | **Next drivers** | Who is in the next race, with car numbers. "BumpUp" is a place still to be won in the final below | Who is in the next race, in grid order |
 | **Clock** | Time and date | Time and date |
 

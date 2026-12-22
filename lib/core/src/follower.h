@@ -53,6 +53,7 @@ class Follower {
   long driversOf_ = 0;  // the race (RCTC) or listing (RC-Results) the drivers were read for
   long orderOf_ = 0;    // the listing
   long orderRace_ = 0;  // the newest result when it was read
+  bool orderRead_ = false;
   struct Listings {
     long practice = 0, heats = 0, finals = 0, order = 0, newestRace = 0;
   } listings_;

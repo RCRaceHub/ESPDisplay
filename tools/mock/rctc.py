@@ -51,10 +51,10 @@ def clock(day, race_id):
             "remainingMs": max(0, duration - elapsed), "running": day.stage == "RACING" and not day.stopped_at}
 
 
-def _order(race):
+def _order(race, elapsed=None):
     return [{"position": pos, "entryId": x["car"], "driverName": x["name"], "carNumber": str(x["car"]),
              "points": pos - 1, "lapsCompleted": x["laps"], "bestLapMs": _ms(x["best"])}
-            for pos, x in enumerate(race.order(race.length), 1)]
+            for pos, x in enumerate(race.order(race.length if elapsed is None else elapsed), 1)]
 
 
 def qualifying(day):
@@ -64,11 +64,10 @@ def qualifying(day):
 
 
 def live_qualifying(day):
-    done = day.qualified() if day.meeting_today else []
-    if not done:
+    if not day.meeting_today or day.stage != "RACING" or day.race.final:
         return {"eventId": 1, "eventName": "Mock Race Day", "phase": "NONE", "roundType": None, "rows": [], "roundRows": []}
-    return {"eventId": 1, "eventName": "Mock Race Day", "phase": "FINISHED", "className": done[-1].class_name,
-            "roundType": "QUALIFIER", "rows": [{**x, "live": False, "waiting": False} for x in _order(done[-1])], "roundRows": []}
+    return {"eventId": 1, "eventName": "Mock Race Day", "phase": "LIVE", "className": day.race.class_name,
+            "roundType": "QUALIFIER", "rows": [{**x, "live": False, "waiting": False} for x in _order(day.race, day.elapsed())], "roundRows": []}
 
 
 def ticker(day):

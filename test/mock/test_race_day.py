@@ -71,13 +71,13 @@ class RaceDayTest(unittest.TestCase):
         self.assertEqual(rctc.ticker(self.day)["nextDrivers"], [name for _, name, _ in self.day.race.cars])
         for _ in range(3):
             self.wait(40)
+            self.assertEqual(rctc.live_qualifying(self.day)["className"], self.day.race.class_name)
             self.wait(self.day.race.length)
             self.wait(10)
         self.assertIn("Final List", rc_results.meeting(self.day))
         self.assertIn("Race 1 - 2wd Buggy B Final", rc_results.listing(self.day, rc_results.FINAL_LIST))
         self.assertEqual([t["className"] for t in rctc.qualifying(self.day)["tables"]],
                          ["2wd Buggy", "4wd Buggy", "Stadium Truck"])
-        self.assertEqual(rctc.live_qualifying(self.day)["className"], "Stadium Truck")
         self.assertIn(rctc.qualifying(self.day)["tables"][2]["rows"][0]["driverName"].replace("'", "&#x27;"),
                       rc_results.listing(self.day, rc_results.QUALIFYING))
 

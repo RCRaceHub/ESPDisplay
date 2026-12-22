@@ -35,7 +35,7 @@ small{display:block;opacity:.7}
 <h2>Screens</h2><div id="views"></div>
 <label><input data-k="followRace" type="checkbox">Go to the live race while one is on</label>
 <label>Seconds on each screen<input data-k="dwellSec" type="number" min="3" max="600"></label>
-<label>Drivers listed<input data-k="rows" type="number" min="0" max="30"><small>0 shows as many as fit</small></label>
+<label>Drivers listed<input data-k="rows" type="number" min="0" max="30"><small>0 shows as many as fit. Qualifying turns a page after this many</small></label>
 </div>
 <h2>Display</h2>
 <label>Brightness<input data-g="brightness" type="range" min="5" max="100"></label>
@@ -56,7 +56,7 @@ const SHOWS={
     'last-result':'Laps, best laps and gaps',qualifying:'Points and best runs, after each race',
     'next-drivers':'Who is in the next race, with car numbers',clock:'Time and date'},
   rctc:{live:'Laps, last laps, gaps and time left, and when the race is stopped','now-next':'Class and round on track and next, time left',
-    'last-result':'Laps, best laps and gaps',qualifying:'Points and best laps, live during a heat',
+    'last-result':'Laps, best laps and gaps',qualifying:'Points and best laps, live during a heat if ranked on points',
     'next-drivers':'Who is in the next race, in grid order',clock:'Time and date'}};
 // What a settings file may leave out. The same as in lib/core/src/config.h.
 const PROFILE={name:'New profile',source:'rc-results',venueId:0,meetingId:0,siteUrl:'',rctcUrl:'',eventId:0,

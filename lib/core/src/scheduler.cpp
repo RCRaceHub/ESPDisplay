@@ -33,8 +33,9 @@ void Scheduler::automatic(uint32_t now) {
 
 Views Scheduler::needed(const Profile& p) const {
   Views n;
-  for (View v : p.shownViews()) n.set((size_t)v);
   if (chosen_) n.set((size_t)view_);
+  else
+    for (View v : p.shownViews()) n.set((size_t)v);
   return n;
 }
 

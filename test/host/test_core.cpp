@@ -243,7 +243,10 @@ static void rctcLists() {
   std::string final = fixture("live-qualifying.json");
   final.replace(final.find("QUALIFIER"), 9, "FINAL");
   OK(!rctc::parseLiveQualifying(final, s));
-  OK(!rctc::parseLiveQualifying("{\"roundType\":\"QUALIFIER\",\"rows\":[]}", s));
+  std::string between = fixture("live-qualifying.json");
+  between.replace(between.find("LIVE"), 4, "FINISHED");
+  OK(!rctc::parseLiveQualifying(between, s));  // only the class that ran last, not the one up next
+  OK(!rctc::parseLiveQualifying("{\"phase\":\"LIVE\",\"roundType\":\"QUALIFIER\",\"rows\":[]}", s));
   OK(!rctc::parseLiveQualifying("<html>", s));
   EQ((*s.qualifying)[0].rows.size(), 9u);  // kept
 
@@ -537,9 +540,6 @@ static void followRcResultsLists() {
   EQ(site.count("istingId"), 1);  // the same list
   race("Round 2 (of 2) - Qualifying", "Race 3 (of 3)");  // on to the finals
   f.step();
-  EQ(f.data.drivers.size(), 0u);  // too soon after the last page
-  site.now += 10000;
-  f.step();
   EQ(f.data.driversRace.className, "MicroB D Final");
   race("Round 1 (of 1) - Finals", "Race 3 (of 3)");  // the last race
   f.step();
@@ -571,10 +571,24 @@ static void followRcResultsLists() {
   site.now += 30000;
   f.step();
   EQ(site.count("istingId=128618"), 2);
+  // A page that isn't the meeting's leaves the lists alone.
+  const std::string meeting = site.pages["MeetingSummary?meetingId=22334"];
+  site.pages["MeetingSummary?meetingId=22334"] = "<html>back soon</html>";
+  site.now += 30000;
+  f.step();
+  EQ(f.data.driversRace.title, "Race 2 of 3");
+  site.pages["MeetingSummary?meetingId=22334"] = meeting;
+  // A list that can't be read, such as one too long, isn't asked for all the time.
+  int before = site.count("istingId=128618");
   site.pages["listingId=128618"] = "<html>empty</html>";
   site.now += 300000;
   f.step();
-  EQ(site.count("istingId=128618"), 3);
+  EQ(site.count("istingId=128618"), before + 1);
+  for (int i = 0; i < 12; i++) {
+    site.now += 5000;
+    f.step();
+  }
+  EQ(site.count("istingId=128618"), before + 3);
   OK(f.data.qualifying != nullptr);  // the last good one
 
   site.setDay(14, 11, 347);
@@ -664,6 +678,16 @@ static void followRctcLists() {
   f.step();
   EQ(site.count("ticker"), 2);
   OK(f.data.drivers.empty());
+  site.pages["/boards/ticker"] = fixture("ticker.json");
+  site.now += 5000;
+  f.step();
+  EQ(f.data.drivers.size(), 9u);
+
+  // Another event: nothing of the last one stays, though it has no order yet.
+  site.pages["/boards/qualifying"] = "{\"tables\":[]}";
+  site.pages["/boards/now-next"] = changed(fixture("now-next.json"), "\"eventId\":7", "\"eventId\":8");
+  f.step();
+  OK(!f.data.qualifying && f.data.lastResult.empty());
 }
 
 int main() {

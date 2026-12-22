@@ -56,7 +56,7 @@ static bool parseTable(const std::string& html, size_t from, size_t limit, bool 
   if (end >= limit) return false;  // npos too
   int pos = -1, car = -1, driver = -1, points = -1, col = 0;
   std::vector<int> times;  // a best run goes under "Best" too, as laps / time
-  for (size_t at = 0; between(head, "<th ", "</th>", at, cell); col++) {
+  for (size_t at = 0; between(head, "<th", "</th>", at, cell); col++) {
     std::string name = htmlText("<" + cell);
     if (name == "Pos") pos = col;
     else if (name == "Car") car = col;
@@ -216,10 +216,10 @@ bool parseListing(const std::string& html, std::vector<Table>& out) {
     // One real heat list had the same driver twice.
     auto same = [](const Row& a, const Row& b) { return a.car == b.car && a.name == b.name; };
     t.rows.erase(std::unique(t.rows.begin(), t.rows.end(), same), t.rows.end());
-    if (!t.rows.empty()) tables.push_back(t);
+    if (!t.rows.empty()) tables.push_back(std::move(t));
   }
   if (tables.empty()) return false;
-  out = tables;
+  out = std::move(tables);
   return true;
 }
 

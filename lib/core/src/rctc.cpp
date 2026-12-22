@@ -29,6 +29,11 @@ bool parseNowNext(const std::string& json, Races& ids, Snapshot& out) {
   JsonDocument doc;
   if (deserializeJson(doc, json) || !doc.is<JsonObject>()) return false;
   JsonObjectConst cur = doc["currentRace"], next = doc["nextRace"], last = doc["lastCompletedRace"];
+  long event = doc["eventId"] | 0L;
+  if (event > 0) {
+    if (ids.eventId > 0 && event != ids.eventId) out = Snapshot();  // nothing from the last event stays up
+    ids.eventId = event;
+  }
   out.event = str(doc["eventName"]);
   std::string nextStatus = next["status"] | "";
   if (!cur.isNull()) {
@@ -151,10 +156,11 @@ static bool setOrder(std::vector<Table>& tables, Snapshot& out) {
 
 bool parseLiveQualifying(const std::string& json, Snapshot& out) {
   JsonDocument filter, doc;
-  filter["roundType"] = filter["className"] = true;
+  filter["roundType"] = filter["className"] = filter["phase"] = true;
   keepOrder(filter["rows"][0].to<JsonObject>());
   if (deserializeJson(doc, json, DeserializationOption::Filter(filter))) return false;
-  if (std::string(doc["roundType"] | "") != "QUALIFIER") return false;  // it shows practice and finals too
+  // It shows practice and finals too, and between heats only the class that has just run.
+  if (std::string(doc["roundType"] | "") != "QUALIFIER" || std::string(doc["phase"] | "") != "LIVE") return false;
   std::vector<Table> tables;
   addOrder(str(doc["className"]), doc["rows"], tables);
   return setOrder(tables, out);

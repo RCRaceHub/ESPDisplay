@@ -9,8 +9,6 @@ namespace {
 constexpr uint32_t kBack = 0x0B0E13u, kPanel = 0x1A2029u, kText = 0xF2F4F7u, kDim = 0x9AA5B4u;
 constexpr uint32_t kGreen = 0x27C267u, kAmber = 0xF5A623u, kRed = 0xE5484Du, kBlue = 0x3E7BFAu;
 
-constexpr uint32_t kPageMs = 5000;
-
 // Draws in screen coordinates, shifted into the current band. `u` is 1 on a 240-line screen.
 class Canvas {
  public:
@@ -216,14 +214,16 @@ void resultView(Canvas& c, const Frame& f, int top, int bottom) {
 }
 
 // The class that is on track, or up next, in the name its order has. RC-Results calls a race "GT12 - B Final".
-const Table* tableFor(const Snapshot& s) {
+std::string baseName(const Table& t) { return t.name.substr(0, t.name.find(", heat ")); }
+
+std::string classShown(const Snapshot& s) {
   bool waiting = s.phase == Phase::Waiting && !s.next.empty();
   const std::string& race = (waiting ? s.next : s.current).className;
-  const Table* found = nullptr;
+  std::string found;  // empty when none has its name
   for (const Table& t : *s.qualifying) {
-    bool same = !t.name.empty() && race.compare(0, t.name.size(), t.name) == 0 &&
-                (race.size() == t.name.size() || race[t.name.size()] == ' ');
-    if (same && (!found || t.name.size() > found->name.size())) found = &t;
+    std::string name = baseName(t);
+    bool same = race.compare(0, name.size(), name) == 0 && (race.size() == name.size() || race[name.size()] == ' ');
+    if (same && name.size() > found.size()) found = name;
   }
   return found;
 }
@@ -236,19 +236,20 @@ void qualifyingView(Canvas& c, const Frame& f, int top, int bottom) {
   if (f.rows > 0) fit = std::min(fit, f.rows);
 
   // A page at a time through the class on track, or every class when none has its name.
-  const Table* only = tableFor(s);
+  const std::string only = classShown(s);
+  auto shown = [&](const Table& t) { return only.empty() || baseName(t) == only; };
   auto pagesOf = [&](const Table& t) { return ((int)t.rows.size() + fit - 1) / fit; };
   int pages = 0;
   for (const Table& t : *s.qualifying)
-    if (!only || &t == only) pages += pagesOf(t);
+    if (shown(t)) pages += pagesOf(t);
   int page = f.shownMs / kPageMs % pages, left = page;
-  const Table* t = only;
-  if (!t)
-    for (const Table& each : *s.qualifying) {
-      t = &each;
-      if (left < pagesOf(each)) break;
-      left -= pagesOf(each);
-    }
+  const Table* t = nullptr;
+  for (const Table& each : *s.qualifying) {
+    if (!shown(each)) continue;
+    t = &each;
+    if (left < pagesOf(each)) break;
+    left -= pagesOf(each);
+  }
 
   c.text("QUALIFYING", c.px(8), top + c.px(13), 11, kGreen);
   if (pages > 1)
