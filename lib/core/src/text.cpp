@@ -108,6 +108,25 @@ bool between(const std::string& s, const std::string& open, const std::string& c
   return true;
 }
 
+void Packed::add(const char* piece, size_t size) {
+  static const std::string kClass = " class=\"";
+  for (size_t i = 0; i < size; i++) {
+    char c = piece[i];
+    if (inClass_) {
+      inClass_ = c != '"';
+      continue;
+    }
+    if (c == '\n' || c == '\r' || c == '\t') c = ' ';
+    if (c == ' ' && !text.empty() && text.back() == ' ') continue;
+    text += c;
+    if (c == '"' && text.size() >= kClass.size() &&
+        text.compare(text.size() - kClass.size(), kClass.size(), kClass) == 0) {
+      text.resize(text.size() - kClass.size());
+      inClass_ = true;
+    }
+  }
+}
+
 long secondsToMs(const std::string& s) {
   double v = strtod(s.c_str(), nullptr);
   return v > 0 ? (long)(v * 1000 + 0.5) : 0;
@@ -118,6 +137,12 @@ std::string formatLap(long ms) {
   long cs = (ms + 5) / 10;
   if (cs < 6000) snprintf(b, sizeof b, "%ld.%02ld", cs / 100, cs % 100);
   else snprintf(b, sizeof b, "%ld:%02ld.%02ld", cs / 6000, cs / 100 % 60, cs % 100);
+  return b;
+}
+
+std::string formatSeconds(long ms) {
+  char b[24];
+  snprintf(b, sizeof b, "%ld.%02ld", ms / 1000, ms % 1000 / 10);
   return b;
 }
 

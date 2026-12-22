@@ -49,13 +49,15 @@ small{display:block;opacity:.7}
 <div id="bar"><button id="save">Save</button> <span id="msg" role="status"></span></div>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-const NAMES={'now-next':'Now and next','live':'Live race','last-result':'Last result','clock':'Clock'};
+const NAMES={'now-next':'Now and next','live':'Live race','last-result':'Last result','qualifying':'Qualifying','next-drivers':'Next drivers','clock':'Clock'};
 // The screens each source has the data for, as in lib/core/src/config.cpp, and what they show with it.
 const SHOWS={
   'rc-results':{live:'Laps, best laps, gaps and time raced','now-next':'Class and round on track, time raced, number of the next race. Between races, the next class and a countdown',
-    'last-result':'Laps, best laps and gaps',clock:'Time and date'},
+    'last-result':'Laps, best laps and gaps',qualifying:'Points and best runs, after each race',
+    'next-drivers':'Who is in the next race, with car numbers',clock:'Time and date'},
   rctc:{live:'Laps, last laps, gaps and time left, and when the race is stopped','now-next':'Class and round on track and next, time left',
-    'last-result':'Laps, best laps and gaps',clock:'Time and date'}};
+    'last-result':'Laps, best laps and gaps',qualifying:'Points and best laps, live during a heat',
+    'next-drivers':'Who is in the next race, in grid order',clock:'Time and date'}};
 // What a settings file may leave out. The same as in lib/core/src/config.h.
 const PROFILE={name:'New profile',source:'rc-results',venueId:0,meetingId:0,siteUrl:'',rctcUrl:'',eventId:0,
   views:['now-next','last-result','clock'],followRace:true,dwellSec:10,rows:0};

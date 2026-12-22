@@ -9,6 +9,8 @@ namespace {
 constexpr uint32_t kBack = 0x0B0E13u, kPanel = 0x1A2029u, kText = 0xF2F4F7u, kDim = 0x9AA5B4u;
 constexpr uint32_t kGreen = 0x27C267u, kAmber = 0xF5A623u, kRed = 0xE5484Du, kBlue = 0x3E7BFAu;
 
+constexpr uint32_t kPageMs = 5000;
+
 // Draws in screen coordinates, shifted into the current band. `u` is 1 on a 240-line screen.
 class Canvas {
  public:
@@ -213,6 +215,90 @@ void resultView(Canvas& c, const Frame& f, int top, int bottom) {
   table(c, s.lastResult, y, bottom, f.rows);
 }
 
+// The class that is on track, or up next, in the name its order has. RC-Results calls a race "GT12 - B Final".
+const Table* tableFor(const Snapshot& s) {
+  bool waiting = s.phase == Phase::Waiting && !s.next.empty();
+  const std::string& race = (waiting ? s.next : s.current).className;
+  const Table* found = nullptr;
+  for (const Table& t : *s.qualifying) {
+    bool same = !t.name.empty() && race.compare(0, t.name.size(), t.name) == 0 &&
+                (race.size() == t.name.size() || race[t.name.size()] == ' ');
+    if (same && (!found || t.name.size() > found->name.size())) found = &t;
+  }
+  return found;
+}
+
+void qualifyingView(Canvas& c, const Frame& f, int top, int bottom) {
+  const Snapshot& s = *f.data;
+  if (!s.qualifying) return emptyView(c, "No qualifying order yet", top, bottom);
+  const int y0 = top + c.px(59), rowH = c.px(24);
+  int fit = std::max(1, (bottom - y0) / rowH);
+  if (f.rows > 0) fit = std::min(fit, f.rows);
+
+  // A page at a time through the class on track, or every class when none has its name.
+  const Table* only = tableFor(s);
+  auto pagesOf = [&](const Table& t) { return ((int)t.rows.size() + fit - 1) / fit; };
+  int pages = 0;
+  for (const Table& t : *s.qualifying)
+    if (!only || &t == only) pages += pagesOf(t);
+  int page = f.shownMs / kPageMs % pages, left = page;
+  const Table* t = only;
+  if (!t)
+    for (const Table& each : *s.qualifying) {
+      t = &each;
+      if (left < pagesOf(each)) break;
+      left -= pagesOf(each);
+    }
+
+  c.text("QUALIFYING", c.px(8), top + c.px(13), 11, kGreen);
+  if (pages > 1)
+    c.text(std::to_string(page + 1) + " of " + std::to_string(pages), c.w - c.px(8), top + c.px(13), 11, kDim, middle_right);
+  c.text(t->name, c.px(8), top + c.px(32), 14, kText, middle_left, c.w - c.px(16));
+
+  auto any = [&](auto has) { return std::any_of(t->rows.begin(), t->rows.end(), has); };
+  bool runs = any([](const Row& r) { return r.totalMs > 0; }), points = any([](const Row& r) { return r.points >= 0; });
+  int right = c.w - c.px(6), middle = c.w - c.px(runs ? 112 : 84);
+  const char* head = points ? "Points" : runs ? "" : "Laps";
+  c.text(head, middle, y0 - c.px(9), 9, kDim, middle_right);
+  c.text(runs ? "Best run" : "Best lap", right, y0 - c.px(9), 9, kDim, middle_right);
+  for (int i = 0; i < fit && left * fit + i < (int)t->rows.size(); i++) {
+    const Row& r = t->rows[left * fit + i];
+    int y = y0 + i * rowH, mid = y + rowH / 2;
+    if (i % 2 == 0) c.box(0, y, c.w, rowH, kPanel);
+    c.text(std::to_string(r.pos), c.px(24), mid, 13, r.pos == 1 ? kGreen : kText, middle_right);
+    c.text(r.name, c.px(34), mid, 12, kText, middle_left, middle - c.px(*head ? 34 + 42 : 34));
+    if (points && r.points >= 0) c.text(std::to_string(r.points), middle, mid, 13, kText, middle_right);
+    if (!points && !runs) c.text(std::to_string(r.laps), middle, mid, 13, kText, middle_right);
+    std::string best = runs ? std::to_string(r.laps) + " / " + formatSeconds(r.totalMs) : formatLap(r.bestMs);
+    if (runs ? r.totalMs > 0 : r.bestMs > 0) c.text(best, right, mid, 12, kDim, middle_right);
+  }
+}
+
+void nextDriversView(Canvas& c, const Frame& f, int top, int bottom) {
+  const Snapshot& s = *f.data;
+  if (s.drivers.empty()) return emptyView(c, "No drivers listed yet", top, bottom);
+  const RaceLabel& race = s.driversRace;
+  bool cars = std::any_of(s.drivers.begin(), s.drivers.end(), [](const Row& r) { return !r.car.empty(); });
+  c.text("NEXT RACE", c.px(8), top + c.px(13), 11, kBlue);
+  c.text(race.className.empty() ? "" : race.title, c.w - c.px(8), top + c.px(13), 11, kDim, middle_right);
+  int side = c.text(cars ? "Car numbers" : "Grid order", c.w - c.px(8), top + c.px(33), 9, kDim, middle_right);
+  c.text(race.className.empty() ? race.title : race.className, c.px(8), top + c.px(32), 14, kText, middle_left,
+         c.w - side - c.px(26));
+
+  // One column while they fit, then two, then a page at a time.
+  const int y0 = top + c.px(45), rowH = c.px(24), n = s.drivers.size();
+  int lines = std::max(1, (bottom - y0) / rowH), columns = n > lines ? 2 : 1, fit = lines * columns;
+  int first = f.shownMs / kPageMs % ((n + fit - 1) / fit) * fit;
+  int colW = c.w / columns;
+  for (int i = 0; i < lines; i += 2) c.box(0, y0 + i * rowH, c.w, rowH, kPanel);
+  for (int i = 0; i < fit && first + i < n; i++) {
+    const Row& r = s.drivers[first + i];
+    int x = i / lines * colW, mid = y0 + i % lines * rowH + rowH / 2;
+    c.text(cars ? r.car : std::to_string(r.pos), x + c.px(26), mid, 13, kGreen, middle_right);
+    c.text(r.name, x + c.px(36), mid, 12, kText, middle_left, colW - c.px(40));
+  }
+}
+
 int menuTop(int h) { return h * 34 / 240; }
 int menuRows(const Menu& m) { return std::max<int>(1, (m.items.size() + m.columns - 1) / m.columns); }
 
@@ -234,6 +320,8 @@ void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
     case View::NowNext: nowNextView(c, f, y, bottom); break;
     case View::Live: liveView(c, f, y, bottom); break;
     case View::LastResult: resultView(c, f, y, bottom); break;
+    case View::Qualifying: qualifyingView(c, f, y, bottom); break;
+    case View::NextDrivers: nextDriversView(c, f, y, bottom); break;
   }
 }
 

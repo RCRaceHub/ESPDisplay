@@ -19,6 +19,7 @@ std::mutex lock;
 Config config;        // guarded by lock
 uint32_t version = 0;  // guarded by lock; goes up when the race data comes from somewhere else
 Snapshot shared;      // guarded by lock
+Views wanted;         // guarded by lock
 std::string status;   // guarded by lock
 
 // Collects a response body. HTTPClient hands it over with any chunked encoding already removed.
@@ -28,12 +29,13 @@ class Body : public Stream {
   size_t write(uint8_t c) override { return write(&c, 1); }
   size_t write(const uint8_t* p, size_t n) override {
     if (done_) return n;  // read and dropped, so the connection can be used again
-    if (text.size() + n > kMaxBody) {
+    std::string& text = page.text;
+    size_t from = text.size() > 32 ? text.size() - 32 : 0;
+    page.add((const char*)p, n);
+    if (text.size() > kMaxBody) {
       tooBig = done_ = true;
       return n;
     }
-    size_t from = text.size() > 32 ? text.size() - 32 : 0;
-    text.append((const char*)p, n);
     if (stopAt_ && text.find(stopAt_, from) != std::string::npos) done_ = true;
     return n;
   }
@@ -41,7 +43,7 @@ class Body : public Stream {
   int read() override { return -1; }
   int peek() override { return -1; }
 
-  std::string text;
+  Packed page;
   bool tooBig = false;
 
  private:
@@ -68,7 +70,7 @@ class Fetcher {
     if (ok) setTimeFrom(http_.header("Date").c_str());
     else log_w("GET %s: %d", url.c_str(), code);
     http_.end();
-    out.swap(body.text);
+    out.swap(body.page.text);
     return ok;
   }
 
@@ -95,10 +97,12 @@ void run(void*) {
     vTaskDelay(pdMS_TO_TICKS(50));
     Config c;
     bool changed;
+    Views need;
     {
       std::lock_guard<std::mutex> hold(lock);
       changed = version != seen;
       seen = version;
+      need = wanted;
       if (changed || WiFi.status() != WL_CONNECTED) c = config;
     }
     if (changed) {
@@ -106,6 +110,8 @@ void run(void*) {
       follower = new Follower(c.profile(), outside);
       wait = 0;
     }
+    if ((need & ~follower->need).any()) wait = 0;  // one more to read for, such as from the menu
+    follower->need = need;
     if (WiFi.status() != WL_CONNECTED) {
       {
         std::lock_guard<std::mutex> hold(lock);
@@ -150,6 +156,11 @@ void setConfig(const Config& c) {
   version++;
   shared = Snapshot();
   status = "Loading " + c.profile().name;
+}
+
+void need(Views views) {
+  std::lock_guard<std::mutex> hold(lock);
+  wanted = views;
 }
 
 void get(Snapshot& data, std::string& text) {

@@ -53,6 +53,24 @@ static void screens(int w, int h) {
   stopped.phase = Phase::Stopped;
   stopped.clock.direction = 0;
 
+  // As the follower puts them together.
+  auto listing = [](const char* file) {
+    std::vector<Table> tables;
+    rcresults::parseListing(fixture(file), tables);
+    return tables;
+  };
+  auto heats = listing("heat-list.html");
+  Snapshot byRounds = racing, byBest = racing, rctcLists = rctcRace;
+  byRounds.current.className = "MicroB";
+  byRounds.qualifying = std::make_shared<const std::vector<Table>>(listing("qualifying-rounds.html"));
+  byBest.qualifying = std::make_shared<const std::vector<Table>>(listing("qualifying-ftq.html"));
+  byBest.current.className = "Tamiya Truck";
+  byRounds.drivers = heats[0].rows;
+  byRounds.driversRace = {"Race 1 of 3", heats[0].name, "Qualifying, round 2"};
+  rctc::parseLiveQualifying(fixture("live-qualifying.json"), rctcLists);
+  rctc::parseTicker(fixture("ticker.json"), rctcLists);
+  rctcLists.driversRace = rctcLists.next;
+
   Snapshot noLaps = rctcRace;
   noLaps.live.clear();
 
@@ -78,6 +96,13 @@ static void screens(int w, int h) {
   view("live-none", View::Live, nothing);
   view("now-next-none", View::NowNext, nothing);
   view("last-result-none", View::LastResult, nothing);
+  view("qualifying-rounds", View::Qualifying, byRounds);
+  view("qualifying-best", View::Qualifying, byBest);
+  view("qualifying-rctc", View::Qualifying, rctcLists);
+  view("qualifying-none", View::Qualifying, nothing);
+  view("next-drivers", View::NextDrivers, byRounds);
+  view("next-drivers-rctc", View::NextDrivers, rctcLists);
+  view("next-drivers-none", View::NextDrivers, nothing);
 
   // The status texts come from src/feed.cpp.
   view("loading", View::Clock, nothing, "Loading Glasgow RC");

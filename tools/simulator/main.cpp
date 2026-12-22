@@ -15,6 +15,7 @@
 
 #include "app.h"
 #include "follower.h"
+#include "text.h"
 
 #define LGFX_USE_V1
 #include <LGFX_AUTODETECT.hpp>
@@ -26,6 +27,7 @@ std::mutex lock;
 Config config;     // guarded by lock
 int version = 0;   // guarded by lock
 Snapshot shared;   // guarded by lock
+Views wanted;      // guarded by lock
 std::string status;  // guarded by lock
 
 uint32_t now() {
@@ -39,20 +41,21 @@ bool localTime(tm& t) {
 }
 
 size_t collect(char* p, size_t size, size_t n, void* body) {
-  ((std::string*)body)->append(p, size * n);
+  ((Packed*)body)->add(p, size * n);
   return size * n;
 }
 
 bool get(const std::string& url, std::string& body, const char*) {
   thread_local CURL* curl = curl_easy_init();
-  body.clear();
+  Packed page;
   curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
   curl_easy_setopt(curl, CURLOPT_USERAGENT, "ESPDisplay");
   curl_easy_setopt(curl, CURLOPT_TIMEOUT, 8L);
   curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, collect);
-  curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
+  curl_easy_setopt(curl, CURLOPT_WRITEDATA, &page);
   long code = 0;
   bool ok = curl_easy_perform(curl) == CURLE_OK && curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code) == CURLE_OK;
+  body.swap(page.text);
   return ok && code == 200;
 }
 
@@ -93,6 +96,11 @@ void followMeeting(const std::atomic<bool>& running) {
         follower = new Follower(config.profile(), outside);
         wait = 0;
       }
+    }
+    {
+      std::lock_guard<std::mutex> hold(lock);
+      if ((wanted & ~follower->need).any()) wait = 0;
+      follower->need = wanted;
     }
     if (now() - from < wait) continue;
     wait = follower->step();
@@ -156,6 +164,7 @@ int window(bool* open) {
     std::string text;
     {
       std::lock_guard<std::mutex> hold(lock);
+      wanted = app.needed();
       data = shared;
       text = status;
     }
@@ -175,16 +184,19 @@ int check() {
   for (auto& p : c.profiles)
     threads.emplace_back([&p, &failed] {
       Follower f(p, outside);
-      bool live = false, result = false;
-      for (uint32_t until = now() + 90000; now() < until && !(live && result);) {
+      f.need.set();
+      bool live = false, result = false, order = false, drivers = false;
+      for (uint32_t until = now() + 90000; now() < until && !(live && result && order && drivers);) {
         uint32_t wait = f.step();
         live |= f.data.phase == Phase::Racing && !f.data.live.empty() && f.data.live[0].laps > 0;
         result |= !f.data.lastResult.empty();
+        order |= f.data.qualifying != nullptr;
+        drivers |= !f.data.drivers.empty();
         std::this_thread::sleep_for(std::chrono::milliseconds(wait));
       }
-      printf("%s: live race %s, last result %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
-             result ? "read" : "NOT READ", f.status.c_str());
-      if (!live || !result) failed++;
+      printf("%s: live race %s, last result %s, qualifying %s, next drivers %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
+             result ? "read" : "NOT READ", order ? "read" : "NOT READ", drivers ? "read" : "NOT READ", f.status.c_str());
+      if (!live || !result || !order || !drivers) failed++;
     });
   for (auto& t : threads) t.join();
   return failed != 0;

@@ -10,6 +10,8 @@ static bool hasData(View v, const Snapshot& s) {
     case View::NowNext: return !s.current.empty() || !s.next.empty();
     case View::Live: return !s.live.empty();
     case View::LastResult: return !s.lastResult.empty();
+    case View::Qualifying: return s.qualifying != nullptr;
+    case View::NextDrivers: return !s.drivers.empty();
   }
   return false;
 }
@@ -27,6 +29,13 @@ void Scheduler::choose(View v) {
 void Scheduler::automatic(uint32_t now) {
   chosen_ = false;
   reset(now);
+}
+
+Views Scheduler::needed(const Profile& p) const {
+  Views n;
+  for (View v : p.shownViews()) n.set((size_t)v);
+  if (chosen_) n.set((size_t)view_);
+  return n;
 }
 
 View Scheduler::pick(const Profile& p, const Snapshot& s, uint32_t now) {

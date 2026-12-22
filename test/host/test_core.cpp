@@ -111,6 +111,83 @@ static void rcResultsPages() {
   EQ(s.lastResult[3].gapMs, -1);
 }
 
+static std::vector<Table> listing(const std::string& html) {
+  std::vector<Table> t;
+  rcresults::parseListing(html, t);
+  return t;
+}
+
+static void listings() {
+  using namespace rcresults;
+  const std::string page = fixture("meeting.html");
+  EQ(findListing(page, "Heat List"), 128541);
+  EQ(findListing(page, "Final List"), 128620);
+  EQ(findListing(page, "Qualifying - Round"), 128618);  // the newest of four
+  EQ(findListing(page, "Practice List"), 0);
+
+  auto heats = listing(fixture("heat-list.html"));
+  EQ(heats.size(), 3u);
+  EQ(heats[1].race, 2);
+  EQ(heats[1].name, "MicroB");
+  EQ(heats[0].rows.size(), 8u);
+  EQ(heats[0].rows[0].car, "1");
+  EQ(heats[0].rows[0].name, "Alex Example");
+  EQ(heats[0].rows[7].name, "BumpUp C2");
+  EQ(listing(fixture("final-list.html"))[2].name, "MicroB B Final");
+
+  auto rounds = listing(fixture("qualifying-rounds.html"));
+  EQ(rounds.size(), 1u);
+  const Row& third = rounds[0].rows[2];
+  EQ(third.pos, 3);
+  EQ(third.points, 4);
+  EQ(third.laps, 26);
+  EQ(third.totalMs, 309420);
+
+  auto best = listing(fixture("qualifying-ftq.html"));  // two columns called Best; two classes with no runs
+  EQ(best.size(), 4u);
+  EQ(best[0].name, "GT12");
+  EQ(best[0].rows[0].laps, 40);
+  EQ(best[0].rows[0].totalMs, 302910);
+  EQ(best[0].rows[0].bestMs, 7320);
+  EQ(best[0].rows[0].points, -1);
+
+  std::string twice = "<h3>Race 1 - A</h3><table><thead><tr><th >Car</th><th >Name</th></tr></thead><tbody>"
+                      "<tr><td>1</td><td>Bo</td></tr><tr><td>1</td><td>Bo</td></tr><tr><td>2</td><td>Bo</td></tr></tbody></table>";
+  EQ(listing(twice)[0].rows.size(), 2u);
+  std::vector<Table> kept = heats;
+  OK(!parseListing("<html>new design</html>", kept));
+  OK(!parseListing(fixture("live-racing.html"), kept));
+  const std::string whole = fixture("heat-list.html");
+  for (size_t n = 0; n < whole.size(); n += 97) parseListing(whole.substr(0, n), kept);
+}
+
+// What the display keeps of a page must read the same, whatever sizes it arrives in.
+static void packedPages() {
+  for (size_t piece : {1, 7, 1000}) {
+    Packed p;
+    const std::string page = fixture("qualifying-rounds.html");
+    for (size_t at = 0; at < page.size(); at += piece) p.add(page.data() + at, std::min(piece, page.size() - at));
+    OK(p.text.size() < page.size() * 6 / 10);
+    auto a = listing(p.text), b = listing(page);
+    EQ(a.size(), 1u);
+    EQ(a[0].rows.size(), b[0].rows.size());
+    EQ(a[0].rows[2].totalMs, 309420);
+  }
+  for (const char* name : {"live-racing.html", "live-countdown.html", "live-red.html"}) {
+    Packed p;
+    const std::string page = fixture(name);
+    p.add(page.data(), page.size());
+    Snapshot a, b;
+    OK(rcresults::parseLive(p.text, 0, a) && rcresults::parseLive(page, 0, b));
+    OK(a.phase == b.phase && a.clock.ms == b.clock.ms && a.live.size() == b.live.size());
+    EQ(a.current.className, b.current.className);
+  }
+  Packed json;
+  const std::string text = "{\"name\":\"A class of  two\"}";
+  json.add(text.data(), text.size());
+  EQ(json.text, "{\"name\":\"A class of two\"}");
+}
+
 static void damagedPages() {
   std::string page = fixture("live-racing.html");
   for (size_t n = 0; n < page.size(); n += 97) {
@@ -150,6 +227,39 @@ static void rctcBoards() {
   EQ(ids.currentId, 0);
   OK(!rctc::parseNowNext("<html>", ids, s));
   OK(!rctc::parseLive("{}", s));
+}
+
+static void rctcLists() {
+  Snapshot s;
+  OK(rctc::parseLiveQualifying(fixture("live-qualifying.json"), s));
+  EQ(s.qualifying->size(), 1u);
+  EQ((*s.qualifying)[0].name, "Stock Buggy");
+  const Row& second = (*s.qualifying)[0].rows[1];
+  EQ(second.pos, 2);
+  EQ(second.points, 3);
+  EQ(second.laps, 17);
+  EQ(second.bestMs, 18030);
+  // The same board shows practice and finals, which aren't the qualifying order.
+  std::string final = fixture("live-qualifying.json");
+  final.replace(final.find("QUALIFIER"), 9, "FINAL");
+  OK(!rctc::parseLiveQualifying(final, s));
+  OK(!rctc::parseLiveQualifying("{\"roundType\":\"QUALIFIER\",\"rows\":[]}", s));
+  OK(!rctc::parseLiveQualifying("<html>", s));
+  EQ((*s.qualifying)[0].rows.size(), 9u);  // kept
+
+  OK(rctc::parseQualifying(fixture("qualifying.json"), s));
+  EQ(s.qualifying->size(), 3u);  // the second class has an order for each heat
+  EQ((*s.qualifying)[0].name, "Stock Buggy");
+  EQ((*s.qualifying)[0].rows[0].points, -1);
+  EQ((*s.qualifying)[1].name, "Truck, heat 1");
+  EQ((*s.qualifying)[2].rows[0].name, "Eli Placeholder");
+  OK(!rctc::parseQualifying("{\"tables\":[]}", s));
+
+  OK(rctc::parseTicker(fixture("ticker.json"), s));
+  EQ(s.drivers.size(), 9u);
+  EQ(s.drivers[0].name, "Zoe Example");
+  EQ(s.drivers[8].pos, 9);
+  OK(!rctc::parseTicker("{}", s));
 }
 
 static void config() {
@@ -264,7 +374,7 @@ struct Without {
 static void screensPerSource() {
   using Views = std::vector<View>;
   for (Source s : {Source::RcResults, Source::Rctc})
-    for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult}) OK(canShow(s, v));
+    for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult, View::Qualifying, View::NextDrivers}) OK(canShow(s, v));
 
   Config c = defaultConfig();
   c.profiles[0].views = c.profiles[1].views = {View::LastResult, View::NowNext, View::Clock};
@@ -390,6 +500,88 @@ static void followRcResults() {
   OK(f.data.lastResult.empty());
 }
 
+static std::string changed(std::string page, const std::string& from, const std::string& to) {
+  size_t at = page.find(from);
+  OK(at != std::string::npos);
+  return at == std::string::npos ? page : page.replace(at, from.size(), to);
+}
+
+static void followRcResultsLists() {
+  FakeSite site;
+  std::string& live = site.pages["LiveRace?meetingId=22334"];
+  site.pages["venueId=1057"] = fixture("venue.html");
+  site.pages["MeetingSummary?meetingId=22334"] = fixture("meeting.html");
+  site.pages["raceId=465402"] = fixture("race.html");
+  site.pages["listingId=128541"] = fixture("heat-list.html");
+  site.pages["listingId=128620"] = fixture("final-list.html");
+  site.pages["listingId=128618"] = fixture("qualifying-rounds.html");
+  auto race = [&](const std::string& round, const std::string& number) {
+    live = changed(changed(fixture("live-racing.html"), "Round 3 (of 4) - Finals", round), "Race 5 (of 6)", number);
+  };
+  race("Round 1 (of 2) - Qualifying", "Race 1 (of 3)");
+  Follower f(clubProfile(), site.outside);
+  f.step();
+  EQ(site.count("istingId"), 0);  // nobody asked
+  f.need.set((size_t)View::NextDrivers);
+  f.step();
+  EQ(site.count("MeetingSummary"), 1);  // even while racing, for the lists
+  EQ(f.data.driversRace.title, "Race 2 of 3");
+  EQ(f.data.driversRace.className, "MicroB");
+  EQ(f.data.driversRace.round, "Qualifying, round 1");
+  EQ(f.data.drivers.size(), 6u);
+  OK(!f.data.qualifying);
+  race("Round 1 (of 2) - Qualifying", "Race 3 (of 3)");  // on to the next round
+  f.step();
+  EQ(f.data.driversRace.title, "Race 1 of 3");
+  EQ(f.data.driversRace.round, "Qualifying, round 2");
+  EQ(site.count("istingId"), 1);  // the same list
+  race("Round 2 (of 2) - Qualifying", "Race 3 (of 3)");  // on to the finals
+  f.step();
+  EQ(f.data.drivers.size(), 0u);  // too soon after the last page
+  site.now += 10000;
+  f.step();
+  EQ(f.data.driversRace.className, "MicroB D Final");
+  race("Round 1 (of 1) - Finals", "Race 3 (of 3)");  // the last race
+  f.step();
+  EQ(f.data.drivers.size(), 0u);
+  OK(f.data.driversRace.empty());
+
+  // Counting down with nobody on a lap: the live page has the drivers, in car order here.
+  live = fixture("live-red.html");
+  f.step();
+  EQ(f.data.drivers.size(), 6u);
+  EQ(f.data.drivers[0].car, "1");
+  EQ(f.data.drivers[0].name, "Bo Sample");
+  EQ(f.data.driversRace.title, "Race 2 of 5");
+  // Counting down but still showing old laps: from the list, and this race rather than the one after.
+  live = changed(fixture("live-countdown.html"), "Race 3 (of 6)", "Race 2 (of 6)");
+  site.now += 10000;
+  f.step();
+  EQ(f.data.driversRace.title, "Race 2 of 3");
+
+  // The order is read again for a new result, not otherwise until some minutes have gone.
+  f.need.set((size_t)View::Qualifying);
+  f.step();
+  EQ(f.data.qualifying->size(), 1u);
+  EQ(site.count("istingId=128618"), 1);
+  site.now += 60000;
+  f.step();
+  EQ(site.count("istingId=128618"), 1);
+  site.pages["MeetingSummary?meetingId=22334"] = changed(fixture("meeting.html"), "raceId=465402", "raceId=465500");
+  site.now += 30000;
+  f.step();
+  EQ(site.count("istingId=128618"), 2);
+  site.pages["listingId=128618"] = "<html>empty</html>";
+  site.now += 300000;
+  f.step();
+  EQ(site.count("istingId=128618"), 3);
+  OK(f.data.qualifying != nullptr);  // the last good one
+
+  site.setDay(14, 11, 347);
+  f.step();
+  OK(!f.data.qualifying && f.data.drivers.empty());
+}
+
 static void followWithoutAMeeting() {
   FakeSite site;
   site.setDay(1, 0, 0);
@@ -441,20 +633,58 @@ static void followRctc() {
   EQ(f.data.live.size(), 3u);
 }
 
+static void followRctcLists() {
+  FakeSite site;
+  site.pages = {{"/boards/now-next", fixture("now-next.json")},
+                {"/boards/live-qualifying", fixture("live-qualifying.json")},
+                {"/boards/qualifying", fixture("qualifying.json")},
+                {"/boards/ticker", fixture("ticker.json")}};
+  Profile p;
+  p.source = Source::Rctc;
+  p.rctcUrl = "http://10.0.0.2:8080";
+  Follower f(p, site.outside);
+  f.step();
+  EQ(site.count("qualifying") + site.count("ticker"), 0);  // nobody asked
+  f.need.set();
+  f.step();
+  EQ(f.data.qualifying->size(), 1u);
+  EQ(site.count("/boards/qualifying"), 0);
+  EQ(f.data.drivers.size(), 9u);
+  EQ(f.data.driversRace.title, "A Final");
+  f.step();
+  EQ(site.count("ticker"), 1);  // not each time
+
+  site.pages.erase("/boards/live-qualifying");
+  site.now += 10000;
+  f.step();
+  EQ(f.data.qualifying->size(), 3u);  // from the plain board
+  // Another race is next: its drivers are read at once, and the old ones never show under its name.
+  site.pages["/boards/now-next"] = changed(fixture("now-next.json"), "\"raceId\":502", "\"raceId\":503");
+  site.pages.erase("/boards/ticker");
+  f.step();
+  EQ(site.count("ticker"), 2);
+  OK(f.data.drivers.empty());
+}
+
 int main() {
   text();
   liveRacing();
   livePhases();
   rcResultsPages();
+  listings();
+  packedPages();
   damagedPages();
   rctcBoards();
+  rctcLists();
   config();
   exampleSettings();
   scheduler();
   screensPerSource();
   followRcResults();
+  followRcResultsLists();
   followWithoutAMeeting();
   followRctc();
+  followRctcLists();
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
 }

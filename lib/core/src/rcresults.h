@@ -12,16 +12,30 @@ std::string venuePath(long venueId);
 std::string livePath(long meetingId);
 std::string meetingPath(long meetingId);
 std::string racePath(long raceId);
+std::string listingPath(long listingId);
 
 // The venue's meeting on the given day (1-31, 1-12, e.g. 2026); 0 when there is none.
 // False when the page isn't a venue page.
 bool findMeeting(const std::string& html, int day, int month, int year, long& meetingId);
 
+// Where the race on the live page comes in the meeting; 0 = not known.
+struct Place {
+  std::string part;  // "Practice", "Qualifying" or "Finals"
+  int round = 0, rounds = 0;
+  int race = 0, races = 0;  // in the round
+};
+
 // The live race page. Sets event, phase, current, next, clock and live.
-bool parseLive(const std::string& html, uint32_t now, Snapshot& out);
+bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* place = nullptr);
 
 // The newest race with a result on a meeting page; 0 when there is none yet.
 long newestRace(const std::string& html);
+
+// The newest listing on a meeting page whose name starts with `name`, such as "Heat List"; 0 when there is none.
+long findListing(const std::string& html, const std::string& name);
+
+// A listing page, a table for each race or class. False when it has no drivers in it, or isn't a listing.
+bool parseListing(const std::string& html, std::vector<Table>& out);
 
 // A race result page. Sets lastRace and lastResult.
 bool parseRace(const std::string& html, Snapshot& out);

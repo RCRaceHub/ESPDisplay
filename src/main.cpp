@@ -96,6 +96,7 @@ void loop() {
   bool pressed = lcd.getTouch(&x, &y);
   if (app.touch(pressed, x, y, now) || now - drawnAt >= 250) {
     drawnAt = now;
+    feed::need(app.needed());
     feed::get(data, status);
     app.draw(data, status, millis());  // later than `now` when a tap has just saved a setting
   }

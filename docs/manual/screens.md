@@ -16,6 +16,16 @@ These pictures are drawn by the display's own code from saved race data with mad
 |---|---|---|
 | ![Before the first lap](../images/live-no-laps.png) | ![Last result](../images/last-result.png) | ![Clock](../images/clock.png) |
 
+| Qualifying, RC-Results | Qualifying by best run, RC-Results | Qualifying, RCTC |
+|---|---|---|
+| ![Qualifying, RC-Results](../images/qualifying-rounds.png) | ![Qualifying by best run, RC-Results](../images/qualifying-best.png) | ![Qualifying, RCTC](../images/qualifying-rctc.png) |
+
+| Next drivers, RC-Results | Next drivers, RCTC |
+|---|---|
+| ![Next drivers, RC-Results](../images/next-drivers.png) | ![Next drivers, RCTC](../images/next-drivers-rctc.png) |
+
+**Qualifying** shows the class on track or up next, or each class in turn when it can't tell which that is. Long lists turn a page every 5 seconds.
+
 Kept on screen after the race ends:
 
 | Live race, finished |
@@ -28,15 +38,21 @@ Chosen from the menu before there is anything to show:
 |---|---|---|
 | ![No race on](../images/live-none.png) | ![No races yet](../images/now-next-none.png) | ![No results yet](../images/last-result-none.png) |
 
+| No qualifying order yet | No drivers listed yet |
+|---|---|
+| ![No qualifying order yet](../images/qualifying-none.png) | ![No drivers listed yet](../images/next-drivers-none.png) |
+
 ## What each system can show
 
-The menu and the settings offer only the screens the profile's system has the data for. At the moment both have all four, with different details:
+The menu and the settings offer only the screens the profile's system has the data for. At the moment both have them all, with different details:
 
 | | RC-Results (RC-Timing) | RCTC |
 |---|---|---|
 | **Live race** | Laps, best laps, gaps and time raced | Laps, last laps, gaps and time left. Says when the race is stopped |
 | **Now and next** | Class and round on track, time raced, number of the next race. Between races, the next class and a countdown | Class and round on track and next, time left |
 | **Last result** | Laps, best laps and gaps | Laps, best laps and gaps |
+| **Qualifying** | Points, or none if the club ranks by best run, and each driver's best run as laps / time. Updated after each race | Points or laps, and best laps. Live during a heat |
+| **Next drivers** | Who is in the next race, with car numbers. "BumpUp" is a place still to be won in the final below | Who is in the next race, in grid order |
 | **Clock** | Time and date | Time and date |
 
 If you switch a profile to a system that can't show one of its screens, the display skips that screen. The profile keeps it for when you switch back.

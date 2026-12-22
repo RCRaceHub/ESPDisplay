@@ -4,6 +4,7 @@ import time
 from html import escape
 
 VENUE, MEETING = 1, 2
+HEAT_LIST, QUALIFYING, FINAL_LIST = 1, 2, 3
 
 
 def _page(body):
@@ -55,10 +56,45 @@ def live(day):
                  f'<div id="Results">\n{_table(day.rows(), True)}</div></div>\n<div id="StatusLower"><b>Initialising</b></div>')
 
 
+def _listing(title, tables):
+    body = ""
+    for name, heads, rows in tables:
+        head = "".join(f'<th scope="col">\n{h}            </th>\n' for h in heads)
+        cells = "".join("<tr>\n" + "".join(f'<td class="listing-col"><text >{escape(str(c))}</text></td>\n' for c in r)
+                        + "</tr>\n" for r in rows)
+        body += (f"<div>\n<h3>{escape(name)}</h3>\n<h4></h4>\n<table>\n<thead>\n<tr>\n{head}</tr>\n</thead>\n"
+                 f"<tbody>\n{cells}</tbody>\n</table>\n</div>\n")
+    return _page(f"{_heading()}<h2>{title}</h2>\n<h3></h3>\n<h4></h4>\n{body}")
+
+
+def _listings(day):
+    names = {HEAT_LIST: "Heat List"}
+    if day.qualified():
+        names[QUALIFYING] = "Qualifying - Round 1"
+    if len(day.qualified()) == len(day.programme(False)):
+        names[FINAL_LIST] = "Final List"
+    return names
+
+
+def listing(day, listing_id):
+    title = _listings(day).get(listing_id)
+    if not title:
+        return None
+    if listing_id == QUALIFYING:
+        return _listing(title, [(r.class_name, ["Pos", "Name", "Best", "Points"],
+                                 [(pos, x["name"], f'{x["laps"]} / {x["total"]:.2f}', pos - 1)
+                                  for pos, x in enumerate(r.order(r.length), 1)]) for r in day.qualified()])
+    return _listing(title, [(f"Race {r.number} - {r.class_name}" + (f" {r.final} Final" if r.final else ""),
+                             ["Car", "Name", "Transponder"], [(car, name, 0) for car, name, _ in r.cars])
+                            for r in day.programme(listing_id == FINAL_LIST)])
+
+
 def meeting(day):
+    listings = "".join(f'<div><a href="/Viewer/Main/Listing?listingId={i}">{name}</a></div>\n'
+                       for i, name in _listings(day).items())
     links = "".join(f'<div>\n<a href="/Viewer/Main/RaceResult?raceId={r.id}">Race {r.number} - {_name(r)}</a>\n</div>\n'
                     for r in day.finished)
-    return _page(_heading() + links)
+    return _page(_heading() + listings + links)
 
 
 def race(day, race_id):

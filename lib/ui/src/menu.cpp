@@ -13,6 +13,8 @@ const char* viewName(View v) {
     case View::Live: return "Live race";
     case View::NowNext: return "Now and next";
     case View::LastResult: return "Last result";
+    case View::Qualifying: return "Qualifying";
+    case View::NextDrivers: return "Next drivers";
     case View::Clock: return "Clock";
   }
   return "";

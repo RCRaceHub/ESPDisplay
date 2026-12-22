@@ -1,8 +1,10 @@
 #pragma once
+#include <bitset>
 #include <string>
 #include <vector>
 
-enum class View { Clock, NowNext, Live, LastResult };
+enum class View { Clock, NowNext, Live, LastResult, Qualifying, NextDrivers };
+using Views = std::bitset<8>;  // by View
 enum class Source { RcResults, Rctc };
 
 const char* viewId(View v);

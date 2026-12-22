@@ -11,6 +11,7 @@ class Scheduler {
   void automatic(uint32_t now);
   bool isAutomatic() const { return !chosen_; }
   bool isChosen(View v) const { return chosen_ && view_ == v; }
+  Views needed(const Profile& p) const;  // the views that can come up, so only their data is read
   View pick(const Profile& p, const Snapshot& s, uint32_t now);
 
  private:

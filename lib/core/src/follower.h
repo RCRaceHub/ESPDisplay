@@ -6,6 +6,7 @@
 
 #include "config.h"
 #include "model.h"
+#include "rcresults.h"
 #include "rctc.h"
 
 // The outside world, so the same code runs on the device, in the simulator and in tests.
@@ -25,11 +26,14 @@ class Follower {
   uint32_t step() { return p_.source == Source::Rctc ? stepRctc() : stepRcResults(); }
 
   Snapshot data;
+  Views need;          // the views to read data for, besides the race itself
   std::string status;  // a problem to show, empty for none
 
  private:
   uint32_t stepRctc();
   uint32_t stepRcResults();
+  void readOrder(const std::string& site);
+  void readDrivers(const std::string& site);
   bool due(uint32_t& last, uint32_t every);
   void result(bool ok, const std::string& problem);
 
@@ -43,4 +47,16 @@ class Follower {
   uint32_t venueAt_ = 0;
   uint32_t resultAt_ = 0;
   bool wasRacing_ = false;
+  // The qualifying order, and the races' drivers. The listings are RC-Results' only.
+  uint32_t orderAt_ = 0;
+  uint32_t driversAt_ = 0;
+  long driversOf_ = 0;  // the race (RCTC) or listing (RC-Results) the drivers were read for
+  long orderOf_ = 0;    // the listing
+  long orderRace_ = 0;  // the newest result when it was read
+  struct Listings {
+    long practice = 0, heats = 0, finals = 0, order = 0, newestRace = 0;
+  } listings_;
+  bool meetingRead_ = false;
+  std::vector<Table> races_;
+  rcresults::Place place_;
 };

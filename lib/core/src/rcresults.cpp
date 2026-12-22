@@ -1,5 +1,6 @@
 #include "rcresults.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 
@@ -23,6 +24,7 @@ std::string venuePath(long id) { return "/Viewer/Main/VenueMeetings?venueId=" + 
 std::string livePath(long id) { return "/Viewer/Main/LiveRace?meetingId=" + std::to_string(id); }
 std::string meetingPath(long id) { return "/Viewer/Main/MeetingSummary?meetingId=" + std::to_string(id); }
 std::string racePath(long id) { return "/Viewer/Main/RaceResult?raceId=" + std::to_string(id); }
+std::string listingPath(long id) { return "/Viewer/Main/Listing?listingId=" + std::to_string(id); }
 
 bool findMeeting(const std::string& html, int day, int month, int year, long& meetingId) {
   static const char* const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -46,23 +48,26 @@ bool findMeeting(const std::string& html, int day, int month, int year, long& me
 }
 
 // Columns are found by heading, so an added or moved column doesn't shift the others.
-static bool parseTable(const std::string& html, size_t from, std::vector<Row>& rows) {
-  std::string head, body, cell;
+// Reads the page in place, as a copy of a long table might not fit in the display's memory.
+static bool parseTable(const std::string& html, size_t from, size_t limit, bool timed, std::vector<Row>& rows) {
+  std::string head, cell;
   if (!between(html, "<thead", "</thead>", from, head)) return false;
-  if (!between(html, "<tbody", "</tbody>", from, body)) return false;
-  int pos = -1, car = -1, driver = -1, result = -1, best = -1, col = 0;
+  size_t end = html.find("</tbody>", from);
+  if (end >= limit) return false;  // npos too
+  int pos = -1, car = -1, driver = -1, points = -1, col = 0;
+  std::vector<int> times;  // a best run goes under "Best" too, as laps / time
   for (size_t at = 0; between(head, "<th ", "</th>", at, cell); col++) {
     std::string name = htmlText("<" + cell);
     if (name == "Pos") pos = col;
     else if (name == "Car") car = col;
-    else if (name == "Driver") driver = col;
-    else if (name == "Result") result = col;
-    else if (name == "Best") best = col;
+    else if (name == "Driver" || name == "Name") driver = col;
+    else if (name == "Points") points = col;
+    else if (name == "Result" || name == "Best") times.push_back(col);
   }
-  if (driver < 0 || result < 0) return false;
+  if (driver < 0 || (timed && times.empty())) return false;
   rows.clear();
   std::string tr;
-  for (size_t at = 0; between(body, "<tr", "</tr>", at, tr);) {
+  for (size_t at = html.find("<tbody", from); at < end && between(html, "<tr", "</tr>", at, tr) && at <= end;) {
     Row r;
     col = 0;
     for (size_t c = 0; between(tr, "<td", "</td>", c, cell); col++) {
@@ -70,11 +75,15 @@ static bool parseTable(const std::string& html, size_t from, std::vector<Row>& r
       if (col == pos) r.pos = atoi(text.c_str());
       else if (col == car) r.car = text;
       else if (col == driver) r.name = text;
-      else if (col == best) r.bestMs = secondsToMs(text);
-      else if (col == result) {
-        r.laps = atoi(text.c_str());
+      else if (col == points && !text.empty()) r.points = atoi(text.c_str());
+      else if (std::find(times.begin(), times.end(), col) != times.end()) {
         size_t slash = text.find('/');
-        if (slash != std::string::npos) r.totalMs = secondsToMs(text.substr(slash + 1));
+        if (slash == std::string::npos) {
+          r.bestMs = secondsToMs(text);
+        } else {
+          r.laps = atoi(text.c_str());
+          r.totalMs = secondsToMs(text.substr(slash + 1));
+        }
       }
     }
     if (r.pos == 0) r.pos = (int)rows.size() + 1;
@@ -96,7 +105,7 @@ static std::string afterDash(const std::string& s) {
   return at == std::string::npos ? "" : trim(s.substr(at + 3));
 }
 
-bool parseLive(const std::string& html, uint32_t now, Snapshot& out) {
+bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* place) {
   size_t at = html.find("id=\"Content\"");
   if (at == std::string::npos) return false;
   std::string heading, details, colour, clock;
@@ -107,11 +116,11 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out) {
   if (!between(html, "background-color:", ";", h, colour)) return false;
   if (!between(html, "<h1>", "</h1>", h, clock)) return false;
   std::vector<Row> rows;
-  if (!parseTable(html, h, rows)) return false;
+  if (!parseTable(html, h, std::string::npos, true, rows)) return false;
 
-  Snapshot s;
-  s.lastRace = out.lastRace;
-  s.lastResult = out.lastResult;
+  Snapshot s = out;
+  s.current = s.next = RaceLabel();
+  s.clock = RaceClock();
   s.event = afterDash(htmlText("<" + heading));
 
   // "Round 1 (of 3) - Qualifying<br/> Race 3 (of 6) - GT12<br/> Duration: 5:00"
@@ -121,11 +130,16 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out) {
   std::string race =
       br == std::string::npos ? "" : htmlText(details.substr(br, br2 == std::string::npos ? br2 : br2 - br));
   int n = 0, of = 0;
-  if (numberOf(round, "Round", n, of))
+  Place where;
+  if (numberOf(round, "Round", n, of)) {
+    where = {afterDash(round), n, of};
     s.current.round = afterDash(round) + ", round " + std::to_string(n) + " of " + std::to_string(of);
-  else
+  } else {
     s.current.round = round;
+  }
   if (numberOf(race, "Race", n, of)) {
+    where.race = n;
+    where.races = of;
     s.current.title = "Race " + std::to_string(n) + " of " + std::to_string(of);
     s.current.className = afterDash(race);
   } else {
@@ -157,6 +171,7 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out) {
   }
   s.live = rows;
   out = s;
+  if (place) *place = where;
   return true;
 }
 
@@ -171,12 +186,49 @@ long newestRace(const std::string& html) {
   return newest;
 }
 
+long findListing(const std::string& html, const std::string& name) {
+  const std::string link = "Listing?listingId=";
+  long newest = 0;
+  for (size_t at = 0; (at = html.find(link, at)) != std::string::npos;) {
+    at += link.size();
+    size_t open = html.find('>', at), close = html.find('<', at);
+    if (open == std::string::npos || close == std::string::npos) break;
+    if (close > open && htmlText(html.substr(open + 1, close - open - 1)).rfind(name, 0) == 0)
+      newest = std::max(newest, atol(html.c_str() + at));
+  }
+  return newest;
+}
+
+bool parseListing(const std::string& html, std::vector<Table>& out) {
+  std::vector<Table> tables;
+  for (size_t at = html.find("<h3"); at != std::string::npos;) {
+    size_t from = at, end = html.find("<h3", at + 3);
+    at = end;
+    Table t;
+    if (!between(html, "<h3", "</h3>", from, t.name)) break;
+    t.name = htmlText("<" + t.name);
+    if (t.name.empty() || !parseTable(html, from, end, false, t.rows)) continue;
+    int n = 0;
+    if (sscanf(t.name.c_str(), "Race %d -", &n) == 1) {
+      t.race = n;
+      t.name = afterDash(t.name);
+    }
+    // One real heat list had the same driver twice.
+    auto same = [](const Row& a, const Row& b) { return a.car == b.car && a.name == b.name; };
+    t.rows.erase(std::unique(t.rows.begin(), t.rows.end(), same), t.rows.end());
+    if (!t.rows.empty()) tables.push_back(t);
+  }
+  if (tables.empty()) return false;
+  out = tables;
+  return true;
+}
+
 bool parseRace(const std::string& html, Snapshot& out) {
   size_t at = 0;
   std::string round, race;
   if (!between(html, "<h3>", "</h3>", at, round) || !between(html, "<h3>", "</h3>", at, race)) return false;
   std::vector<Row> rows;
-  if (!parseTable(html, at, rows)) return false;
+  if (!parseTable(html, at, std::string::npos, true, rows)) return false;
   race = htmlText(race);
   out.lastRace.title = race.substr(0, race.find(" - "));
   out.lastRace.className = afterDash(race);

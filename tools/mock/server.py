@@ -92,6 +92,11 @@ class Handler(BaseHTTPRequestHandler):
             return rc_results.meeting(day)
         if path == "/Viewer/Main/RaceResult":
             return rc_results.race(day, int(query.get("raceId", 0)))
+        if path == "/Viewer/Main/Listing":
+            return rc_results.listing(day, int(query.get("listingId", 0)))
+        if path in ("/api/v1/boards/qualifying", "/api/v1/boards/live-qualifying", "/api/v1/boards/ticker"):
+            return {"qualifying": rctc.qualifying, "live-qualifying": rctc.live_qualifying,
+                    "ticker": rctc.ticker}[path.rsplit("/", 1)[1]](day)
         if path == "/api/v1/boards/now-next":
             return rctc.now_next(day)
         if path == "/api/v1/boards/results":

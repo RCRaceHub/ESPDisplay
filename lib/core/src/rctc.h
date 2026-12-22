@@ -8,6 +8,7 @@ namespace rctc {
 
 struct Races {
   long currentId = 0;  // the race to show live: on track, stopped or on the grid
+  long nextId = 0;
   long lastId = 0;
 };
 
@@ -19,5 +20,10 @@ bool parseLive(const std::string& json, Snapshot& out);
 bool parseClock(const std::string& json, uint32_t now, Snapshot& out);
 // GET /boards/results
 bool parseResults(const std::string& json, Snapshot& out);
+// GET /boards/live-qualifying and /boards/qualifying. Sets qualifying; false when there is no order on it.
+bool parseLiveQualifying(const std::string& json, Snapshot& out);
+bool parseQualifying(const std::string& json, Snapshot& out);
+// GET /boards/ticker. Sets drivers to the next race's, in grid order.
+bool parseTicker(const std::string& json, Snapshot& out);
 
 }  // namespace rctc

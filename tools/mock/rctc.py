@@ -51,6 +51,33 @@ def clock(day, race_id):
             "remainingMs": max(0, duration - elapsed), "running": day.stage == "RACING" and not day.stopped_at}
 
 
+def _order(race):
+    return [{"position": pos, "entryId": x["car"], "driverName": x["name"], "carNumber": str(x["car"]),
+             "points": pos - 1, "lapsCompleted": x["laps"], "bestLapMs": _ms(x["best"])}
+            for pos, x in enumerate(race.order(race.length), 1)]
+
+
+def qualifying(day):
+    tables = [{"eventClassId": r.id, "className": r.class_name, "rows": [{**x, "rounds": [], "heat": None} for x in _order(r)]}
+              for r in day.qualified()]
+    return {"eventId": 1, "eventName": "Mock Race Day", "tables": tables if day.meeting_today else []}
+
+
+def live_qualifying(day):
+    done = day.qualified() if day.meeting_today else []
+    if not done:
+        return {"eventId": 1, "eventName": "Mock Race Day", "phase": "NONE", "roundType": None, "rows": [], "roundRows": []}
+    return {"eventId": 1, "eventName": "Mock Race Day", "phase": "FINISHED", "className": done[-1].class_name,
+            "roundType": "QUALIFIER", "rows": [{**x, "live": False, "waiting": False} for x in _order(done[-1])], "roundRows": []}
+
+
+def ticker(day):
+    race = day.coming()
+    names = [name for _, name, _ in race.cars] if day.meeting_today else []
+    return {"nextRace": _race(race, "PENDING")["label"] if names else None, "nextDrivers": names, "marshals": [],
+            "currentMarshals": [], "marshalsPending": False, "topQualifiers": []}
+
+
 def results(day):
     if not day.finished or not day.meeting_today:
         return {"eventId": None, "eventName": None, "race": None, "results": [], "legs": None}

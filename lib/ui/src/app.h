@@ -30,6 +30,7 @@ class App {
   void setConfig(const Config& c, uint32_t now);
   // Call often. True when something changed and the screen should be drawn at once.
   bool touch(bool pressed, int x, int y, uint32_t now);
+  Views needed() const { return scheduler_.needed(config_.profile()); }  // to read data for
   void draw(const Snapshot& data, const std::string& status, uint32_t now);
 
  private:
@@ -45,6 +46,8 @@ class App {
   Config config_;
   Scheduler scheduler_;
   Snapshot data_;
+  View view_ = View::Clock;  // on screen, since viewSince_
+  uint32_t viewSince_ = 0;
   Page page_ = Page::None;
   uint32_t openedAt_ = 0;
   bool notSaved_ = false;  // the last change made from the menu
