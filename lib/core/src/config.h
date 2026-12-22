@@ -6,6 +6,10 @@ enum class View { Clock, NowNext, Live, LastResult };
 enum class Source { RcResults, Rctc };
 
 const char* viewId(View v);
+// The screens each source has the data for, in the order they are offered. src/page.h has the same lists.
+// Tests change them, to try a source that lacks a screen.
+std::vector<View>& viewsFrom(Source s);
+bool canShow(Source s, View v);
 
 struct Profile {
   std::string name = "New profile";
@@ -15,10 +19,13 @@ struct Profile {
   std::string siteUrl;    // RC-Results; empty = the real site, else a mock race day (see dev.py mock)
   std::string rctcUrl;    // RCTC, e.g. http://192.168.1.50:8080
   long eventId = 0;       // RCTC; 0 = the event that is on
+  // May hold screens the source can't show, kept for when the source is changed back.
   std::vector<View> views = {View::NowNext, View::LastResult, View::Clock};
   bool followRace = true;  // go to the live race while one is on
   int dwellSec = 10;
   int rows = 0;  // 0 = as many as fit
+
+  std::vector<View> shownViews() const;  // `views` without the ones the source can't show
 };
 
 struct WifiNetwork {

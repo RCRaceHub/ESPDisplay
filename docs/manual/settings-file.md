@@ -25,7 +25,7 @@ Loading a file replaces the profiles and display settings. The display keeps the
 | `siteUrl` | empty | Page | RC-Results: only for the mock race day |
 | `rctcUrl` | empty | Page | RCTC: such as `http://192.168.1.50:8080` |
 | `eventId` | 0 | Page | RCTC: 0 follows the event that is on |
-| `views` | now-next, last-result, clock | Menu, page | What **Automatic** steps through, in order: `live`, `now-next`, `last-result`, `clock` |
+| `views` | now-next, last-result, clock | Menu, page | What **Automatic** steps through, in order: `live`, `now-next`, `last-result`, `clock`. Any the `source` can't show are kept but skipped |
 | `followRace` | true | Menu, page | Whether **Automatic** goes to the live race while one is on |
 | `dwellSec` | 10 | Menu, page | Seconds on each screen, 3 to 600 |
 | `rows` | 0 | Menu, page | Drivers listed, up to 30. 0 shows as many as fit |

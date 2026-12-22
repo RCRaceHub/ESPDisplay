@@ -6,6 +6,7 @@ Run with: python test/page/test_settings_page.py
 
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -96,6 +97,46 @@ class SettingsPageTest(unittest.TestCase):
         self.assertEqual(self.save()["profiles"][0]["views"], ["clock", "now-next"])
         self.page.locator("#views .row", has_text="1. Clock").get_by_role("button", name="Remove").click()
         self.assertEqual(self.save()["profiles"][0]["views"], ["now-next"])
+
+    def test_says_what_each_screen_shows_with_the_chosen_source(self):
+        live = self.page.locator("#views .row", has_text="Live race")
+        expect(live).to_contain_text("time raced")
+        self.page.select_option("[data-k=source]", "rctc")
+        expect(live).to_contain_text("time left")
+
+    def test_offers_only_the_screens_the_source_can_show(self):
+        self.page.evaluate("delete SHOWS.rctc['now-next']; c.profiles[0].views = ['live', 'now-next', 'clock']; draw()")
+        rows = self.page.locator("#views .row")
+        expect(rows).to_have_count(4)
+        self.page.select_option("[data-k=source]", "rctc")
+        expect(rows).to_have_count(3)
+        expect(self.page.locator("#views")).not_to_contain_text("Now and next")
+        self.page.locator("#views .row", has_text="2. Clock").get_by_role("button", name="Up").click()
+        self.page.locator("#views .row", has_text="2. Live race").get_by_role("button", name="Remove").click()
+        expect(rows.first.get_by_role("button", name="Remove")).to_be_disabled()  # the only one left to show
+        self.assertEqual(self.save()["profiles"][0]["views"], ["clock", "now-next"])  # kept, for changing back
+
+    def test_a_screen_listed_twice_is_changed_by_its_place(self):
+        self.load({"profiles": [profile(views=["clock", "now-next", "clock"])]})
+        self.page.locator("#views .row", has_text="3. Clock").get_by_role("button", name="Up").click()
+        self.assertEqual(self.save()["profiles"][0]["views"], ["clock", "clock", "now-next"])
+        self.page.locator("#views .row", has_text="2. Clock").get_by_role("button", name="Remove").click()
+        self.assertEqual(self.save()["profiles"][0]["views"], ["clock", "now-next"])
+
+    def test_an_unknown_source_is_read_as_rc_results(self):  # as the display does
+        self.load({"profiles": [profile(source="RCTC"), profile(name="B", source=None)]})
+        expect(self.page.locator("[data-k=source]")).to_have_value("rc-results")
+        self.page.select_option("#active", "1")
+        expect(self.page.locator("[data-k=source]")).to_have_value("rc-results")
+        self.assertEqual([p["source"] for p in self.save()["profiles"]], ["rc-results"] * 2)
+
+    def test_the_page_and_the_display_have_the_same_lists(self):
+        code = (ROOT / "lib/core/src/config.cpp").read_text()
+        ids = dict(re.findall(r'\{View::(\w+), "([\w-]+)"\}', code))
+        for name, source in ("rcResults", "rc-results"), ("rctc", "rctc"):
+            views = re.search(rf"std::vector<View> {name} = \{{(.*?)\}};", code)[1]
+            self.assertEqual(self.page.evaluate("s => Object.keys(SHOWS[s])", source),
+                             [ids[v.strip().removeprefix("View::")] for v in views.split(",")])
 
     def test_copies_and_deletes_profiles(self):
         self.page.click("#add")

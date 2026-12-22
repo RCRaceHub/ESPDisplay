@@ -28,6 +28,19 @@ Chosen from the menu before there is anything to show:
 |---|---|---|
 | ![No race on](../images/live-none.png) | ![No races yet](../images/now-next-none.png) | ![No results yet](../images/last-result-none.png) |
 
+## What each system can show
+
+The menu and the settings offer only the screens the profile's system has the data for. At the moment both have all four, with different details:
+
+| | RC-Results (RC-Timing) | RCTC |
+|---|---|---|
+| **Live race** | Laps, best laps, gaps and time raced | Laps, last laps, gaps and time left. Says when the race is stopped |
+| **Now and next** | Class and round on track, time raced, number of the next race. Between races, the next class and a countdown | Class and round on track and next, time left |
+| **Last result** | Laps, best laps and gaps | Laps, best laps and gaps |
+| **Clock** | Time and date | Time and date |
+
+If you switch a profile to a system that can't show one of its screens, the display skips that screen. The profile keeps it for when you switch back.
+
 ## Menu and WiFi
 
 Tap the screen for the menu.
@@ -62,6 +75,12 @@ The last data stays on screen when a connection drops, with the problem along th
 
 ## Settings page
 
-Opened from a phone or laptop on the same WiFi. This image is a browser screenshot of the real page with example settings.
+Opened from a phone or laptop on the same WiFi. These images are browser screenshots of the real page with example settings.
 
 ![Settings page](../images/settings-page.png)
+
+Under **Screens**, it says what each one shows with the profile's system.
+
+| RC-Results | RCTC |
+|---|---|
+| ![Screens with RC-Results](../images/settings-screens-rc-results.png) | ![Screens with RCTC](../images/settings-screens-rctc.png) |
