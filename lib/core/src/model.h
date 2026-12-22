@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@ struct Row {
   long bestMs = 0;
   int lapsDown = 0;
   long gapMs = -1;  // to the leader; -1 = no time gap
+  int points = -1;  // in qualifying; -1 = not ranked on points
 };
 
 struct RaceLabel {
@@ -38,6 +40,15 @@ struct RaceClock {
   }
 };
 
+// The order of one class, or the drivers in one race.
+struct Table {
+  int race = 0;  // its number in the round, for a race
+  std::string name;
+  std::vector<Row> rows;
+};
+// Shared, not copied, each time the screen takes a snapshot: a big meeting has many drivers.
+using Tables = std::shared_ptr<const std::vector<Table>>;
+
 struct Snapshot {
   std::string event;
   Phase phase = Phase::None;
@@ -47,6 +58,9 @@ struct Snapshot {
   std::vector<Row> live;
   RaceLabel lastRace;
   std::vector<Row> lastResult;
+  Tables qualifying;      // by class; null until known, never empty
+  RaceLabel driversRace;  // the next race to start, for `drivers`
+  std::vector<Row> drivers;
 };
 
 // Fills lapsDown and gapMs from laps and total time, for sources that don't give them.

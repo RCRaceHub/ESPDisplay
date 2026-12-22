@@ -97,6 +97,20 @@ class RaceDay:
     def offline(self):
         return time.monotonic() < self.offline_until
 
+    def coming(self):
+        """The next race to start."""
+        return self.race if self.stage == "COUNTDOWN" else Race(self.number + 1, self.race_seconds)
+
+    def programme(self, finals):
+        """The round's races, for the lists of who is in them."""
+        start = self.number - self.number % len(PROGRAMME) + (RACES_IN_ROUND if finals else 0)
+        return [Race(n, self.race_seconds) for n in range(start, start + RACES_IN_ROUND)]
+
+    def qualified(self):
+        """The qualifying races finished since the programme last started, one for each class."""
+        ran = {r.id for r in self.finished}
+        return [r for r in self.programme(False) if r.id in ran]
+
     def rows(self):
         if self.stage == "COUNTDOWN":
             return self.race.order(-1)

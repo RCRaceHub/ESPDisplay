@@ -51,7 +51,7 @@ The first three are for [**Automatic**](using.md#automatic).
 | Screens | Which to step through, and in what order. Only [the ones the profile's system can show](screens.md#what-each-system-can-show) are listed |
 | Go to the live race while one is on | Untick to keep stepping through your screens |
 | Seconds on each screen | 3 to 600 |
-| Drivers listed | 0 shows as many as fit |
+| Drivers listed | 0 shows as many as fit. **Qualifying** turns a page after this many, and **Next drivers** always lists everyone |
 
 ### The whole display
 

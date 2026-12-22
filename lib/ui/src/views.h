@@ -7,6 +7,8 @@
 #include "menu.h"
 #include "model.h"
 
+constexpr uint32_t kPageMs = 5000;  // on each page of a long list
+
 // Everything needed to draw one frame. The views hold no state, so the same frame can be drawn in
 // horizontal bands: the Cheap Yellow Display has too little memory for a full-screen buffer.
 struct Frame {
@@ -17,6 +19,7 @@ struct Frame {
   std::string status;   // a problem or hint shown along the bottom; empty for none
   int rows = 0;         // rows of a table; 0 = as many as fit
   uint32_t now = 0;     // device millis()
+  uint32_t shownMs = 0;  // how long this view has been up, in all; long lists turn their pages by it
 };
 
 // Draws the part of a w x h screen that starts at line `top` into g.

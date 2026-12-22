@@ -29,6 +29,11 @@ bool parseNowNext(const std::string& json, Races& ids, Snapshot& out) {
   JsonDocument doc;
   if (deserializeJson(doc, json) || !doc.is<JsonObject>()) return false;
   JsonObjectConst cur = doc["currentRace"], next = doc["nextRace"], last = doc["lastCompletedRace"];
+  long event = doc["eventId"] | 0L;
+  if (event > 0) {
+    if (ids.eventId > 0 && event != ids.eventId) out = Snapshot();  // nothing from the last event stays up
+    ids.eventId = event;
+  }
   out.event = str(doc["eventName"]);
   std::string nextStatus = next["status"] | "";
   if (!cur.isNull()) {
@@ -41,6 +46,7 @@ bool parseNowNext(const std::string& json, Races& ids, Snapshot& out) {
   }
   long was = ids.currentId;
   ids.currentId = cur["raceId"] | 0L;
+  ids.nextId = next["raceId"] | 0L;
   ids.lastId = last["raceId"] | 0L;
   out.current = label(cur);
   out.next = label(next);
@@ -114,6 +120,74 @@ bool parseResults(const std::string& json, Snapshot& out) {
     out.lastResult.push_back(r);
   }
   fillGaps(out.lastResult);
+  return true;
+}
+
+// An overall order, on either qualifying board.
+static void addOrder(const std::string& name, JsonArrayConst rows, std::vector<Table>& tables) {
+  int heat = -1;
+  for (JsonObjectConst o : rows) {
+    int h = o["heat"] | 0;  // set when each heat of the class has its own order
+    if (h != heat) {
+      heat = h;
+      tables.push_back({0, h > 0 ? name + ", heat " + std::to_string(h) : name, {}});
+    }
+    Row r;
+    r.pos = o["position"] | 0;
+    r.name = str(o["driverName"]);
+    r.car = str(o["carNumber"]);
+    r.laps = o["lapsCompleted"] | 0;
+    r.bestMs = o["bestLapMs"] | 0L;
+    r.points = o["points"] | -1;
+    tables.back().rows.push_back(r);
+  }
+}
+
+static void keepOrder(JsonObject row) {
+  for (const char* k : {"position", "driverName", "carNumber", "lapsCompleted", "bestLapMs", "points", "heat"})
+    row[k] = true;
+}
+
+static bool setOrder(std::vector<Table>& tables, Snapshot& out) {
+  if (tables.empty()) return false;
+  out.qualifying = std::make_shared<const std::vector<Table>>(std::move(tables));
+  return true;
+}
+
+bool parseLiveQualifying(const std::string& json, Snapshot& out) {
+  JsonDocument filter, doc;
+  filter["roundType"] = filter["className"] = filter["phase"] = true;
+  keepOrder(filter["rows"][0].to<JsonObject>());
+  if (deserializeJson(doc, json, DeserializationOption::Filter(filter))) return false;
+  // It shows practice and finals too, and between heats only the class that has just run.
+  if (std::string(doc["roundType"] | "") != "QUALIFIER" || std::string(doc["phase"] | "") != "LIVE") return false;
+  std::vector<Table> tables;
+  addOrder(str(doc["className"]), doc["rows"], tables);
+  return setOrder(tables, out);
+}
+
+bool parseQualifying(const std::string& json, Snapshot& out) {
+  JsonDocument filter, doc;
+  filter["tables"][0]["className"] = true;
+  keepOrder(filter["tables"][0]["rows"][0].to<JsonObject>());
+  if (deserializeJson(doc, json, DeserializationOption::Filter(filter))) return false;
+  std::vector<Table> tables;
+  for (JsonObjectConst t : doc["tables"].as<JsonArrayConst>()) addOrder(str(t["className"]), t["rows"], tables);
+  return setOrder(tables, out);
+}
+
+bool parseTicker(const std::string& json, Snapshot& out) {
+  JsonDocument filter, doc;
+  filter["nextDrivers"] = true;
+  if (deserializeJson(doc, json, DeserializationOption::Filter(filter)) || !doc["nextDrivers"].is<JsonArray>())
+    return false;
+  out.drivers.clear();
+  for (JsonVariantConst name : doc["nextDrivers"].as<JsonArrayConst>()) {
+    Row r;
+    r.pos = (int)out.drivers.size() + 1;
+    r.name = str(name);
+    out.drivers.push_back(r);
+  }
   return true;
 }
 
