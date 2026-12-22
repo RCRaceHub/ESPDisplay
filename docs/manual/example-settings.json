@@ -3,7 +3,9 @@
   "display": {
     "brightness": 80,
     "upsideDown": false,
-    "invertColours": false
+    "invertColours": false,
+    "analogueClock": false,
+    "twelveHour": false
   },
   "networks": [
     { "ssid": "Track WiFi" },

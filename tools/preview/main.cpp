@@ -74,12 +74,19 @@ static void screens(int w, int h) {
   Snapshot noLaps = rctcRace;
   noLaps.live.clear();
 
+  DisplayOptions options;
+  tm evening = {};  // Monday 21 December, 20:41:20
+  evening.tm_hour = 20;
+  evening.tm_min = 41;
+  evening.tm_sec = 20;
+  evening.tm_mday = 21;
+  evening.tm_mon = 11;
+  evening.tm_wday = 1;
   auto view = [&](const char* name, View v, const Snapshot& s, const char* status = "") {
     Frame f;
     f.view = v;
     f.data = &s;
-    f.time = "20:41";
-    f.date = "Monday 21 December";
+    f.setTime(evening, options);
     f.status = status;
     save(name, w, h, [&](LovyanGFX& g, int top) { drawFrame(g, w, h, top, f); });
   };
@@ -92,6 +99,13 @@ static void screens(int w, int h) {
   view("now-next-waiting", View::NowNext, waiting);
   view("last-result", View::LastResult, racing);
   view("clock", View::Clock, waiting);
+  options.twelveHour = true;
+  view("clock-12-hour", View::Clock, waiting);
+  view("now-next-12-hour", View::NowNext, waiting);
+  options = {};
+  options.analogueClock = true;
+  view("clock-analogue", View::Clock, waiting);
+  options = {};
   view("live-finished", View::Live, rcResults("live-finished.html"));
   view("live-none", View::Live, nothing);
   view("now-next-none", View::NowNext, nothing);

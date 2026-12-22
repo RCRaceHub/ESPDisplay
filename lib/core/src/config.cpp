@@ -112,6 +112,8 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
   c.display.brightness = clamp(display["brightness"] | oldBrightness, 5, 100);
   c.display.upsideDown = display["upsideDown"] | (doc["upsideDown"] | false);
   c.display.invertColours = display["invertColours"] | (doc["invertColours"] | false);
+  c.display.analogueClock = display["analogueClock"] | false;
+  c.display.twelveHour = display["twelveHour"] | false;
   out = c;
   return true;
 }
@@ -123,6 +125,8 @@ std::string configToJson(const Config& c, bool withPasswords) {
   display["brightness"] = c.display.brightness;
   display["upsideDown"] = c.display.upsideDown;
   display["invertColours"] = c.display.invertColours;
+  display["analogueClock"] = c.display.analogueClock;
+  display["twelveHour"] = c.display.twelveHour;
   JsonArray nets = doc["networks"].to<JsonArray>();
   for (auto& n : c.networks) {
     JsonObject o = nets.add<JsonObject>();
