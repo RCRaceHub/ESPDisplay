@@ -107,9 +107,9 @@ class SettingsPageTest(unittest.TestCase):
     def test_offers_only_the_screens_the_source_can_show(self):
         self.page.evaluate("delete SHOWS.rctc['now-next']; c.profiles[0].views = ['live', 'now-next', 'clock']; draw()")
         rows = self.page.locator("#views .row")
-        expect(rows).to_have_count(6)
+        expect(rows).to_have_count(7)
         self.page.select_option("[data-k=source]", "rctc")
-        expect(rows).to_have_count(5)
+        expect(rows).to_have_count(6)
         expect(self.page.locator("#views")).not_to_contain_text("Now and next")
         self.page.locator("#views .row", has_text="2. Clock").get_by_role("button", name="Up").click()
         self.page.locator("#views .row", has_text="2. Live race").get_by_role("button", name="Remove").click()
