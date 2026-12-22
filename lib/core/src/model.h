@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "weather.h"
+
 // What the screen knows about the meeting, whichever source it came from.
 
 enum class Phase { None, Waiting, Grid, Racing, Stopped };
@@ -76,6 +78,7 @@ struct Snapshot {
   std::shared_ptr<const std::vector<ComingRace>> coming;  // in running order; null until known
   std::string notComing;   // what to say when the racer is in none of them
   bool racerFound = false;  // in any list, so the name is right
+  std::shared_ptr<const Weather> weather;  // from the stand, whichever the source; null with no sensor
 };
 
 // Fills lapsDown and gapMs from laps and total time, for sources that don't give them.

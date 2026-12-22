@@ -52,6 +52,12 @@ When you race next, for the name in the [settings](settings.md#the-whole-display
 
 **Qualifying** shows the class on track or up next, or each class in turn when it can't tell which that is. Long lists turn a page every 5 seconds, and in Automatic they carry on from where they stopped.
 
+| Weather | Weather, just switched on |
+|---|---|
+| ![Weather](../images/weather.png) | ![Weather, just switched on](../images/weather-start.png) |
+
+**Weather** needs a [sensor on the stand](sensor.md). The graph starts again each time the display is switched on.
+
 Kept on screen after the race ends:
 
 | Live race, finished |
@@ -68,6 +74,10 @@ Chosen from the menu before there is anything to show:
 |---|---|---|
 | ![No qualifying order yet](../images/qualifying-none.png) | ![No drivers listed yet](../images/next-drivers-none.png) | ![No races listed yet](../images/my-races-none.png) |
 
+| No weather sensor |
+|---|
+| ![No weather sensor](../images/weather-none.png) |
+
 ## What each system can show
 
 The menu and the settings offer only the screens the profile's system has the data for. At the moment both have them all, with different details:
@@ -81,6 +91,7 @@ The menu and the settings offer only the screens the profile's system has the da
 | **Qualifying** | Points, or none if the club ranks by best run, and each driver's best run as laps / time. Updated after each race | Points or laps, and best laps. Live during a heat if the class is ranked on points |
 | **Next drivers** | Who is in the next race, with car numbers. "BumpUp" is a place still to be won in the final below | Who is in the next race, in grid order |
 | **Clock** | Time and date | Time and date |
+| **Weather** | From the stand's own sensor | From the stand's own sensor |
 
 If you switch a profile to a system that can't show one of its screens, the display skips that screen. The profile keeps it for when you switch back.
 

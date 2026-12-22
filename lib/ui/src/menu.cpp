@@ -17,6 +17,7 @@ const char* viewName(View v) {
     case View::NextDrivers: return "Next drivers";
     case View::MyRaces: return "My races";
     case View::Clock: return "Clock";
+    case View::Weather: return "Weather";
   }
   return "";
 }

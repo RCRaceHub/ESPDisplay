@@ -15,6 +15,7 @@
 
 #include "app.h"
 #include "follower.h"
+#include "mock/readings.h"
 #include "text.h"
 
 #define LGFX_USE_V1
@@ -142,6 +143,8 @@ int window(bool* open) {
   std::atomic<bool> running{true};
   std::thread feed(followMeeting, std::cref(running));
 
+  WeatherLog weather = mockWeather(WeatherLog::kHistoryMs, now());
+  const uint32_t started = now();
   uint32_t drawnAt = 0;
   while (*open) {
     lgfx::delay(10);
@@ -162,6 +165,7 @@ int window(bool* open) {
     bool pressed = lcd.getTouch(&x, &y);
     if (!app.touch(pressed, x, y, now()) && now() - drawnAt < 250) continue;
     drawnAt = now();
+    weather.add(mockReading((drawnAt - started) / -3.6e6f), drawnAt);
     Snapshot data;
     std::string text;
     {
@@ -170,6 +174,7 @@ int window(bool* open) {
       data = shared;
       text = status;
     }
+    data.weather = weather.latest(drawnAt);
     app.draw(data, text, now());
   }
   running = false;

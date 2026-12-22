@@ -11,7 +11,7 @@ static const struct {
   const char* id;
 } kViews[] = {{View::Clock, "clock"}, {View::NowNext, "now-next"}, {View::Live, "live"},
               {View::LastResult, "last-result"}, {View::Qualifying, "qualifying"}, {View::NextDrivers, "next-drivers"},
-              {View::MyRaces, "my-races"}};
+              {View::MyRaces, "my-races"}, {View::Weather, "weather"}};
 
 const char* viewId(View v) {
   for (auto& k : kViews)
@@ -21,9 +21,9 @@ const char* viewId(View v) {
 
 std::vector<View>& viewsFrom(Source s) {
   static std::vector<View> rcResults = {View::MyRaces, View::Live, View::NowNext, View::LastResult,
-                                        View::Qualifying, View::NextDrivers, View::Clock};
+                                        View::Qualifying, View::NextDrivers, View::Clock, View::Weather};
   static std::vector<View> rctc = {View::MyRaces, View::Live, View::NowNext, View::LastResult,
-                                   View::Qualifying, View::NextDrivers, View::Clock};
+                                   View::Qualifying, View::NextDrivers, View::Clock, View::Weather};
   return s == Source::Rctc ? rctc : rcResults;
 }
 

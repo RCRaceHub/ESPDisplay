@@ -7,6 +7,7 @@
 #include <iterator>
 
 #include "follower.h"
+#include "mock/readings.h"
 #include "rcresults.h"
 #include "rctc.h"
 #include "views.h"
@@ -165,6 +166,12 @@ static void screens(int w, int h) {
   view("next-drivers", View::NextDrivers, byRounds);
   view("next-drivers-rctc", View::NextDrivers, rctcLists);
   view("next-drivers-none", View::NextDrivers, nothing);
+  Snapshot evening = racing, justOn = racing;
+  evening.weather = mockWeather(WeatherLog::kHistoryMs, 0).latest(0);
+  justOn.weather = mockWeather(WeatherLog::kHistoryMs / 4, 0).latest(0);
+  view("weather", View::Weather, evening);
+  view("weather-start", View::Weather, justOn);
+  view("weather-none", View::Weather, racing);
 
   // The status texts come from src/feed.cpp.
   view("loading", View::Clock, nothing, "Loading Glasgow RC");
