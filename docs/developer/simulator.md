@@ -8,7 +8,9 @@ python dev.py simulate
 
 Click for the menu. The first build takes a few minutes. On Windows it needs [WSL](local-setup.md#extras-for-the-simulator-and-tests), and Windows 11 or an up-to-date Windows 10 to show the window.
 
-It runs the device's own code for reading race data, choosing the screen, drawing and touch. WiFi, memory limits and the real panel can only be tested on a board.
+It runs the device's own code for reading race data, choosing the screen, drawing and touch. WiFi, memory limits, the weather sensor and the real panel can only be tested on a board.
+
+The **Weather** screen has made-up readings.
 
 It starts with three profiles: the mock meeting through RC-Results, the same meeting through RCTC, and the real Glasgow RC page.
 

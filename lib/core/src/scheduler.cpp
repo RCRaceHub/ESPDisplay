@@ -12,6 +12,7 @@ static bool hasData(View v, const Snapshot& s) {
     case View::LastResult: return !s.lastResult.empty();
     case View::Qualifying: return s.qualifying != nullptr;
     case View::NextDrivers: return !s.drivers.empty();
+    case View::Weather: return s.weather != nullptr;
   }
   return false;
 }

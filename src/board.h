@@ -9,6 +9,8 @@
 #include <LovyanGFX.hpp>
 #include <LGFX_AUTODETECT.hpp>
 using Display = LGFX;
+// The CN1 connector, for a sensor.
+constexpr int kSensorSda = 27, kSensorScl = 22;
 #else
 #error "No board chosen: add a BOARD_ flag to the environment in platformio.ini"
 #endif

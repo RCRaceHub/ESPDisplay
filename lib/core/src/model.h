@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "weather.h"
+
 // What the screen knows about the meeting, whichever source it came from.
 
 enum class Phase { None, Waiting, Grid, Racing, Stopped };
@@ -61,6 +63,7 @@ struct Snapshot {
   Tables qualifying;      // by class; null until known, never empty
   RaceLabel driversRace;  // the next race to start, for `drivers`
   std::vector<Row> drivers;
+  std::shared_ptr<const Weather> weather;  // from the stand, whichever the source; null with no sensor
 };
 
 // Fills lapsDown and gapMs from laps and total time, for sources that don't give them.

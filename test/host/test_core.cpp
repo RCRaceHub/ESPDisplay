@@ -371,6 +371,38 @@ static void scheduler() {
   OK(sch.pick(p, s, 3603000) == View::NowNext);
 }
 
+static void weatherLog() {
+  WeatherLog log;
+  OK(!log.latest(0));
+  uint32_t now = 0xFFFFFFFFu - 3600000;  // the clock wraps round an hour in
+  for (int i = 0; i <= 4 * 360; i++, now += 10000) log.add({(float)i, 50, 1000}, now);
+  now -= 10000;
+  auto w = log.latest(now);
+  EQ(w->now.celsius, 1440.f);
+  EQ(w->temperatures.back().celsius, 1440.f);
+  EQ(w->temperatures.size(), 37u);  // three hours, five minutes apart
+  EQ(now - w->temperatures.front().at, WeatherLog::kHistoryMs);
+
+  OK(log.latest(now + 30000));  // a reading or two may fail
+  OK(!log.latest(now + 31000));
+  OK(!log.latest(now));  // not again when the clock comes back round to it
+  log.add({7, 50, 1000}, now + 3600000);  // plugged back in
+  w = log.latest(now + 3600000);
+  EQ(w->now.celsius, 7.f);
+  EQ(w->temperatures.size(), 26u);  // the two hours before it was unplugged, and now
+
+  // Automatic skips the screen without a sensor.
+  Profile p;
+  p.views = {View::Weather, View::Clock};
+  Snapshot s;
+  Scheduler sch;
+  sch.reset(0);
+  OK(sch.pick(p, s, 0) == View::Clock);
+  s.weather = w;
+  sch.reset(0);
+  OK(sch.pick(p, s, 0) == View::Weather);
+}
+
 // Takes a screen away from a source while it is in scope.
 struct Without {
   std::vector<View>& views;
@@ -384,7 +416,7 @@ struct Without {
 static void screensPerSource() {
   using Views = std::vector<View>;
   for (Source s : {Source::RcResults, Source::Rctc})
-    for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult, View::Qualifying, View::NextDrivers}) OK(canShow(s, v));
+    for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult, View::Qualifying, View::NextDrivers, View::Weather}) OK(canShow(s, v));
 
   Config c = defaultConfig();
   c.profiles[0].views = c.profiles[1].views = {View::LastResult, View::NowNext, View::Clock};
@@ -710,6 +742,7 @@ int main() {
   config();
   exampleSettings();
   scheduler();
+  weatherLog();
   screensPerSource();
   followRcResults();
   followRcResultsLists();

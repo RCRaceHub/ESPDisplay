@@ -79,15 +79,16 @@ struct Device {
   }
 };
 
-// Middles of the tiles: on the menu, and on the Display page, which both have four rows.
-constexpr int kLeft = 80, kRight = 240, kView1 = 58, kView2 = 109, kView3 = 160, kView4 = 211;
+// Middles of the tiles: on the menu, which has five rows, and on the Display page, which has four.
+constexpr int kLeft = 80, kRight = 240, kView1 = 54, kView2 = 95, kView3 = 136, kView4 = 177, kView5 = 218;
+constexpr int kRow1 = 58, kRow2 = 109, kRow3 = 160;
 // Middles of the rows of the Settings list, and of the tiles on its Screens page.
 constexpr int kProfile = 54, kScreens = 95, kDisplay = 136, kWifi = 177, kBack = 218;
-constexpr int kTile1 = 54, kTile2 = 95, kTile3 = 136, kTile4 = 177, kTile5 = 218;
+constexpr int kTile1 = 49, kTile2 = 83, kTile3 = 117, kTile4 = 151, kTile5 = 185, kTile6 = 219;
 
 static void openSettings(Device& d, int row) {
   d.tap(160, 120);
-  d.tap(kRight, kView4);
+  d.tap(kLeft, kView5);
   d.tap(160, row);
 }
 
@@ -100,7 +101,7 @@ static void views() {
   d.tap(300, 10);  // Close
   OK(d.screen() == live);
 
-  const int tiles[][2] = {{kRight, kView1}, {kLeft, kView2}, {kRight, kView2}, {kLeft, kView3}, {kRight, kView3}};
+  const int tiles[][2] = {{kRight, kView1}, {kLeft, kView2}, {kRight, kView2}, {kLeft, kView3}, {kRight, kView3}, {kLeft, kView4}};
   std::string before = live;
   for (auto& t : tiles) {
     d.tap(160, 120);
@@ -113,7 +114,7 @@ static void views() {
   }
   d.tap(160, 120);
   OK(d.screen() != menu);  // the chosen one is marked instead of Automatic
-  d.tap(kLeft, kView4);
+  d.tap(kRight, kView4);
   OK(d.screen() == live);
 
   d.tap(160, 120);
@@ -127,7 +128,7 @@ static void settings() {
   Device d;
   d.tap(160, 120);
   const std::string menu = d.screen();
-  d.tap(kRight, kView4);
+  d.tap(kLeft, kView5);
   const std::string settings = d.screen();
   OK(settings != menu);
   d.tap(160, kBack);
@@ -167,22 +168,22 @@ static void screenSettings() {
   int saves = d.saves;
   d.tap(kRight, kTile3);  // the only one left stays
   OK(p().views == std::vector<View>{View::Clock} && d.saves == saves);
-  d.tap(kLeft, kTile4);
+  d.tap(kRight, kTile4);
   OK(!p().followRace);
   for (int want : {15, 20, 30, 60, 5}) {
-    d.tap(kRight, kTile4);
+    d.tap(kLeft, kTile5);
     OK(p().dwellSec == want);
   }
   for (int want : {3, 4, 5, 6, 0}) {
-    d.tap(kLeft, kTile5);
+    d.tap(kRight, kTile5);
     OK(p().rows == want);
   }
   OK(d.config.profiles[1].followRace);  // the other profile is left alone
   d.now += 15000;
-  d.tap(kRight, kTile5);  // Back, as each tap starts the 20 seconds again
+  d.tap(kLeft, kTile6);  // Back, as each tap starts the 20 seconds again
   d.now += 15000;
   d.tap(160, kDisplay);
-  d.tap(kRight, kView1);
+  d.tap(kRight, kRow1);
   OK(d.config.display.brightness == 90);
 }
 
@@ -200,7 +201,7 @@ static void screensPerSource() {
   OK(names(Page::Views) == "Live race |Now and next |Clock |Automatic |Settings |");
   OK(names(Page::Screens).find("Live race Off|Now and next 1|Clock 2|Go to live") == 0);
   d.tap(160, 120);
-  d.tap(kLeft, kView2);  // the third tile is now the clock
+  d.tap(kLeft, 134);  // of three rows; the third tile is now the clock
   const std::string clock = d.screen();
   Config c = d.config;
   OK(applyChange(c, {"", Action::ToggleView, (int)View::Clock}));
@@ -272,35 +273,60 @@ static void pages() {
   OK(h.screen() == heat1);
 }
 
+static void weather() {
+  Device d;
+  d.tap(160, 120);
+  d.tap(kLeft, kView4);
+  const std::string none = d.screen();
+  WeatherLog log;
+  auto after = [&](uint32_t ms, float celsius) {
+    d.now += ms;
+    log.add({celsius, 60, 1000}, d.now);
+    d.data.weather = log.latest(d.now);
+    return d.screen();
+  };
+  const std::string first = after(0, 14);
+  OK(first != none);
+  OK(after(0, -10.5f) != first);  // the longest it has to fit
+  for (int i = 0; i < 12; i++) after(WeatherLog::kEveryMs, 14 + i);
+  const std::string hour = d.screen();
+  d.now += 1000;
+  d.data.weather = log.latest(d.now);
+  OK(d.screen() == hour);
+  OK(after(WeatherLog::kEveryMs, 20) != hour);
+  d.data.weather = log.latest(d.now + 60000);
+  OK(d.screen() == none);
+}
+
 static void displaySettings() {
   Device d;
   openSettings(d, kDisplay);
   d.config.display.brightness = 85;
   d.app.setConfig(d.config, d.now);
   for (int want : {90, 100, 100}) {
-    d.tap(kRight, kView1);
+    d.tap(kRight, kRow1);
     OK(d.config.display.brightness == want);
   }
   OK(d.saves == 2);
   for (int want : {90, 80, 70, 60, 50, 40, 30, 20, 10, 5, 5}) {
-    d.tap(kLeft, kView1);
+    d.tap(kLeft, kRow1);
     OK(d.config.display.brightness == want);
   }
-  d.tap(kRight, kView1);
+  d.tap(kRight, kRow1);
   OK(d.config.display.brightness == 10);
-  d.tap(kLeft, kView2);
+  d.tap(kLeft, kRow2);
   OK(d.config.display.upsideDown);
-  d.tap(kRight, kView2);
+  d.tap(kRight, kRow2);
   OK(d.config.display.invertColours);
 
   const std::string shown = d.screen();
   d.canSave = false;
-  d.tap(kLeft, kView2);
+  d.tap(kLeft, kRow2);
   OK(d.config.display.upsideDown);
   OK(d.screen() != shown);  // says it could not be saved
   d.canSave = true;
-  d.tap(kRight, kView2);
-  d.tap(kRight, kView2);
+  d.tap(kRight, kRow2);
+  d.tap(kRight, kRow2);
   OK(d.screen() == shown);
 }
 
@@ -323,7 +349,7 @@ static void clockStyles() {
   Device d;
   auto choose = [&](int x) {
     openSettings(d, kDisplay);
-    d.tap(x, kView3);
+    d.tap(x, kRow3);
     d.tap(300, 10);  // Close
     return d.screen();
   };
@@ -358,20 +384,23 @@ static void clockStyles() {
 
 static void clumsyTaps() {
   Device d;
-  constexpr int kBoth = 195;  // on Settings in the menu, and on WiFi setup in Settings
+  constexpr int kBoth = kView5;  // on Settings in the menu, and on Back in Settings
   const std::string live = d.screen();
   d.tap(160, 120);
   const std::string menu = d.screen();
   OK(!d.press(kRight, kView3));  // a bounce chooses nothing
   OK(d.screen() == menu);
-  d.tap(kRight, kBoth);
+  d.tap(kLeft, kBoth);
   const std::string settings = d.screen();
-  OK(!d.press(kRight, kBoth));
+  OK(!d.press(kLeft, kBoth));
+  OK(d.screen() == settings);
+  d.tap(kLeft, kBoth);
+  OK(d.screen() == menu);
+  d.tap(kLeft, kBoth);
+  OK(!d.press(kLeft, kWifi));  // which would restart the display
   OK(d.wifiSetups == 0 && d.screen() == settings);
-  d.tap(kRight, kBoth);
-  OK(d.wifiSetups == 1);
+  d.tap(kLeft, kBoth);
 
-  d.tap(160, 120);
   d.now += 500;
   OK(d.press(kRight, kView3, 2000));  // a long press counts once
   OK(d.screen() != live && d.screen() != menu);
@@ -385,7 +414,7 @@ static void clumsyTaps() {
   d.tap(330, kView3);
   OK(d.screen() == clock);
   d.tap(160, 120);
-  d.tap(330, 250);
+  d.tap(-10, 250);
   OK(d.screen() == settings);
 }
 
@@ -409,6 +438,7 @@ int main() {
   screenSettings();
   screensPerSource();
   pages();
+  weather();
   displaySettings();
   clockStyles();
   clumsyTaps();
