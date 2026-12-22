@@ -17,13 +17,22 @@ CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core
 CORE = $(wildcard lib/core/src/*.cpp)
 
 .PHONY: test
-test: build/test_core
+test: build/test_core build/test_sensor
 	./build/test_core
+	./build/test_sensor
 	python3 -m unittest discover -s test/mock
 
 build/test_core: $(LIBS_CHANGED) test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DFIXTURES='"test/host/fixtures"' -o $@ test/host/test_core.cpp $(CORE)
+
+# The device's own sensor code and the maker's driver, with a pretend sensor on a pretend bus.
+BME280 = build/libs/$(filter BME280_SensorAPI-%,$(LIBS))
+build/test_sensor: $(LIBS_CHANGED) test/host/test_sensor.cpp $(wildcard test/host/fake/* src/sensor.*) lib/core/src/weather.h
+	@mkdir -p build
+	$(CC) -O1 -g -c $(BME280)/bme280.c -o build/bme280.o
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -Itest/host/fake -Isrc -isystem $(BME280) -o $@ \
+		test/host/test_sensor.cpp src/sensor.cpp build/bme280.o
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \

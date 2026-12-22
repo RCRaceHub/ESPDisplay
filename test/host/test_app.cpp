@@ -339,6 +339,10 @@ static void clumsyTaps() {
   OK(d.screen() == settings);
   d.tap(kLeft, kBoth);
   OK(d.screen() == menu);
+  d.tap(kLeft, kBoth);
+  OK(!d.press(kLeft, kWifi));  // which would restart the display
+  OK(d.wifiSetups == 0 && d.screen() == settings);
+  d.tap(kLeft, kBoth);
 
   d.now += 500;
   OK(d.press(kRight, kView3, 2000));  // a long press counts once

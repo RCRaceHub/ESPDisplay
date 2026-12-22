@@ -39,4 +39,4 @@ Tap the screen, then **Weather**. To have it come up by itself, [add it to **Aut
 
 - Check the four wires against the table. Swapped SDA and SCL is the usual mistake, and does no harm.
 - Check it's a BME280 and not a BMP280.
-- You can plug it back in without restarting. The screen finds it within 10 seconds.
+- You can plug it back in without restarting. The screen finds it within 10 seconds. When unplugged, the last reading stays for up to 30 seconds.

@@ -29,7 +29,7 @@ class WeatherLog {
 
   void add(const Reading& r, uint32_t now);
   // Null when there has been no reading lately, such as with no sensor fitted.
-  std::shared_ptr<const Weather> latest(uint32_t now) const;
+  std::shared_ptr<const Weather> latest(uint32_t now);
 
  private:
   std::vector<Weather::Point> kept_;

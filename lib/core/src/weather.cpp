@@ -10,6 +10,7 @@ void WeatherLog::add(const Reading& r, uint32_t now) {
   latest_ = w;
 }
 
-std::shared_ptr<const Weather> WeatherLog::latest(uint32_t now) const {
-  return latest_ && now - latest_->temperatures.back().at <= kStaleMs ? latest_ : nullptr;
+std::shared_ptr<const Weather> WeatherLog::latest(uint32_t now) {
+  if (latest_ && now - latest_->temperatures.back().at > kStaleMs) latest_ = nullptr;
+  return latest_;
 }

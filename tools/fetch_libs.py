@@ -21,7 +21,7 @@ def main():
     for line in ini["env"]["lib_deps"].split():
         url, version = line.rsplit("#", 1)
         name = url.rsplit("/", 1)[1].removesuffix(".git")
-        if name in ("WiFiManager", "BME280_SensorAPI"):  # only for the device
+        if name == "WiFiManager":  # only for the device
             continue
         folder = LIBS / f"{name}-{version}"
         if not folder.exists():

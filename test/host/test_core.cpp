@@ -378,6 +378,7 @@ static void weatherLog() {
 
   OK(log.latest(now + 30000));  // a reading or two may fail
   OK(!log.latest(now + 31000));
+  OK(!log.latest(now));  // not again when the clock comes back round to it
   log.add({7, 50, 1000}, now + 3600000);  // plugged back in
   w = log.latest(now + 3600000);
   EQ(w->now.celsius, 7.f);

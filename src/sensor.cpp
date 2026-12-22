@@ -43,6 +43,13 @@ bool readAt(uint8_t address, Reading& out) {
       bme280_set_sensor_mode(BME280_POWERMODE_FORCED, &dev) != BME280_OK)
     return false;
   wait(us, nullptr);
+  // Until it has finished, its registers hold values that would pass for a real reading.
+  uint8_t status = BME280_STATUS_MEAS_DONE;  // despite the name, set while measuring
+  for (int tries = 0; status & BME280_STATUS_MEAS_DONE; tries++) {
+    if (tries == 5) return false;
+    if (tries > 0) wait(1000, nullptr);
+    if (bme280_get_regs(BME280_REG_STATUS, &status, 1, &dev) != BME280_OK) return false;
+  }
   if (bme280_get_sensor_data(BME280_ALL, &data, &dev) != BME280_OK) return false;
   out.celsius = data.temperature;
   out.humidity = data.humidity;
@@ -54,7 +61,10 @@ bool readAt(uint8_t address, Reading& out) {
 
 namespace sensor {
 
-void begin(int sda, int scl) { Wire.begin(sda, scl); }
+void begin(int sda, int scl) {
+  Wire.begin(sda, scl);
+  Wire.setTimeOut(10);  // so a shorted wire doesn't hold up the screen and touch
+}
 
 bool read(Reading& out) {
   return readAt(BME280_I2C_ADDR_PRIM, out) || readAt(BME280_I2C_ADDR_SEC, out);  // boards differ
