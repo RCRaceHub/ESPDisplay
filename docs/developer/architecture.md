@@ -5,7 +5,7 @@ lib/core          reading RC-Results and RCTC, settings, choosing the screen; no
   follower        what to fetch and when, for one profile
   rcresults, rctc turn pages and JSON into a Snapshot (model.h)
 lib/ui            drawing (views), the menu's choices (menu) and touch (app), scaled to any screen size
-src               the device: panel, WiFi, fetching, storage, settings page
+src               the device: panel, WiFi, fetching, storage, settings page, weather sensor
 tools/simulator   the same lib/core and lib/ui in a window
 tools/mock        the mock race day
 tools/preview     draws the pictures in the manual
@@ -21,6 +21,7 @@ RC-Results is read as web pages. Every parser returns false when a page no longe
 ## Adding to it
 
 - **A screen:** add it to `View` in `config.h`, draw it in `views.cpp`, name it in `menu.cpp` and `src/page.h`, and say when it has data in `scheduler.cpp`. If it needs requests of its own, make them in `Follower` only when `need` has the view. Add it to the list of each source that has the data for it, in `viewsFrom` in `config.cpp` and `SHOWS` in `src/page.h`.
+- **Something the stand measures:** the weather is the example. `src/sensor` reads it, `WeatherLog` in `lib/core` keeps its history, and `src/main.cpp` puts it in the `Snapshot`.
 - **A setting:** add it to `config.h`, read and write it in `config.cpp`, then add it to `docs/manual/example-settings.json`, [The settings file](../manual/settings-file.md) and `src/page.h`. If it needs no typing, add it to `lib/ui/src/menu.cpp` too.
 - **A source:** turn its data into a `Snapshot` and add it to `Follower`.
-- **A board:** define `Display` for it in `src/board.h` and add an environment to `platformio.ini`. The layouts scale to its size.
+- **A board:** define `Display` for it in `src/board.h` with the pins for a sensor, and add an environment to `platformio.ini`. The layouts scale to its size.

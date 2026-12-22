@@ -7,6 +7,7 @@
 #include "app.h"
 #include "board.h"
 #include "feed.h"
+#include "sensor.h"
 #include "store.h"
 #include "web.h"
 
@@ -16,6 +17,7 @@ static const char* const kUkTime = "GMT0BST,M3.5.0/1,M10.5.0";
 
 static Display lcd;
 static Config config;
+static WeatherLog weather;
 
 static std::string address() { return std::string("http://") + WiFi.localIP().toString().c_str(); }
 static void applyDisplaySettings() {
@@ -73,6 +75,7 @@ void setup() {
   store::begin();
   config = store::load();
   lcd.init();
+  sensor::begin(kSensorSda, kSensorScl);
   if (lcd.getBoard() == lgfx::board_t::board_unknown) log_e("Screen not recognised");
   applyDisplaySettings();
   if (!app.begin()) log_e("No memory for the screen buffer");
@@ -86,18 +89,28 @@ void setup() {
   app.welcome(millis());
 }
 
+static void readSensor(uint32_t now) {
+  static uint32_t readAt = now - 10000;
+  if (now - readAt < 10000) return;
+  readAt = now;
+  Reading r;
+  if (sensor::read(r)) weather.add(r, now);
+}
+
 void loop() {
   static uint32_t drawnAt = 0;
   static Snapshot data;
   static std::string status;
   web::handle();
   uint32_t now = millis();
+  readSensor(now);
   int32_t x = 0, y = 0;
   bool pressed = lcd.getTouch(&x, &y);
   if (app.touch(pressed, x, y, now) || now - drawnAt >= 250) {
     drawnAt = now;
     feed::need(app.needed());
     feed::get(data, status);
+    data.weather = weather.latest(now);
     app.draw(data, status, millis());  // later than `now` when a tap has just saved a setting
   }
   delay(5);

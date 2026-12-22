@@ -13,7 +13,7 @@ $(shell echo '$(LIBS)' | cmp -s - $(LIBS_CHANGED) || echo '$(LIBS)' > $(LIBS_CHA
 JSON = build/libs/$(filter ArduinoJson-%,$(LIBS))/src
 LGFX_NAME = $(filter LovyanGFX-%,$(LIBS))
 LGFX = build/libs/$(LGFX_NAME)/src
-CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core/src -Ilib/ui/src -isystem $(JSON)
+CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core/src -Ilib/ui/src -Itools -isystem $(JSON)
 CORE = $(wildcard lib/core/src/*.cpp)
 
 .PHONY: test
@@ -48,7 +48,7 @@ build/$(LGFX_NAME)/%.cpp.o: $(LGFX)/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -std=gnu++17 -O1 -w $(LGFX_FLAGS) -c $< -o $@
 
-build/preview_views: $(LIBS_CHANGED) tools/preview/main.cpp $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
+build/preview_views: $(LIBS_CHANGED) tools/preview/main.cpp tools/mock/readings.h $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ tools/preview/main.cpp \
 		lib/ui/src/views.cpp lib/ui/src/menu.cpp $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
@@ -70,6 +70,6 @@ simulate: build/simulator
 check-sources: build/simulator
 	python3 tools/simulator/run.py --check
 
-build/simulator: $(LIBS_CHANGED) tools/simulator/main.cpp $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+build/simulator: $(LIBS_CHANGED) tools/simulator/main.cpp tools/mock/readings.h $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -o $@ tools/simulator/main.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
 		$(LGFX_OBJ) $(shell sdl2-config --libs) -lcurl -lpthread

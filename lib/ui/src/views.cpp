@@ -1,13 +1,15 @@
 #include "views.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <cstring>
 
 #include "text.h"
 
 namespace {
 
 constexpr uint32_t kBack = 0x0B0E13u, kPanel = 0x1A2029u, kText = 0xF2F4F7u, kDim = 0x9AA5B4u;
-constexpr uint32_t kGreen = 0x27C267u, kAmber = 0xF5A623u, kRed = 0xE5484Du, kBlue = 0x3E7BFAu;
+constexpr uint32_t kGreen = 0x27C267u, kAmber = 0xF5A623u, kRed = 0xE5484Du, kBlue = 0x3E7BFAu, kLine = 0x39424Fu;
 
 // Draws in screen coordinates, shifted into the current band. `u` is 1 on a 240-line screen.
 class Canvas {
@@ -18,6 +20,15 @@ class Canvas {
 
   void box(int x, int y, int bw, int bh, uint32_t colour, int radius = 0) {
     if (bw > 0 && bh > 0) g.fillRoundRect(x, y - top_, bw, bh, radius, g.color888(colour >> 16, colour >> 8, colour));
+  }
+
+  void ring(int x, int y, int r, uint32_t colour) {
+    g.drawCircle(x, y - top_, r, g.color888(colour >> 16, colour >> 8, colour));
+  }
+
+  void line(int x0, int y0, int x1, int y1, uint32_t colour) {
+    for (int i = 0; i < px(2); i++)
+      g.drawLine(x0, y0 - top_ + i, x1, y1 - top_ + i, g.color888(colour >> 16, colour >> 8, colour));
   }
 
   // `size` is the height of a capital letter at 240 lines. Text wider than `maxW` is cut with "..".
@@ -171,7 +182,7 @@ void nowNextView(Canvas& c, const Frame& f, int top, int bottom) {
   if (s.clock.known && (s.clock.direction != 0 || racing))
     c.text(formatClock(s.clock.at(f.now)), c.w - c.px(10), top + c.px(20), 24, kText, middle_right);
   raceBlock(c, first, top + c.px(50), 20);
-  c.box(c.px(12), top + half, c.w - c.px(24), std::max(1, c.px(1)), 0x39424Fu);
+  c.box(c.px(12), top + half, c.w - c.px(24), std::max(1, c.px(1)), kLine);
   if (racing && !s.next.empty()) {
     c.text("NEXT", c.px(12), top + half + c.px(18), 11, kBlue);
     raceBlock(c, s.next, top + half + c.px(46), 18);
@@ -300,6 +311,78 @@ void nextDriversView(Canvas& c, const Frame& f, int top, int bottom) {
   }
 }
 
+std::string number(float v, int decimals) {
+  char b[16];
+  snprintf(b, sizeof b, "%.*f", decimals, v);
+  return strcmp(b, "-0.0") == 0 ? "0.0" : b;
+}
+
+// "17:41" at 20:41.
+std::string hoursBefore(const std::string& time, int hours) {
+  int h, m;
+  if (sscanf(time.c_str(), "%d:%d", &h, &m) != 2) return std::to_string(hours) + " hours ago";
+  char b[16];
+  snprintf(b, sizeof b, "%02d:%02d", (h + 24 - hours) % 24, m);
+  return b;
+}
+
+void temperatureGraph(Canvas& c, const Frame& f, int top, int bottom) {
+  const auto& points = f.data->weather->temperatures;
+  c.box(c.px(6), top, c.w - c.px(12), bottom - top, kPanel, c.px(5));
+  c.text("Temperature, last 3 hours", c.px(14), top + c.px(12), 10, kDim);
+  auto cooler = [](const Weather::Point& a, const Weather::Point& b) { return a.celsius < b.celsius; };
+  auto ends = std::minmax_element(points.begin(), points.end(), cooler);
+  float low = ends.first->celsius, high = ends.second->celsius;
+  if (high - low < 1) {  // so a steady temperature looks steady
+    low = (low + high) / 2 - 0.5f;
+    high = low + 1;
+  }
+  const int left = c.px(50), right = c.w - c.px(16), y0 = top + c.px(32), y1 = bottom - c.px(26);
+  auto xOf = [&](const Weather::Point& p) {
+    float ago = std::min(1.f, (float)(f.now - p.at) / WeatherLog::kHistoryMs);
+    return right - (int)((right - left) * ago);
+  };
+  auto yOf = [&](float v) { return y1 - (int)((y1 - y0) * (v - low) / (high - low) + 0.5f); };
+  for (float v : {low, high}) {
+    c.text(number(v, 1), left - c.px(6), yOf(v), 10, kDim, middle_right);
+    c.box(left, yOf(v), right - left, std::max(1, c.px(1)), kLine);
+  }
+  for (size_t i = 1; i < points.size(); i++) {
+    const auto &a = points[i - 1], &b = points[i];
+    if (b.at - a.at > 2 * WeatherLog::kEveryMs) continue;  // the sensor was off
+    c.line(xOf(a), yOf(a.celsius), xOf(b), yOf(b.celsius), kGreen);
+  }
+  int dot = c.px(6);
+  c.box(xOf(points.back()) - dot / 2, yOf(points.back().celsius) - dot / 2, dot, dot, kText, dot / 2);
+  c.text(hoursBefore(f.time, 3), left, bottom - c.px(11), 9, kDim);
+  c.text("Now", right, bottom - c.px(11), 9, kDim, middle_right);
+}
+
+void weatherView(Canvas& c, const Frame& f, int top, int bottom) {
+  if (!f.data->weather) {
+    int mid = (top + bottom) / 2;
+    c.text("No sensor found", c.w / 2, mid - c.px(12), 16, kText, middle_center);
+    c.text("Check its lead to the board", c.w / 2, mid + c.px(14), 11, kDim, middle_center);
+    return;
+  }
+  const Reading& r = f.data->weather->now;
+  c.text("WEATHER", c.px(8), top + c.px(13), 11, kGreen);
+  std::string t = number(r.celsius, 1);
+  int mid = top + c.px(50), x = c.px(10);
+  x += c.text(t, x, mid, c.fit(t, 42, c.px(112)), kText) + c.px(6);
+  // The built-in fonts have no degree sign, so it is drawn.
+  int ring = c.px(3);
+  c.ring(x + ring, mid - c.px(18), ring, kDim);
+  c.text("C", x + 2 * ring + c.px(3), mid - c.px(12), 19, kDim);
+  const std::string humidity = number(r.humidity, 0) + "%", pressure = number(r.hPa, 0) + " hPa";
+  int right = c.w - c.px(10), labels = right - c.width(pressure, 14) - c.px(6);
+  c.text(humidity, right, top + c.px(37), 14, kText, middle_right);
+  c.text("Humidity", labels, top + c.px(37), 10, kDim, middle_right);
+  c.text(pressure, right, top + c.px(63), 14, kText, middle_right);
+  c.text("Pressure", labels, top + c.px(63), 10, kDim, middle_right);
+  temperatureGraph(c, f, top + c.px(84), bottom - c.px(6));
+}
+
 int menuTop(int h) { return h * 34 / 240; }
 int menuRows(const Menu& m) { return std::max<int>(1, (m.items.size() + m.columns - 1) / m.columns); }
 
@@ -323,6 +406,7 @@ void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
     case View::LastResult: resultView(c, f, y, bottom); break;
     case View::Qualifying: qualifyingView(c, f, y, bottom); break;
     case View::NextDrivers: nextDriversView(c, f, y, bottom); break;
+    case View::Weather: weatherView(c, f, y, bottom); break;
   }
 }
 
