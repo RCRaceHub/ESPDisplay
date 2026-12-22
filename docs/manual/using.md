@@ -8,7 +8,7 @@ Tap anywhere for the menu, then tap what you want to see.
 |---|---|
 | **Live race**, **Now and next**, **Last result**, **Clock** | Shows that screen and stays on it, even when a race starts |
 | **Automatic** | Picks the screen for you, as below. This is how it starts each time it is switched on |
-| **Settings** | Switch profile, [set up another WiFi network](getting-started.md#2-connect-it-to-wifi), or see the settings page's address |
+| **Settings** | Switch profile, change the screens or brightness, set up WiFi, or see the settings page's address. See [Settings](settings.md) |
 
 The current choice is blue. Tap **Close** to leave the menu without changing anything; it closes by itself after 20 seconds.
 

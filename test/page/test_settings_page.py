@@ -22,8 +22,7 @@ from race_day import RaceDay  # noqa: E402
 
 def profile(**values):
     return {"name": "Club", "source": "rc-results", "venueId": 1057, "meetingId": 0, "siteUrl": "", "rctcUrl": "",
-            "eventId": 0, "views": ["now-next", "clock"], "followRace": True, "dwellSec": 10, "rows": 0,
-            "brightness": 80, **values}
+            "eventId": 0, "views": ["now-next", "clock"], "followRace": True, "dwellSec": 10, "rows": 0, **values}
 
 
 class SettingsPageTest(unittest.TestCase):
@@ -42,7 +41,8 @@ class SettingsPageTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.file = Path(folder.name) / "settings.json"
         self.file.write_text(json.dumps({
-            "active": 0, "invertColours": False, "upsideDown": False,
+            "version": 2, "active": 0,
+            "display": {"brightness": 80, "upsideDown": False, "invertColours": False},
             "networks": [{"ssid": "Track", "password": "secret"}],
             "profiles": [profile(), profile(name="<b>RCTC</b>", source="rctc", rctcUrl="http://10.0.0.2:8080")]}))
         web = server.serve(0, RaceDay(), self.file, "127.0.0.1")
@@ -80,7 +80,7 @@ class SettingsPageTest(unittest.TestCase):
         self.page.click("#addnet")
         saved = self.save()
         self.assertEqual(saved["profiles"][0]["name"], "Glasgow")
-        self.assertTrue(saved["invertColours"])
+        self.assertTrue(saved["display"]["invertColours"])
         self.assertEqual(saved["networks"][1], {"ssid": "Phone", "password": "hotspot"})
         self.assertNotIn("password", saved["networks"][0])  # the page is never told saved passwords
 
@@ -117,6 +117,41 @@ class SettingsPageTest(unittest.TestCase):
         expect(self.page.locator("#nets")).to_contain_text("Track")
         self.page.set_input_files("#file", {"name": "x.json", "mimeType": "application/json", "buffer": b"nope"})
         expect(self.page.locator("#msg")).to_have_text("That isn't a settings file")
+
+    def load(self, settings):
+        self.page.set_input_files("#file", {"name": "s.json", "mimeType": "application/json",
+                                            "buffer": json.dumps(settings).encode()})
+        expect(self.page.locator("#msg")).to_have_text("Loaded. Press Save to use it.")
+
+    def test_the_documented_example_loads_unchanged(self):
+        example = json.loads((ROOT / "docs/manual/example-settings.json").read_text())
+        self.load(example)
+        self.assertEqual({**self.save(), "networks": []}, {**example, "networks": []})
+
+    def test_loads_a_file_from_before_the_settings_had_a_version(self):
+        self.load({"active": 1, "invertColours": True, "profiles": [profile(brightness=20), profile(name="B", brightness=45)]})
+        expect(self.page.locator("[data-g=brightness]")).to_have_value("45")
+        saved = self.save()
+        self.assertEqual(saved["display"], {"brightness": 45, "upsideDown": False, "invertColours": True})
+        self.assertEqual(saved["profiles"][1], profile(name="B"))
+
+    def test_loads_a_file_with_gaps_and_a_new_password(self):
+        self.load({"networks": [{"ssid": "Track", "password": "new"}, {"ssid": "Phone", "password": "hotspot"}],
+                   "profiles": [{"name": "Short", "views": None}]})
+        saved = self.save()
+        self.assertEqual(saved["profiles"][0]["views"], ["now-next", "last-result", "clock"])
+        self.assertEqual(saved["networks"], [{"ssid": "Track", "password": "new"}, {"ssid": "Phone", "password": "hotspot"}])
+
+    def test_warns_when_the_display_has_changed_the_settings(self):
+        self.page.fill("[data-k=name]", "Mine")
+        changed = json.loads(self.file.read_text())
+        changed["display"]["brightness"] = 30
+        self.file.write_text(json.dumps(changed))
+        self.page.click("#save")
+        expect(self.page.locator("#msg")).to_contain_text("were changed on the display")
+        self.assertEqual(json.loads(self.file.read_text()), changed)
+        saved = self.save()
+        self.assertEqual((saved["profiles"][0]["name"], saved["display"]["brightness"]), ("Mine", 80))
 
 
 if __name__ == "__main__":

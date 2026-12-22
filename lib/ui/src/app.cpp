@@ -34,34 +34,36 @@ void App::setConfig(const Config& c, uint32_t now) {
 }
 
 Menu App::menu() const {
-  if (page_ == Page::Views) return viewMenu(scheduler_);
-  return settingsMenu(hooks_.address(), hooks_.network(), config_);
+  Menu m = makeMenu(page_, config_, scheduler_, hooks_.address(), hooks_.network());
+  if (notSaved_) m.title = "Could not save that change";
+  return m;
 }
 
 void App::open(Page page, uint32_t now) {
   page_ = page;
   openedAt_ = now;
+  notSaved_ = false;
 }
 
-void App::chooseView(int item, uint32_t now) {
-  int views = menuViews().size();
-  if (item == views + 1) return open(Page::Settings, now);
-  page_ = Page::None;
-  if (item == views) scheduler_.automatic(now);
-  else if (item >= 0) scheduler_.choose(menuViews()[item]);
-}
-
-void App::chooseSetting(int item, uint32_t now) {
-  int profiles = config_.profiles.size();
-  if (item == profiles + 1) return open(Page::Views, now);
-  page_ = Page::None;
-  if (item == profiles) {
-    hooks_.setupWifi();
-  } else if (item >= 0) {
-    Config c = config_;
-    c.active = item;
-    hooks_.useConfig(c);
+void App::choose(const MenuItem& item, uint32_t now) {
+  switch (item.action) {
+    case Action::Open: return open((Page)item.arg, now);
+    case Action::ShowView:
+      scheduler_.choose((View)item.arg);
+      return open(Page::None, now);
+    case Action::Automatic:
+      scheduler_.automatic(now);
+      return open(Page::None, now);
+    case Action::SetUpWifi:
+      open(Page::None, now);
+      return hooks_.setupWifi();
+    default: break;
   }
+  // The rest change the settings. The menu stays open to show the new value, except for a new profile.
+  open(page_, now);
+  Config c = config_;
+  if (applyChange(c, item) && !hooks_.useConfig(c)) notSaved_ = true;
+  else if (item.action == Action::UseProfile) open(Page::None, now);
 }
 
 // A tap opens the menu, or chooses from it.
@@ -80,10 +82,16 @@ bool App::touch(bool pressed, int x, int y, uint32_t now) {
   down_ = false;
   if (ignored_) return false;
   tappedAt_ = now;
-  if (page_ == Page::Views) chooseView(menuItemAt(w, h, menu(), lastX_, lastY_), now);
-  else if (page_ == Page::Settings) chooseSetting(menuItemAt(w, h, menu(), lastX_, lastY_), now);
-  else if (welcoming_) welcoming_ = false;
-  else open(Page::Views, now);
+  if (page_ != Page::None) {
+    Menu m = menu();
+    int item = menuItemAt(w, h, m, lastX_, lastY_);
+    if (item >= 0) choose(m.items[item], now);
+    else open(Page::None, now);
+  } else if (welcoming_) {
+    welcoming_ = false;
+  } else {
+    open(Page::Views, now);
+  }
   return true;
 }
 

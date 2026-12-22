@@ -20,9 +20,12 @@ struct Device {
   Config config = defaultConfig();
   Snapshot data;
   uint32_t now = 5000;
-  int wifiSetups = 0;
+  int wifiSetups = 0, saves = 0;
+  bool canSave = true;
   App app{lcd,
           {[this](const Config& c) {
+             if (!canSave) return false;
+             saves++;
              config = c;
              app.setConfig(c, now);
              return true;
@@ -68,6 +71,15 @@ struct Device {
 
 // Middles of the tiles.
 constexpr int kLeft = 80, kRight = 240, kRow1 = 66, kRow2 = 134, kRow3 = 202;
+// Middles of the rows of the Settings list, and of the tiles on its Screens page.
+constexpr int kProfile = 54, kScreens = 95, kDisplay = 136, kWifi = 177, kBack = 218;
+constexpr int kTile1 = 58, kTile2 = 109, kTile3 = 160, kTile4 = 211;
+
+static void openSettings(Device& d, int row) {
+  d.tap(160, 120);
+  d.tap(kRight, kRow3);
+  d.tap(160, row);
+}
 
 static void views() {
   Device d;
@@ -108,31 +120,106 @@ static void settings() {
   d.tap(kRight, kRow3);
   const std::string settings = d.screen();
   OK(settings != menu);
-  d.tap(160, 180);  // Back
+  d.tap(160, kBack);
   OK(d.screen() == menu);
-  d.tap(kRight, kRow3);
-  d.tap(160, 96);  // the second profile
-  OK(d.config.active == 1);
-  d.tap(160, 120);
-  d.tap(kRight, kRow3);
-  d.tap(160, 138);
-  OK(d.wifiSetups == 1);
+  d.tap(300, 10);
+  openSettings(d, kWifi);
+  OK(d.wifiSetups == 1 && d.saves == 0);
+
+  const std::string race = d.screen();
+  openSettings(d, kProfile);
+  d.tap(160, 95);  // the second profile
+  OK(d.config.active == 1 && d.saves == 1);
+  OK(d.screen() == race);  // the menu has closed
+  openSettings(d, kProfile);
+  d.tap(160, 95);  // the one in use: nothing to save
+  OK(d.config.active == 1 && d.saves == 1);
+  OK(d.screen() == race);
+  openSettings(d, kProfile);
+  d.tap(160, 136);  // Back
+  OK(d.screen() != race && d.saves == 1);
+}
+
+static void screenSettings() {
+  Device d;
+  d.config.profiles[0].dwellSec = 12;  // from the settings page
+  d.app.setConfig(d.config, d.now);
+  openSettings(d, kScreens);
+  const std::string before = d.screen();
+  auto p = [&]() -> const Profile& { return d.config.profile(); };
+  d.tap(kLeft, kTile1);  // Live race goes last
+  OK(p().views == (std::vector<View>{View::NowNext, View::LastResult, View::Clock, View::Live}));
+  OK(d.screen() != before);  // still open, with the new value
+  d.tap(kLeft, kTile1);
+  OK(d.screen() == before);
+  d.tap(kRight, kTile1);
+  d.tap(kLeft, kTile2);
+  int saves = d.saves;
+  d.tap(kRight, kTile2);  // the only one left stays
+  OK(p().views == std::vector<View>{View::Clock} && d.saves == saves);
+  d.tap(kLeft, kTile3);
+  OK(!p().followRace);
+  for (int want : {15, 20, 30, 60, 5}) {
+    d.tap(kRight, kTile3);
+    OK(p().dwellSec == want);
+  }
+  for (int want : {3, 4, 5, 6, 0}) {
+    d.tap(kLeft, kTile4);
+    OK(p().rows == want);
+  }
+  OK(d.config.profiles[1].followRace);  // the other profile is left alone
+  d.now += 15000;
+  d.tap(kRight, kTile4);  // Back, as each tap starts the 20 seconds again
+  d.now += 15000;
+  d.tap(160, kDisplay);
+  d.tap(kRight, kRow1);
+  OK(d.config.display.brightness == 90);
+}
+
+static void displaySettings() {
+  Device d;
+  openSettings(d, kDisplay);
+  d.config.display.brightness = 85;
+  d.app.setConfig(d.config, d.now);
+  for (int want : {90, 100, 100}) {
+    d.tap(kRight, kRow1);
+    OK(d.config.display.brightness == want);
+  }
+  OK(d.saves == 2);
+  for (int want : {90, 80, 70, 60, 50, 40, 30, 20, 10, 5, 5}) {
+    d.tap(kLeft, kRow1);
+    OK(d.config.display.brightness == want);
+  }
+  d.tap(kRight, kRow1);
+  OK(d.config.display.brightness == 10);
+  d.tap(kLeft, kRow2);
+  OK(d.config.display.upsideDown);
+  d.tap(kRight, kRow2);
+  OK(d.config.display.invertColours);
+
+  const std::string shown = d.screen();
+  d.canSave = false;
+  d.tap(kLeft, kRow2);
+  OK(d.config.display.upsideDown);
+  OK(d.screen() != shown);  // says it could not be saved
+  d.canSave = true;
+  d.tap(kRight, kRow2);
+  d.tap(kRight, kRow2);
+  OK(d.screen() == shown);
 }
 
 static void clumsyTaps() {
   Device d;
   const std::string live = d.screen();
-  d.config.profiles.resize(3);  // puts WiFi setup where Settings was
-  d.app.setConfig(d.config, d.now);
   d.tap(160, 120);
   const std::string menu = d.screen();
   OK(!d.press(kRight, kRow2));  // a bounce chooses nothing
   OK(d.screen() == menu);
-  d.tap(kRight, 180);
+  d.tap(kRight, kWifi);
   const std::string settings = d.screen();
-  OK(!d.press(kRight, 180));
+  OK(!d.press(kRight, kWifi));
   OK(d.wifiSetups == 0 && d.screen() == settings);
-  d.tap(kRight, 180);
+  d.tap(kRight, kWifi);
   OK(d.wifiSetups == 1);
 
   d.tap(160, 120);
@@ -170,6 +257,8 @@ static void welcome() {
 int main() {
   views();
   settings();
+  screenSettings();
+  displaySettings();
   clumsyTaps();
   welcome();
   printf("%d checks, %d failed\n", checks, failures);

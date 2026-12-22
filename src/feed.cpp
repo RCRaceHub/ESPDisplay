@@ -17,7 +17,7 @@ constexpr size_t kMaxBody = 48 * 1024;
 
 std::mutex lock;
 Config config;        // guarded by lock
-uint32_t version = 0;  // guarded by lock; goes up with every change of settings
+uint32_t version = 0;  // guarded by lock; goes up when the race data comes from somewhere else
 Snapshot shared;      // guarded by lock
 std::string status;   // guarded by lock
 
@@ -144,7 +144,9 @@ void begin(const Config& c) {
 
 void setConfig(const Config& c) {
   std::lock_guard<std::mutex> hold(lock);
+  bool same = !config.profiles.empty() && sameSource(config.profile(), c.profile());
   config = c;
+  if (same) return;  // a change to the display or the screens keeps the race on show
   version++;
   shared = Snapshot();
   status = "Loading " + c.profile().name;

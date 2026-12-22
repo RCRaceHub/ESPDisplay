@@ -1,4 +1,6 @@
 // Host tests for lib/core. Run with: make test
+#include <ArduinoJson.h>
+
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -152,14 +154,16 @@ static void rctcBoards() {
 static void config() {
   Config c = defaultConfig();
   c.networks = {{"track", "secret"}};
-  c.invertColours = true;
+  c.display.invertColours = true;
+  c.display.brightness = 30;
   std::string shown = configToJson(c, false);
   EQ(shown.find("secret"), std::string::npos);
   Config back;
   OK(configFromJson(shown, c, back));  // saving the settings page keeps passwords it never saw
   EQ(back.networks[0].password, "secret");
   EQ(back.profile().venueId, 1057);
-  OK(back.invertColours && !back.upsideDown);
+  OK(back.display.invertColours && !back.display.upsideDown);
+  EQ(back.display.brightness, 30);
   OK(back.profile().views == c.profile().views);
   OK(configFromJson(configToJson(c, true), Config(), back));
   EQ(back.networks[0].password, "secret");
@@ -171,6 +175,40 @@ static void config() {
   OK(configFromJson("{}", c, back));
   EQ(back.profiles.size(), 2u);
   OK(!configFromJson("nonsense", c, back));
+
+  // Saved before the settings had a version: the profile in use gives the brightness.
+  OK(configFromJson("{\"active\":1,\"invertColours\":true,\"upsideDown\":true,\"networks\":[{\"ssid\":\"track\",\"password\":\"old\"}],"
+                    "\"profiles\":[{\"name\":\"A\",\"brightness\":20},{\"name\":\"B\",\"brightness\":45,\"venueId\":7}]}",
+                    Config(), back));
+  EQ(back.display.brightness, 45);
+  OK(back.display.invertColours && back.display.upsideDown);
+  EQ(back.profile().venueId, 7);
+  EQ(back.networks[0].password, "old");
+  // The new place wins, and is kept in range.
+  OK(configFromJson("{\"display\":{\"brightness\":0,\"upsideDown\":false},\"upsideDown\":true,\"profiles\":[{\"brightness\":45}]}",
+                    c, back));
+  EQ(back.display.brightness, 5);
+  OK(!back.display.upsideDown);
+
+  Profile a = defaultConfig().profiles[0], b = a;
+  b.name = "Other";
+  b.dwellSec = 60;
+  OK(sameSource(a, b));
+  b.venueId++;
+  OK(!sameSource(a, b));
+}
+
+// The example in the docs has every setting, in the order the display writes them.
+static void exampleSettings() {
+  std::ifstream f("docs/manual/example-settings.json");
+  std::string example((std::istreambuf_iterator<char>(f)), {});
+  Config c;
+  OK(configFromJson(example, Config(), c));
+  JsonDocument doc;
+  OK(!deserializeJson(doc, example));
+  std::string compact;
+  serializeJson(doc, compact);
+  EQ(compact, configToJson(c, false));
 }
 
 static void scheduler() {
@@ -360,6 +398,7 @@ int main() {
   damagedPages();
   rctcBoards();
   config();
+  exampleSettings();
   scheduler();
   followRcResults();
   followWithoutAMeeting();

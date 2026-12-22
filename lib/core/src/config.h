@@ -19,7 +19,6 @@ struct Profile {
   bool followRace = true;  // go to the live race while one is on
   int dwellSec = 10;
   int rows = 0;  // 0 = as many as fit
-  int brightness = 80;
 };
 
 struct WifiNetwork {
@@ -27,17 +26,26 @@ struct WifiNetwork {
   std::string password;
 };
 
+// About the board and its stand, whichever profile is in use.
+struct DisplayOptions {
+  int brightness = 80;         // percent
+  bool upsideDown = false;     // for a stand that holds the board the other way up
+  bool invertColours = false;  // some versions of the board show a negative without it
+};
+
 struct Config {
   std::vector<WifiNetwork> networks;  // tried in order
   std::vector<Profile> profiles;
   size_t active = 0;
-  bool invertColours = false;  // some versions of the board show a negative without it
-  bool upsideDown = false;     // for a stand that holds the board the other way up
+  DisplayOptions display;
 
   const Profile& profile() const { return profiles[active]; }
 };
 
 Config defaultConfig();
+// Whether both read the same race data, so what has been read already can stay on screen.
+bool sameSource(const Profile& a, const Profile& b);
+// The settings file, described in docs/manual/settings-file.md. Files from before it had a version are read too.
 // Always leaves at least one profile and every value in range. False when it isn't valid JSON.
 // A network with no "password" key keeps the one `previous` has for it.
 bool configFromJson(const std::string& json, const Config& previous, Config& out);

@@ -38,6 +38,7 @@ nav:
       - Using the display: manual/using.md
       - What each screen shows: manual/screens.md
       - Settings: manual/settings.md
+      - The settings file: manual/settings-file.md
       - Fixing problems: manual/troubleshooting.md
   - Developer guide:
       - Set up your PC: developer/local-setup.md

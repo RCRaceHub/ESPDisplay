@@ -1,0 +1,126 @@
+#include "menu.h"
+
+#include <algorithm>
+
+namespace {
+
+constexpr View kViews[] = {View::Live, View::NowNext, View::LastResult, View::Clock};
+// What a tap steps through. The settings page takes any number.
+const std::vector<int> kDwell = {5, 10, 15, 20, 30, 60};
+const std::vector<int> kRows = {0, 3, 4, 5, 6};
+
+const char* viewName(View v) {
+  switch (v) {
+    case View::Live: return "Live race";
+    case View::NowNext: return "Now and next";
+    case View::LastResult: return "Last result";
+    case View::Clock: return "Clock";
+  }
+  return "";
+}
+
+const char* onOff(bool on) { return on ? "On" : "Off"; }
+
+MenuItem link(const char* text, Page page, const std::string& value = "") {
+  return {text, Action::Open, (int)page, value};
+}
+
+// The next larger choice, or the first one after the largest.
+int next(const std::vector<int>& choices, int value) {
+  for (int c : choices)
+    if (c > value) return c;
+  return choices[0];
+}
+
+Menu views(const Scheduler& s) {
+  Menu m{"Choose a screen", 2, {}};
+  for (View v : kViews) m.items.push_back({viewName(v), Action::ShowView, (int)v, "", s.isChosen(v)});
+  m.items.push_back({"Automatic", Action::Automatic, 0, "", s.isAutomatic()});
+  m.items.push_back(link("Settings", Page::Settings));
+  return m;
+}
+
+Menu profiles(const Config& c) {
+  // Two columns when there are more than fit in a list with rows of a good size for a finger.
+  Menu m{"Choose a profile", c.profiles.size() > 4 ? 2 : 1, {}};
+  for (size_t i = 0; i < c.profiles.size(); i++)
+    m.items.push_back({c.profiles[i].name, Action::UseProfile, (int)i, "", i == c.active});
+  m.items.push_back(link("Back", Page::Settings));
+  return m;
+}
+
+Menu screens(const Profile& p) {
+  Menu m{"Automatic, for " + p.name, 2, {}};
+  for (View v : kViews) {
+    auto at = std::find(p.views.begin(), p.views.end(), v);
+    bool on = at != p.views.end();
+    std::string place = on ? std::to_string(at - p.views.begin() + 1) : "Off";
+    m.items.push_back({viewName(v), Action::ToggleView, (int)v, place, on});
+  }
+  m.items.push_back({"Go to live race", Action::ToggleFollowRace, 0, onOff(p.followRace)});
+  m.items.push_back({"Change after", Action::NextDwell, 0, std::to_string(p.dwellSec) + "s"});
+  m.items.push_back({"Drivers listed", Action::NextRows, 0, p.rows ? std::to_string(p.rows) : "Fit"});
+  m.items.push_back(link("Back", Page::Settings));
+  return m;
+}
+
+Menu display(const DisplayOptions& d) {
+  return {"Brightness " + std::to_string(d.brightness) + "%",
+          2,
+          {{"Dimmer", Action::Dimmer},
+           {"Brighter", Action::Brighter},
+           {"Upside down", Action::ToggleUpsideDown, 0, onOff(d.upsideDown)},
+           {"Invert colours", Action::ToggleInvert, 0, onOff(d.invertColours)},
+           link("Back", Page::Settings)}};
+}
+
+}  // namespace
+
+Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network) {
+  switch (page) {
+    case Page::Settings:
+      return {address + "  on " + network,
+              1,
+              {link("Profile", Page::Profiles, c.profile().name), link("Screens", Page::Screens),
+               link("Display", Page::Display), {"WiFi setup", Action::SetUpWifi}, link("Back", Page::Views)}};
+    case Page::Profiles: return profiles(c);
+    case Page::Screens: return screens(c.profile());
+    case Page::Display: return display(c.display);
+    default: return views(s);
+  }
+}
+
+bool applyChange(Config& c, const MenuItem& item) {
+  Profile& p = c.profiles[c.active];
+  int& brightness = c.display.brightness;
+  switch (item.action) {
+    case Action::UseProfile: {
+      bool other = c.active != (size_t)item.arg;
+      c.active = item.arg;
+      return other;
+    }
+    case Action::ToggleView: {
+      auto at = std::find(p.views.begin(), p.views.end(), (View)item.arg);
+      if (at == p.views.end()) p.views.push_back((View)item.arg);
+      else if (p.views.size() > 1) p.views.erase(at);
+      else return false;  // Automatic needs something to show
+      return true;
+    }
+    case Action::ToggleFollowRace: p.followRace = !p.followRace; return true;
+    case Action::NextDwell: p.dwellSec = next(kDwell, p.dwellSec); return true;
+    case Action::NextRows: p.rows = next(kRows, p.rows); return true;
+    case Action::Dimmer: {
+      int before = brightness;
+      brightness = std::max(5, (brightness - 1) / 10 * 10);
+      return brightness != before;
+    }
+    case Action::Brighter: {
+      int before = brightness;
+      brightness = std::min(100, brightness / 10 * 10 + 10);
+      return brightness != before;
+    }
+    case Action::ToggleUpsideDown: c.display.upsideDown = !c.display.upsideDown; return true;
+    case Action::ToggleInvert: c.display.invertColours = !c.display.invertColours; return true;
+    default: return false;
+  }
+}
