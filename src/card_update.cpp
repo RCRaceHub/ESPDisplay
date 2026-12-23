@@ -1,4 +1,4 @@
-#include "update.h"
+#include "card_update.h"
 
 #include <Arduino.h>
 #include <esp_ota_ops.h>
@@ -6,8 +6,8 @@
 #include <memory>
 
 #include "card.h"
+#include "firmware_version.h"  // made by tools/version.py
 #include "store.h"
-#include "version.h"  // made by tools/version.py
 
 #if defined(BOARD_CYD)
 #define BOARD_NAME "cyd"

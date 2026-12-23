@@ -1,4 +1,5 @@
 #pragma once
+// Not called update.h: Windows would find it when a library asks for Arduino's Update.h.
 #include <functional>
 #include <string>
 #include <vector>

@@ -43,10 +43,10 @@ build/test_card: test/host/test_card.cpp $(wildcard test/host/fake/* src/card.*)
 		-Wl,--wrap=rename,--wrap=fsync test/host/test_card.cpp src/card.cpp -lpthread
 
 # The device's own update code, with a pretend card and flash.
-build/test_update: $(LIBS_CHANGED) test/host/test_update.cpp $(wildcard test/host/fake/* src/update.*) src/card.h src/store.h $(CORE)
+build/test_update: $(LIBS_CHANGED) test/host/test_update.cpp $(wildcard test/host/fake/* src/card_update.*) src/card.h src/store.h $(CORE)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DBOARD_CYD -Itest/host/fake -Isrc -o $@ \
-		test/host/test_update.cpp src/update.cpp $(CORE)
+		test/host/test_update.cpp src/card_update.cpp $(CORE)
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \

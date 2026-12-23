@@ -1,4 +1,4 @@
-"""Run by PlatformIO before a build: puts the version, from Git, in a header for src/update.cpp."""
+"""Run by PlatformIO before a build: puts the version, from Git, in a header for src/card_update.cpp."""
 
 import os
 import subprocess
@@ -21,7 +21,7 @@ except (OSError, subprocess.CalledProcessError):
 
 folder = Path(env.subst("$BUILD_DIR")) / "version"  # noqa: F821
 folder.mkdir(parents=True, exist_ok=True)
-header, text = folder / "version.h", f'#define FIRMWARE_VERSION "{version}"\n'
+header, text = folder / "firmware_version.h", f'#define FIRMWARE_VERSION "{version}"\n'
 if not header.exists() or header.read_text() != text:  # or everything using it is compiled again
     header.write_text(text)
 env.Append(CPPPATH=[str(folder)])  # noqa: F821

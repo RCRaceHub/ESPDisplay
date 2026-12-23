@@ -2,7 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// The parts of the ESP32's update functions that src/update.cpp uses. test_update.cpp has the pretend flash.
+// The parts of the ESP32's update functions that src/card_update.cpp uses. test_update.cpp has the pretend flash.
 struct esp_partition_t {
   uint32_t size;
   const char* label;

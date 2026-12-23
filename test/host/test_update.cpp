@@ -1,5 +1,5 @@
-// Runs src/update.cpp with a pretend card and flash. Run with: make test
-#include "update.h"
+// Runs src/card_update.cpp with a pretend card and flash. Run with: make test
+#include "card_update.h"
 
 #include <Arduino.h>
 #include <esp_ota_ops.h>

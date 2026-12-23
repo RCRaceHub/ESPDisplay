@@ -7,10 +7,10 @@
 #include "app.h"
 #include "board.h"
 #include "card.h"
+#include "card_update.h"
 #include "feed.h"
 #include "sensor.h"
 #include "store.h"
-#include "update.h"
 #include "web.h"
 
 static const char* const kPortalName = "RC-Display-Setup";
