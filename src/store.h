@@ -4,6 +4,7 @@
 // Settings kept in flash, so they survive a power cycle.
 namespace store {
 void begin();
+bool isNew();  // nothing has been saved yet
 Config load();
 bool save(const Config& c);
 // The races still to come, see SavedDay. Empty text removes them.

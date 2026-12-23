@@ -74,6 +74,10 @@ bool sameSource(const Profile& a, const Profile& b);
 // Always leaves at least one profile and every value in range. False when it isn't valid JSON.
 // A network with no "password" key keeps the one `previous` has for it, and so does a display with no "pin".
 bool configFromJson(const std::string& json, const Config& previous, Config& out);
-// Passwords and the PIN are written only for storage, never for the settings page or an export. The page is told
-// "pinSet" when there is a PIN.
+// The same for a file on the memory card, saved here or on another display or written by hand. False too when it has no
+// proper list of profiles, and `out` is then left alone. Its networks are added to those in `current`, and its passwords
+// used, except for the network that is `joined` now, so that the display can still be reached.
+bool configFromBackup(const std::string& json, const Config& current, const std::string& joined, Config& out);
+// Passwords and the PIN are written only for storage and the memory card, never for the settings page or its
+// download. The page is told "pinSet" when there is a PIN. Empty when there isn't enough memory.
 std::string configToJson(const Config& c, bool withPasswords);

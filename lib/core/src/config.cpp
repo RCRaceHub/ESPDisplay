@@ -159,6 +159,34 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
   return true;
 }
 
+bool configFromBackup(const std::string& json, const Config& current, const std::string& joined, Config& out) {
+  constexpr size_t kMost = 20;  // of each, as more could take all the memory at every start
+  std::vector<WifiNetwork> nets;
+  auto has = [&](const std::string& ssid) {
+    return std::any_of(nets.begin(), nets.end(), [&](const WifiNetwork& n) { return n.ssid == ssid; });
+  };
+  {
+    JsonDocument doc;
+    if (deserializeJson(doc, json)) return false;
+    JsonArrayConst profiles = doc["profiles"], networks = doc["networks"];
+    if (profiles.size() == 0 || profiles.size() > kMost || networks.size() > kMost) return false;
+    for (JsonVariantConst p : profiles)
+      if (!p.is<JsonObjectConst>()) return false;
+    for (const WifiNetwork& mine : current.networks)
+      if (mine.ssid == joined) nets.push_back(mine);
+    // One with no password in the file is either known here or of no use.
+    for (JsonObjectConst n : networks) {
+      const std::string ssid = n["ssid"] | "";
+      if (!ssid.empty() && n["password"].is<const char*>() && !has(ssid)) nets.push_back({ssid, n["password"] | ""});
+    }
+  }  // before it is read again
+  for (const WifiNetwork& mine : current.networks)
+    if (!has(mine.ssid)) nets.push_back(mine);
+  if (!configFromJson(json, current, out)) return false;
+  out.networks = nets;
+  return true;
+}
+
 std::string configToJson(const Config& c, bool withPasswords) {
   JsonDocument doc;
   doc["version"] = 2;
@@ -198,6 +226,7 @@ std::string configToJson(const Config& c, bool withPasswords) {
     o["rows"] = p.rows;
   }
   std::string out;
+  if (doc.overflowed()) return out;
   serializeJson(doc, out);
   return out;
 }

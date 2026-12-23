@@ -16,6 +16,8 @@ void begin() {
   if (!LittleFS.begin(true)) log_e("Could not mount the settings storage");
 }
 
+bool isNew() { return !LittleFS.exists(kFile); }
+
 Config load() {
   Config c = defaultConfig();
   if (!LittleFS.exists(kFile)) return c;
@@ -34,7 +36,10 @@ static bool replace(const char* file, const char* temp, const std::string& text)
   return n == text.size() && LittleFS.rename(temp, file);
 }
 
-bool save(const Config& c) { return replace(kFile, kTemp, configToJson(c, true)); }
+bool save(const Config& c) {
+  const std::string json = configToJson(c, true);
+  return !json.empty() && replace(kFile, kTemp, json);
+}
 
 std::string loadDay() {
   if (!LittleFS.exists(kDay)) return "";

@@ -270,6 +270,49 @@ static void rctcLists() {
   OK(!rctc::parseTicker("{}", s, open));
 }
 
+static void backups() {
+  Config c = defaultConfig(), other = defaultConfig(), back;
+  c.networks = {{"Track", "secret"}, {"Phone", "hotspot"}};
+  c.display.pin = "2468";
+  c.display.hostName = "daves-stand";
+  c.display.racer = "Alex Example";
+  c.active = 1;
+  // On another display, or this one after it was wiped: everything.
+  OK(configFromBackup(configToJson(c, true), other, "", back));
+  EQ(configToJson(back, true), configToJson(c, true));
+  // The file's networks come first, and its passwords win. The display's own others stay.
+  other.networks = {{"Home", "house"}, {"Phone", "old"}};
+  OK(configFromBackup(configToJson(c, true), other, "", back));
+  OK(back.networks.size() == 3 && back.networks[0].ssid == "Track" && back.networks[2].ssid == "Home");
+  EQ(back.networks[1].password, "hotspot");
+  // An old password doesn't cut off the display from the network it's on.
+  OK(configFromBackup(configToJson(c, true), other, "Phone", back));
+  OK(back.networks.size() == 3 && back.networks[0].ssid == "Phone" && back.networks[0].password == "old");
+  // The settings page's download has no passwords, so it brings no network that can't be joined, and no PIN.
+  other.display.pin = "1357";
+  OK(configFromBackup(configToJson(c, false), other, "", back));
+  OK(back.networks.size() == 2 && back.networks[1].ssid == "Phone" && back.networks[1].password == "old");
+  EQ(back.display.pin, "1357");
+  // One with no password on purpose is kept.
+  OK(configFromBackup("{\"networks\":[{\"ssid\":\"Open\",\"password\":\"\"}],\"profiles\":[{}]}", Config(), "", back));
+  OK(back.networks.size() == 1);
+  // The same one twice, once without its password.
+  OK(configFromBackup("{\"networks\":[{\"ssid\":\"A\"},{\"ssid\":\"A\",\"password\":\"x\"},{\"ssid\":\"A\",\"password\":\"y\"}],\"profiles\":[{}]}", Config(), "", back));
+  OK(back.networks.size() == 1 && back.networks[0].password == "x");
+  // A copy without a PIN takes it away.
+  Config open = c;
+  open.display.pin.clear();
+  OK(configFromBackup(configToJson(open, true), c, "", back) && back.display.pin.empty());
+  back = c;
+  std::string many = "{\"profiles\":[{}";
+  for (int i = 0; i < 20; i++) many += ",{}";
+  OK(!configFromBackup(many + "]}", other, "", back));
+  for (const char* bad : {"", "nonsense", "{}", "[]", "{\"profiles\":[]}", "{\"profiles\":{\"name\":\"Club\"}}", "{\"profiles\":[null]}", "{\"profiles\":[1]}",
+                          "{\"profiles\":[{\"name\":\"cut o"})
+    OK(!configFromBackup(bad, other, "", back));
+  EQ(configToJson(back, true), configToJson(c, true));
+}
+
 static void config() {
   Config c = defaultConfig();
   c.networks = {{"track", "secret"}};
@@ -1533,6 +1576,7 @@ int main() {
   rctcBoards();
   rctcLists();
   config();
+  backups();
   timeZones();
   exampleSettings();
   scheduler();

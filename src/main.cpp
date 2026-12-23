@@ -6,6 +6,7 @@
 #include <WiFiMulti.h>
 
 #include "app.h"
+#include "backup.h"
 #include "board.h"
 #include "card.h"
 #include "feed.h"
@@ -34,6 +35,7 @@ static void announce() {
   MDNS.addService("http", "tcp", 80);
 }
 static bool useConfig(const Config& c);
+static std::string loadFromCard();
 
 static std::string readPicture(const std::vector<const char*>& names,
                                const std::function<void(const char*, lgfx::DataWrapper&)>& use) {
@@ -57,7 +59,8 @@ static App app(lcd, {useConfig,
                        ESP.restart();
                      },
                      address, [] { return std::string(WiFi.SSID().c_str()); },
-                     [](tm& t) { return getLocalTime(&t, 0); }, readPicture});
+                     [](tm& t) { return getLocalTime(&t, 0); }, readPicture,
+                     [] { return backup::save(config); }, loadFromCard});
 
 static bool useConfig(const Config& c) {
   if (!store::save(c)) return false;
@@ -71,6 +74,31 @@ static bool useConfig(const Config& c) {
     announce();
   }
   return true;
+}
+
+static std::string loadFromCard() {
+  Config c;
+  std::string message;
+  if (backup::load(config, WiFi.SSID().c_str(), c, message) != backup::Result::Loaded) return message;
+  return useConfig(c) ? "Settings loaded from the card" : "Could not save the settings";
+}
+
+// A new display takes the settings from a card by itself: its menu can't be used until it has been on WiFi.
+static void setUpFromCard() {
+  if (!store::isNew()) return;
+  Config c;
+  std::string message;
+  backup::Result result = backup::load(config, "", c, message);
+  if (result == backup::Result::Nothing) return;
+  if (result == backup::Result::Loaded) {
+    config = c;
+    applyDisplaySettings();
+    if (!config.networks.empty()) store::save(config);  // otherwise the WiFi setup does, when it's done
+    app.message({"Settings loaded", "from the memory card"});
+  } else {
+    app.message({"Settings not loaded", message});
+  }
+  delay(3000);
 }
 
 static uint32_t logoSince = 0;  // when the start-up picture came up; 0 for none
@@ -113,6 +141,7 @@ void setup() {
   card::begin(kCard);
   applyDisplaySettings();
   if (!app.begin()) log_e("No memory for the screen buffer");
+  setUpFromCard();
   connectWifi();
   app.setConfig(config, millis());
   configTzTime(timeZone(config.display.timeZone).rules, "pool.ntp.org", "time.google.com");
