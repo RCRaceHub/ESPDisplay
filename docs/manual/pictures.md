@@ -15,6 +15,7 @@ Either works without the other.
 
 - **Size:** 320 x 240 pixels, landscape, fills the screen. Smaller ones sit in the middle on black. Larger ones are made to fit, up to 1280 x 960.
 - **Format:** an ordinary JPG, not "progressive". PNG doesn't work, as reading it takes more memory than the display has to spare.
+- **Which way up:** turn a phone photo in an editor and save it, as the display ignores the note phones add about which way up it is.
 - **Look:** bold shapes on a dark background suit this screen. JPG has no transparency, so include the background. Keep the bottom 22 pixels clear, as messages cover them.
 
 Windows may hide the end of a name, so a file that shows as `logo.jpg` can really be `logo.jpg.png`. In File Explorer, choose **View**, **Show**, **File name extensions** to check.
@@ -42,4 +43,9 @@ The Picture screen says what is wrong.
 | No picture | Check the file's name, and that it's in the main folder |
 | It isn't a JPG picture | Open it in a picture editor and save it as JPG. Changing the end of its name isn't enough |
 | Save it as a JPG that isn't progressive | Save it again with "progressive" turned off |
+| Save it again as an ordinary JPG | It's an unusual kind, such as one for printing. Open it in a picture editor and save it as JPG |
 | Too large | Make it 320 x 240 |
+| The file may be damaged | Copy it to the card again |
+| Busy. Try again in a moment | It tries again by itself every few seconds |
+
+If `picture.jpg` can't be shown, the logo doesn't take its place. Fix or delete `picture.jpg`.

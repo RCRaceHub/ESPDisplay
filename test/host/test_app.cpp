@@ -556,7 +556,7 @@ static void picture() {
   n.now += 4000;
   OK(n.screen() == none && n.reads == 1);
   n.card.files["/logo.jpg"] = kLogo;
-  n.now += 1000;
+  n.now += 2000;  // reading takes some of it
   OK(n.screen() == logo && n.reads == 2);
 
   n.now += 1000;
@@ -566,7 +566,7 @@ static void picture() {
 
   // Each file that can't be drawn says something of its own.
   std::vector<std::string> seen = {none, logo};
-  for (const char* file : {"progressive.jpg", "too-large.jpg", "cmyk.jpg", "meeting.html"}) {
+  for (const char* file : {"progressive.jpg", "too-large.jpg", "cmyk.jpg", "meeting.html", "cut-short.jpg"}) {
     Device bad;
     bad.card.files["/logo.jpg"] = std::string(FIXTURES "/") + file;
     choose(bad);
@@ -591,6 +591,36 @@ static void picture() {
   bool top = false, bottom = false;
   for (int x = 0; x < 320; x++) top |= pixel(wide, x, 47) != 0, bottom |= pixel(wide, x, 192) != 0;
   OK(top && bottom);
+
+  Device odd;
+  odd.screen();
+  odd.card.files["/logo.jpg"] = FIXTURES "/odd-size.jpg";
+  choose(odd);
+  odd.screen();
+  int stale = 0;  // neither the picture nor black
+  for (int px = 0; px < 320 * 240; px++) {
+    auto c = odd.lcd.readPixelRGB(px % 320, px / 320);
+    stale += !(c.r > 225 && c.g > 225 && c.b > 225) && (c.r || c.g || c.b);
+  }
+  OK(stale == 0);
+
+  // With no logo to start with, Automatic still comes to picture.jpg in its turn. A problem goes over it.
+  Device m;
+  m.card.files["/picture.jpg"] = kMap;
+  m.data.phase = Phase::Waiting;
+  m.config.profiles[0].views = {View::Picture, View::Clock};
+  m.app.setConfig(m.config, m.now);
+  OK(!m.app.startPicture("Connecting"));
+  const std::string map = m.screen();
+  OK(m.reads == 2);
+  OK(m.screen("WiFi lost") != map && m.reads == 2);
+  OK(m.screen() == map && m.reads == 3);
+  m.card.files.clear();
+  OK(m.screen() == map);  // stays until its turn is over
+  m.now += 10000;
+  const std::string only = m.screen();
+  m.now += 10000;
+  OK(only != map && m.screen() == only);
 
   // Automatic skips it without a picture, and looks again only now and then.
   Device a;

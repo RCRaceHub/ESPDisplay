@@ -66,7 +66,7 @@ class App {
   bool pictureUp_ = false;       // on screen now, with pictureStatus_ along the bottom
   std::string pictureStatus_;
   std::vector<std::string> noPicture_;  // why the last try failed; empty when it didn't
-  uint32_t pictureTriedAt_ = 0;
+  uint32_t pictureTriedAt_ = 0, pictureTookMs_ = 0;
   bool down_ = false;
   bool ignored_ = false;  // this press came too soon after the last tap
   uint32_t tappedAt_ = 0;

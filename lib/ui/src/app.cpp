@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "text.h"
 
@@ -50,8 +51,16 @@ bool App::readPicture(const std::vector<const char*>& names) {
     const float zoom = std::min({1.f, (float)sw / info.width, (float)sh / info.height});
     const int w = std::min(sw, (int)(info.width * zoom + 0.5f)), h = std::min(sh, (int)(info.height * zoom + 0.5f));
     const int x = (sw - w) / 2, y = (sh - h) / 2;
+    // The library only says that it failed, which would pass for a damaged file.
+    void* room = malloc(4096);
+    free(room);
+    if (!room) {
+      noPicture_ = {"Busy. Try again in a moment"};
+      return;
+    }
     file.seek(0);
     lcd_.startWrite();
+    if (zoom < 1) lcd_.fillScreen(0);  // a picture made smaller can end up a line short
     lcd_.fillRect(0, 0, sw, y, 0);
     lcd_.fillRect(0, y + h, sw, sh - y - h, 0);
     lcd_.fillRect(0, y, x, h, 0);
@@ -66,7 +75,10 @@ bool App::readPicture(const std::vector<const char*>& names) {
 }
 
 bool App::startPicture(const std::string& text) {
-  if (!readPicture(kStartPictures)) return false;
+  if (!readPicture(kStartPictures)) {
+    noPicture_.clear();  // the Picture screen may have one of its own
+    return false;
+  }
   drawStrip(lcd_, lcd_.width(), lcd_.height(), text, false);
   return true;
 }
@@ -75,11 +87,13 @@ bool App::startPicture(const std::string& text) {
 bool App::showPicture(const std::string& status, uint32_t now) {
   if (pictureUp_ && status == pictureStatus_) return true;
   const uint32_t retry = scheduler_.isAutomatic() ? kPictureRetryMs : kChosenPictureRetryMs;
-  if (!noPicture_.empty() && now - pictureTriedAt_ < retry) return false;
+  if (!noPicture_.empty() && now - pictureTriedAt_ < retry + pictureTookMs_) return false;
   // The strip covers an older one, so only its going needs the picture again.
   if (!pictureUp_ || status.empty()) {
     pictureTriedAt_ = now;
+    const uint32_t from = lgfx::millis();
     pictureUp_ = readPicture(kPictures);
+    pictureTookMs_ = lgfx::millis() - from;  // seconds, with a failing card
     if (!pictureUp_) return false;
   }
   if (!status.empty()) drawStrip(lcd_, lcd_.width(), lcd_.height(), status, true);
@@ -174,7 +188,7 @@ void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
     return;
   }
   Frame f;
-  data_.picture = noPicture_.empty() || now - pictureTriedAt_ >= kPictureRetryMs;
+  data_.picture = noPicture_.empty() || now - pictureTriedAt_ >= kPictureRetryMs + pictureTookMs_;
   f.view = scheduler_.pick(config_.profile(), data_, now);
   bool picture = f.view == View::Picture && showPicture(status, now);
   if (f.view == View::Picture && !picture && scheduler_.isAutomatic()) {
