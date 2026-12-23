@@ -6,8 +6,8 @@
 #include <Arduino.h>
 #include <LovyanGFX.hpp>
 
-// ESP32-2432S028R. LovyanGFX's own LGFX_AUTODETECT isn't used: it tries other boards' pins first,
-// and can take one of those for this board, leaving the screen dark without an error.
+// ESP32-2432S028R. LovyanGFX's own LGFX_AUTODETECT isn't used: it takes the versions whose screen
+// chip has the ID 81 81 b3 for a Guition JC2432W328C, and lights that board's backlight pin instead.
 class Display : public lgfx::LGFX_Device {
  public:
   Display() {
@@ -39,7 +39,8 @@ class Display : public lgfx::LGFX_Device {
   // The board is sold with either of two screen chips.
   bool init_impl(bool useReset, bool useClear) override {
     uint32_t id = readId();
-    bool st7789 = (id & 0xFF) == 0x85;
+    uint8_t first = id;  // 00 on an ILI9341
+    bool st7789 = first == 0x85 || first == 0x81;
     if (st7789) use(st7789_, 0, 2);
     // Not an error: always shown, as it's the first thing to know about a screen that stays dark.
     Serial.printf("Screen: %s (id %08x)\n", st7789 ? "ST7789" : "taken as ILI9341", (unsigned)id);
