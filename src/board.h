@@ -6,6 +6,22 @@
 #include <Arduino.h>
 #include <LovyanGFX.hpp>
 
+// The newer ST7789 looks washed out with LovyanGFX's voltage and gamma settings, which are for an
+// older one. It keeps its own, apart from the setting that fits the picture's direction to the glass.
+class NewerST7789 : public lgfx::Panel_ST7789 {
+ protected:
+  const uint8_t* getInitCommands(uint8_t list) const override {
+    static constexpr uint8_t commands[] = {
+        CMD_LCMCTRL, 1, 0x0C,
+        CMD_SLPOUT, 0 + CMD_INIT_DELAY, 130,
+        CMD_IDMOFF, 0,
+        CMD_DISPON, 0,
+        0xFF, 0xFF,  // end
+    };
+    return list == 0 ? commands : nullptr;
+  }
+};
+
 // ESP32-2432S028R. LovyanGFX's own LGFX_AUTODETECT isn't used: it takes the versions whose screen
 // chip has the ID 81 81 b3 for a Guition JC2432W328C, and lights that board's backlight pin instead.
 class Display : public lgfx::LGFX_Device {
@@ -36,14 +52,20 @@ class Display : public lgfx::LGFX_Device {
   }
 
  protected:
-  // The board is sold with either of two screen chips.
+  // The board is sold with any of three screen chips.
   bool init_impl(bool useReset, bool useClear) override {
     uint32_t id = readId();
     uint8_t first = id;  // 00 on an ILI9341
-    bool st7789 = first == 0x85 || first == 0x81;
-    if (st7789) use(st7789_, 0, 2);
+    const char* name = "taken as ILI9341";
+    if (first == 0x85) {
+      use(st7789_, 0, 2);
+      name = "ST7789";
+    } else if (first == 0x81) {
+      use(newerSt7789_, 0, 2);
+      name = "newer ST7789";
+    }
     // Not an error: always shown, as it's the first thing to know about a screen that stays dark.
-    Serial.printf("Screen: %s (id %08x)\n", st7789 ? "ST7789" : "taken as ILI9341", (unsigned)id);
+    Serial.printf("Screen: %s (id %08x)\n", name, (unsigned)id);
     return LGFX_Device::init_impl(useReset, useClear);
   }
 
@@ -99,6 +121,7 @@ class Display : public lgfx::LGFX_Device {
   lgfx::Touch_XPT2046 touch_;
   lgfx::Panel_ILI9341 ili9341_;
   lgfx::Panel_ST7789 st7789_;
+  NewerST7789 newerSt7789_;
 };
 
 // The CN1 connector, for a sensor.
