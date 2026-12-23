@@ -14,6 +14,7 @@ std::string livePath(long meetingId);
 std::string meetingPath(long meetingId);
 std::string racePath(long raceId);
 std::string listingPath(long listingId);
+std::string driverPath(long raceId, long driverId);
 
 struct Club {
   long id;  // its venueId
@@ -42,6 +43,9 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* plac
 // The newest race with a result on a meeting page; 0 when there is none yet.
 long newestRace(const std::string& html);
 
+// Every race with a result on a meeting page, in running order.
+std::vector<long> finishedRaces(const std::string& html);
+
 // The newest listing on a meeting page whose name starts with `name`, such as "Heat List"; 0 when there is none.
 long findListing(const std::string& html, const std::string& name);
 
@@ -50,5 +54,12 @@ bool parseListing(const std::string& html, std::vector<Table>& out);
 
 // A race result page. Sets lastRace and lastResult.
 bool parseRace(const std::string& html, Snapshot& out);
+
+// The meeting a race result page belongs to, with its date as 2026-12-13.
+bool parseMeetingOf(const std::string& html, std::string& date, std::string& event);
+// The number for driverPath of the driver with this name on a race result page; 0 when there is none.
+long findDriver(const std::string& html, const std::string& name);
+// A driver's page for one race: each of their lap times, in order.
+bool parseLaps(const std::string& html, std::vector<long>& lapsMs);
 
 }  // namespace rcresults

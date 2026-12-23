@@ -48,6 +48,7 @@ bool parseNowNext(const std::string& json, Races& ids, Snapshot& out) {
   ids.currentId = cur["raceId"] | 0L;
   ids.nextId = next["raceId"] | 0L;
   ids.lastId = last["raceId"] | 0L;
+  ids.last = label(last);
   out.current = label(cur);
   out.next = label(next);
   if (ids.currentId != was || ids.currentId == 0) {
@@ -216,6 +217,54 @@ bool parseRaces(const std::string& json, std::vector<ListedRace>& out) {
     out.push_back({o["raceId"] | 0L, status == "PENDING" || status == "GRID", comingRace(label(o))});
   }
   return true;
+}
+
+void ResultReader::add(const char* p, size_t size) {
+  for (const char* end = p + size; p < end; p++) {
+    char c = *p;
+    if (!quoted_ && c == '{') {
+      if (finishedAt == 0) {  // it comes before the drivers
+        const std::string key = "\"finishedAt\"";
+        size_t at = text_.find(key);
+        std::string value;
+        if (at != std::string::npos && between(text_, "\"", "\"", at += key.size(), value)) finishedAt = parseIsoTime(value);
+      }
+      text_.clear();
+      tooLong_ = false;
+    }
+    if (escaped_) escaped_ = false;
+    else if (quoted_ && c == '\\') escaped_ = true;
+    else if (c == '"') quoted_ = !quoted_;
+    if (text_.size() < 1024) text_ += c;
+    else tooLong_ = true;
+    if (quoted_ || c != '}') continue;
+    if (!tooLong_) object();
+    text_.clear();
+  }
+}
+
+void ResultReader::object() {
+  JsonDocument doc;
+  if (deserializeJson(doc, text_)) return;
+  if (doc["driverName"].is<const char*>()) {
+    drivers++;
+    std::string name = str(doc["driverName"]);
+    if (!sameName(name, name_) || ++found > 1) return;
+    entryId = doc["entryId"] | 0L;
+    row.pos = doc["position"] | 0;
+    row.car = str(doc["carNumber"]);
+    row.name = name;
+    row.laps = doc["lapsCompleted"] | 0;
+    row.totalMs = doc["totalTimeMs"] | 0L;
+    row.bestMs = doc["bestLapMs"] | 0L;
+    retired = doc["dnf"] | false;
+    absent = doc["dns"] | false;
+  } else if (found > 0 && doc["lapNumber"].is<int>() && (doc["entryId"] | 0L) == entryId) {
+    size_t lap = doc["lapNumber"] | 0;  // lap 0 is the grid
+    if (lap < 1 || lap > 1000) return;
+    if (lapsMs.size() < lap) lapsMs.resize(lap);
+    lapsMs[lap - 1] = doc["lapTimeMs"] | 0L;
+  }
 }
 
 }  // namespace rctc

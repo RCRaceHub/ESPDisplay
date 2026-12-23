@@ -15,6 +15,8 @@ struct Outside {
   std::function<bool(const std::string& url, std::string& body, const char* stopAt)> get;
   std::function<uint32_t()> millis;
   std::function<bool(tm& now)> localTime;  // false until the time is known
+  // Fetches a URL whose answer may be too big to hold, a piece at a time. False when it didn't all arrive.
+  std::function<bool(const std::string& url, const std::function<void(const char* piece, size_t size)>& use)> read = nullptr;
 };
 
 // Follows the meeting one profile points at. Each step makes the requests that are due and
@@ -36,6 +38,13 @@ class Follower {
   std::string racer;   // whose races to mark in `coming`
   std::string transponders;  // theirs, to tell when the lists have another one; empty for not known
   std::string status;  // a problem to show, empty for none
+
+  // For the race log. The races with a result, in running order: all of the meeting's from RC-Results, and RCTC's last.
+  std::vector<long> finished;
+  bool finishedKnown = false;  // they have been read, if only to find there are none
+  RaceLabel finishedLabel;     // of the last one; RCTC only
+  uint32_t racedAt = 0;        // when a race was last seen on track; 0 = never
+  const Profile& profile() const { return p_; }
 
  private:
   uint32_t stepRctc();

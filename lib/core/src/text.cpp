@@ -157,6 +157,14 @@ std::string formatClock(long ms) {
   return b;
 }
 
+static long long sinceEpoch(int y, int m, int d, int hh, int mm, int ss) {
+  if (m <= 2) y--;  // days from 1970, counting years from March
+  long long era = y / 400, yoe = y - era * 400;
+  long long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  long long days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+  return days * 86400 + hh * 3600 + mm * 60 + ss;
+}
+
 long long parseHttpDate(const std::string& s) {
   static const std::string kMonths = "JanFebMarAprMayJunJulAugSepOctNovDec";
   int d = 0, y = 0, hh = 0, mm = 0, ss = 0;
@@ -164,12 +172,14 @@ long long parseHttpDate(const std::string& s) {
   if (sscanf(s.c_str(), "%*3s, %d %3s %d %d:%d:%d GMT", &d, mon, &y, &hh, &mm, &ss) != 6) return 0;
   size_t at = kMonths.find(mon);
   if (at == std::string::npos || at % 3 != 0 || y < 2024) return 0;
-  int m = (int)at / 3 + 1;
-  if (m <= 2) y--;  // days from 1970, counting years from March
-  long long era = y / 400, yoe = y - era * 400;
-  long long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
-  long long days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
-  return days * 86400 + hh * 3600 + mm * 60 + ss;
+  return sinceEpoch(y, (int)at / 3 + 1, d, hh, mm, ss);
+}
+
+long long parseIsoTime(const std::string& s) {
+  int y = 0, m = 0, d = 0, hh = 0, mm = 0, ss = 0;
+  if (sscanf(s.c_str(), "%d-%d-%dT%d:%d:%d", &y, &m, &d, &hh, &mm, &ss) != 6 || s.back() != 'Z') return 0;
+  if (y < 2024 || m < 1 || m > 12) return 0;
+  return sinceEpoch(y, m, d, hh, mm, ss);
 }
 
 static std::vector<std::string> words(const std::string& s) {

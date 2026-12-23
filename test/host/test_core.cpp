@@ -11,6 +11,7 @@
 #include "club_list.h"
 #include "driver_search.h"
 #include "follower.h"
+#include "race_log.h"
 #include "rcresults.h"
 #include "rctc.h"
 #include "scheduler.h"
@@ -47,6 +48,10 @@ static void text() {
   EQ(parseHttpDate("Mon, 21 Dec 2026 20:40:00 GMT"), 1797885600);
   EQ(parseHttpDate("Tue, 29 Feb 2028 00:00:01 GMT"), 1835395201);
   EQ(parseHttpDate("yesterday"), 0);
+  EQ(parseIsoTime("2026-12-21T20:40:00Z"), 1797885600);
+  EQ(parseIsoTime("2026-12-21T20:40:00.123456Z"), 1797885600);
+  EQ(parseIsoTime("2026-12-21T20:40:00+01:00"), 0);
+  EQ(parseIsoTime(""), 0);
 }
 
 static void liveRacing() {
@@ -533,6 +538,13 @@ struct FakeSite {
                   [this](tm& t) {
                     t = today;
                     return timeKnown;
+                  },
+                  // In small pieces, as they arrive over a network.
+                  [this](const std::string& url, const std::function<void(const char*, size_t)>& use) {
+                    std::string body;
+                    bool ok = outside.get(url, body, nullptr);
+                    for (size_t at = 0; at < body.size(); at += 7) use(body.data() + at, std::min<size_t>(7, body.size() - at));
+                    return ok;
                   }};
   FakeSite() { setDay(13, 11, 346); }  // the newest meeting in venue.html
   void setDay(int day, int month, int yday) {
@@ -1212,6 +1224,236 @@ static void myRacesRctc() {
   EQ(f.data.coming->size(), 4u);
 }
 
+// A pretend file on a pretend card.
+struct FakeCard {
+  std::string text;
+  bool in = true, reads = true, writes = true;
+  int asked = 0;
+  RaceLog::File file{[this] {
+                       asked++;
+                       return in;
+                     },
+                     [this](const std::string& what, bool& found, bool& empty) {
+                       found = text.find(what) != std::string::npos;
+                       empty = text.empty();
+                       return reads;
+                     },
+                     [this](const std::string& lines) {
+                       if (writes) text += lines;
+                       return writes;
+                     }};
+  std::vector<std::string> rows() const {
+    std::vector<std::string> out;
+    size_t at = 0;
+    for (size_t end; (end = text.find("\r\n", at)) != std::string::npos; at = end + 2) out.push_back(text.substr(at, end - at));
+    return out;
+  }
+};
+
+static void raceResultPages() {
+  std::vector<long> laps;
+  OK(rcresults::parseLaps(fixture("driver.html"), laps));
+  EQ(laps.size(), 27u);
+  EQ(laps[0], 11080);   // grey, as the first one is
+  EQ(laps[17], 10720);  // the best, in bold
+  EQ(laps[26], 11620);
+  OK(!rcresults::parseLaps(fixture("race.html"), laps));
+  OK(!rcresults::parseLaps(changed(fixture("driver.html"), "<td>5</td>", "<td>6</td>"), laps));
+  OK(!rcresults::parseLaps("", laps));
+  EQ(laps.size(), 27u);  // left alone
+
+  const std::string race = fixture("race.html");
+  EQ(rcresults::findDriver(race, "Fran O'Mock"), 1);
+  EQ(rcresults::findDriver(race, "Fran"), 0);
+  EQ(rcresults::findDriver("", "Fran"), 0);
+  std::string date, event;
+  OK(rcresults::parseMeetingOf(race, date, event));
+  EQ(date, "2026-12-13");
+  EQ(event, "MicroB Championship");
+  OK(!rcresults::parseMeetingOf("<h4>Glasgow RC</h4><h4>Soon</h4>", date, event));
+  const std::vector<long> ids = rcresults::finishedRaces(fixture("meeting.html"));
+  EQ(ids.size(), 18u);
+  EQ(ids.front(), 465090);
+}
+
+static void logRcResults() {
+  FakeSite site;
+  site.today.tm_hour = 14;
+  site.today.tm_min = 5;
+  const std::string meeting = "<a href=\"Listing?listingId=1\">Heat List</a>", race = "<a href=\"RaceResult?raceId=";
+  site.pages = {{"venueId=1057", fixture("venue.html")},
+                {"LiveRace?meetingId=22334", fixture("live-countdown.html")},
+                {"MeetingSummary?meetingId=22334", meeting + race + "465398\">Race 2</a>"},
+                {"RaceResult?raceId=465398", changed(fixture("race.html"), "Alex Example", "Someone Else")}};
+  Follower f(clubProfile(), site.outside);
+  FakeCard card;
+  RaceLog log(site.outside, card.file);
+  log.weather = std::make_shared<const Weather>(Weather{{18.44f, 50, 1000}, {}});
+  auto step = [&](uint32_t later = 30000) {
+    site.now += later;
+    f.step();
+    log.step(f);
+  };
+  step();
+  EQ(card.asked, 0);  // nobody's name is set
+  f.racer = "example alex";
+  card.in = false;
+  int asked = site.count("");
+  log.step(f);
+  EQ(card.asked, 1);
+  EQ(site.count(""), asked);  // no card, so nothing is read for it
+  card.in = true;
+  step();
+  EQ(card.text, "");  // the racer wasn't in it
+  asked = site.count("RaceResult?raceId=465398");
+  step();
+  EQ(site.count("RaceResult?raceId=465398"), asked);  // read once
+
+  // The racer's race: nothing is read while it is on, then it is logged with its laps, the time and the temperature.
+  site.pages["LiveRace?meetingId=22334"] = fixture("live-racing.html");
+  site.pages["MeetingSummary?meetingId=22334"] = meeting + race + "465398\">Race 2</a>" + race + "465402\">Race 3</a>";
+  site.pages["RaceResult?raceId=465402"] = fixture("race.html");
+  site.pages["DriverResult?raceId=465402&driverId=1"] = fixture("driver.html");
+  step();
+  EQ(site.count("DriverResult"), 0);
+  site.pages["LiveRace?meetingId=22334"] = fixture("live-finished.html");
+  step();
+  EQ(log.problem, "");
+  EQ(log.added, 1);
+  EQ(card.rows().size(), 2u);
+  EQ(card.text.substr(0, 27), "Date,Time,Event,Round,Race,");
+  const std::string row = "2026-12-13,14:05,MicroB Championship,Finals - Round 2,Race 3,MicroB - B Final,Alex Example,2,1,6,27,311.550,10.720,"
+                          "18.4,,RC-Results 465402 1 2026-12-13,11.080,11.200,";
+  EQ(card.rows()[1].substr(0, row.size()), row);
+  // As many cells before the first lap as there are headings.
+  const std::string head = card.rows()[0].substr(0, card.rows()[0].find("Lap 1,")), before = row.substr(0, row.find("11.080"));
+  EQ(std::count(head.begin(), head.end(), ','), std::count(before.begin(), before.end(), ','));
+  step();
+  EQ(card.rows().size(), 2u);
+
+  // After a restart it is known from the file, without reading the laps again.
+  Follower g(clubProfile(), site.outside);
+  g.racer = f.racer;
+  RaceLog again(site.outside, card.file);
+  for (int i = 0; i < 4; i++) {
+    site.now += 30000;
+    g.step();
+    again.step(g);
+  }
+  EQ(card.rows().size(), 2u);
+  EQ(again.added, 0);
+
+  // On an empty card the day's races are filled in, with no time or temperature, as those aren't known.
+  FakeCard other;
+  RaceLog late(site.outside, other.file);
+  late.weather = log.weather;
+  late.step(g);
+  late.step(g);
+  EQ(other.rows().size(), 2u);
+  EQ(other.rows()[1].substr(0, 32), "2026-12-13,,MicroB Championship,");
+  OK(other.rows()[1].find("10.720,,,RC-Results") != std::string::npos);
+}
+
+static void logProblems() {
+  FakeSite site;
+  site.pages = {{"venueId=1057", fixture("venue.html")},
+                {"LiveRace?meetingId=22334", fixture("live-finished.html")},
+                {"MeetingSummary?meetingId=22334", "<a href=\"Listing?listingId=1\">Heat List</a><a href=\"RaceResult?raceId=465402\">Race 3</a>"},
+                {"RaceResult?raceId=465402", fixture("race.html")}};
+  Follower f(clubProfile(), site.outside);
+  f.racer = "Alex Example";
+  f.step();
+  {
+    // The laps never come: the result is logged without them in the end.
+    FakeCard card;
+    RaceLog log(site.outside, card.file);
+    log.step(f);
+    log.step(f);
+    EQ(site.count("DriverResult"), 1);  // not again at once
+    EQ(log.problem, "Lap times could not be read");
+    for (int i = 0; i < 4; i++) {
+      site.now += 30000;
+      log.step(f);
+    }
+    EQ(card.rows().size(), 2u);
+    OK(card.rows()[1].find(",Lap times could not be read,RC-Results") != std::string::npos);
+  }
+  site.pages["DriverResult?raceId=465402&driverId=1"] = fixture("driver.html");
+  {
+    // A card that can't be used for a while loses nothing.
+    FakeCard card;
+    RaceLog log(site.outside, card.file);
+    card.writes = false;
+    for (int i = 0; i < 10; i++) {
+      site.now += 30000;
+      log.step(f);
+    }
+    EQ(log.problem, "The race log could not be written to the card");
+    card.writes = true;
+    card.reads = false;
+    site.now += 30000;
+    log.step(f);
+    EQ(log.problem, "The race log on the card could not be read");
+    EQ(card.text, "");
+    card.reads = true;
+    site.now += 30000;
+    log.step(f);
+    EQ(log.problem, "");
+    EQ(card.rows().size(), 2u);
+  }
+  {
+    // Another driver with the same name: never the wrong one's times.
+    site.pages["RaceResult?raceId=465402"] = changed(fixture("race.html"), "Bo Sample", "Example, Alex");
+    FakeCard card;
+    RaceLog log(site.outside, card.file);
+    log.step(f);
+    EQ(card.rows().size(), 2u);
+    OK(card.rows()[1].find("Alex Example,,,6,,,,,Two drivers have your name so neither is logged,") != std::string::npos);
+  }
+  {
+    // Text that a spreadsheet would take for a sum, or for two cells.
+    site.pages["RaceResult?raceId=465402"] = changed(fixture("race.html"), "- MicroB Championship</a>", "- =1+1, &quot;x&quot;</a>");
+    FakeCard card;
+    RaceLog log(site.outside, card.file);
+    log.step(f);
+    OK(card.text.find(",\"'=1+1, \"\"x\"\"\",") != std::string::npos);
+  }
+}
+
+static void logRctc() {
+  setenv("TZ", timeZone("Europe/Berlin").rules, 1);
+  tzset();
+  FakeSite site;
+  site.pages = {{"/boards/now-next", changed(fixture("now-next.json"), "\"RUNNING\"", "\"STOPPED\"")},
+                {"/api/v1/results/500", fixture("race-result.json")}};
+  Profile p;
+  p.source = Source::Rctc;
+  p.rctcUrl = "http://10.0.0.2:8080";
+  Follower f(p, site.outside);
+  f.racer = "Zo\u00eb Example";
+  FakeCard card;
+  RaceLog log(site.outside, card.file);
+  f.step();
+  log.step(f);
+  EQ(log.problem, "");
+  EQ(card.rows().size(), 2u);
+  EQ(card.rows()[1], "2026-12-23,15:05,Club Round 3,\"Qualifying, round 1\",Heat 1,Stock Buggy,Zoe Example,4,2,3,3,62.310,20.105,,"
+                     "Did not finish,RCTC 500 12 2026-12-23,21.005,,20.105");
+  f.step();
+  log.step(f);
+  EQ(site.count("/api/v1/results/"), 1);
+  setenv("TZ", "UTC0", 1);
+  tzset();
+
+  // An answer that isn't a result, or is cut short.
+  rctc::ResultReader r("Zoe Example");
+  const std::string junk = "{\"error\":\"x\"}", cut = fixture("race-result.json").substr(0, 200);
+  r.add(junk.data(), junk.size());
+  EQ(r.finishedAt, 0);
+  r.add(cut.data(), cut.size());
+  EQ(r.found, 0);
+}
+
 int main() {
   text();
   names();
@@ -1244,6 +1486,10 @@ int main() {
   listsClubs();
   myRacesSharedName();
   myRacesRctc();
+  raceResultPages();
+  logRcResults();
+  logProblems();
+  logRctc();
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
 }

@@ -79,6 +79,11 @@ uint32_t Follower::stepRctc() {
   bool ok = out_.get(base + "/now-next" + event, body, nullptr) && rctc::parseNowNext(body, ids_, data);
   result(ok, "RCTC not reachable at " + p_.rctcUrl.substr(p_.rctcUrl.find("://") + 3));
   if (!ok) return 3000;
+  finished.clear();
+  if (ids_.lastId > 0) finished.push_back(ids_.lastId);
+  finishedLabel = ids_.last;
+  finishedKnown = true;
+  if (data.phase == Phase::Racing) racedAt = std::max<uint32_t>(out_.millis(), 1);
   if (ids_.currentId > 0) {
     std::string race = base + "/races/" + std::to_string(ids_.currentId);
     if (out_.get(race + "/live-timing", body, nullptr)) rctc::parseLive(body, data);
@@ -373,6 +378,8 @@ uint32_t Follower::stepRcResults() {
       data = Snapshot();
       listings_ = Listings();
       meetingRead_ = false;
+      finished.clear();
+      finishedKnown = false;
       orderOf_ = 0;
       orderAt_ = resultAt_ = 0;
       place_ = Place();
@@ -401,15 +408,19 @@ uint32_t Follower::stepRcResults() {
   bool racing = data.phase == Phase::Racing;
   if (wasRacing_ && !racing) resultAt_ = 0;  // look for the new result at once
   wasRacing_ = racing;
+  if (racing && ok) racedAt = std::max<uint32_t>(out_.millis(), 1);
   bool lists = need[(size_t)View::Qualifying] || need[(size_t)View::NextDrivers] || need[(size_t)View::MyRaces];
   if ((!racing || (lists && !meetingRead_)) && due(resultAt_, kMinute / 2) &&
       out_.get(site + meetingPath(meeting_), body, "<footer")) {
-    long newest = newestRace(body);
+    std::vector<long> results = finishedRaces(body);
+    long newest = results.empty() ? 0 : results.back();
     Listings found = {findListing(body, "Practice List"), findListing(body, "Heat List"),
                       findListing(body, "Final List"), findListing(body, "Qualifying - Round"), newest};
     if (found.practice || found.heats || found.finals || found.order) {  // else it may not be the meeting's page
       listings_ = found;
       meetingRead_ = true;
+      finished = std::move(results);
+      finishedKnown = true;
     }
     if (newest > 0 && newest != lastRace_ && out_.get(site + racePath(newest), body, "<footer") &&
         parseRace(body, data))

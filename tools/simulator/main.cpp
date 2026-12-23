@@ -10,6 +10,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -17,6 +18,7 @@
 #include "driver_search.h"
 #include "follower.h"
 #include "mock/readings.h"
+#include "race_log.h"
 #include "text.h"
 
 #define LGFX_USE_V1
@@ -61,7 +63,35 @@ bool get(const std::string& url, std::string& body, const char*) {
   return ok && code == 200;
 }
 
-const Outside outside{get, now, localTime};
+bool readPieces(const std::string& url, const std::function<void(const char*, size_t)>& use) {
+  std::unique_ptr<CURL, void (*)(CURL*)> curl(curl_easy_init(), curl_easy_cleanup);
+  curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
+  curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT, 8L);
+  curl_easy_setopt(curl.get(), CURLOPT_FAILONERROR, 1L);
+  curl_write_callback pass = [](char* p, size_t size, size_t n, void* to) {
+    (*(const std::function<void(const char*, size_t)>*)to)(p, size * n);
+    return size * n;
+  };
+  curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, pass);
+  curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &use);
+  return curl_easy_perform(curl.get()) == CURLE_OK;
+}
+
+const Outside outside{get, now, localTime, readPieces};
+
+// The race log, in memory.
+RaceLog::File logFile(std::string& text) {
+  return {[] { return true; },
+          [&text](const std::string& what, bool& found, bool& empty) {
+            found = text.find(what) != std::string::npos;
+            empty = text.empty();
+            return true;
+          },
+          [&text](const std::string& lines) {
+            text += lines;
+            return true;
+          }};
+}
 
 long changedAt() {
   struct stat s;
@@ -195,9 +225,13 @@ int check() {
       Follower f(p, outside);
       f.need.set();
       f.racer = "Alex Example";
-      bool live = false, result = false, order = false, drivers = false, coming = false;
-      for (uint32_t until = now() + 90000; now() < until && !(live && result && order && drivers && coming);) {
+      std::string file;
+      RaceLog log(outside, logFile(file));
+      bool live = false, result = false, order = false, drivers = false, coming = false, logged = false;
+      for (uint32_t until = now() + 90000; now() < until && !(live && result && order && drivers && coming && logged);) {
         uint32_t wait = f.step();
+        log.step(f);
+        logged |= log.added > 0 && file.find("could not be read") == std::string::npos;
         live |= f.data.phase == Phase::Racing && !f.data.live.empty() && f.data.live[0].laps > 0;
         result |= !f.data.lastResult.empty();
         order |= f.data.qualifying != nullptr;
@@ -206,9 +240,9 @@ int check() {
           for (const ComingRace& r : *f.data.coming) coming |= r.mine;
         std::this_thread::sleep_for(std::chrono::milliseconds(wait));
       }
-      printf("%s: live race %s, last result %s, qualifying %s, next drivers %s, my races %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
-             result ? "read" : "NOT READ", order ? "read" : "NOT READ", drivers ? "read" : "NOT READ", coming ? "read" : "NOT READ", f.status.c_str());
-      if (!live || !result || !order || !drivers || !coming) failed++;
+      printf("%s: live race %s, last result %s, qualifying %s, next drivers %s, my races %s, race log %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
+             result ? "read" : "NOT READ", order ? "read" : "NOT READ", drivers ? "read" : "NOT READ", coming ? "read" : "NOT READ", logged ? "written" : "NOT WRITTEN", f.status.c_str());
+      if (!live || !result || !order || !drivers || !coming || !logged) failed++;
       if (p.source != Source::RcResults) return;
       DriverSearch search(p, outside, "Example");
       while (!search.step()) {}

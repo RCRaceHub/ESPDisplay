@@ -1,5 +1,7 @@
 """The mock race day as RCTimingControl's spectator board endpoints, following its docs/api.md."""
 
+import time
+
 
 def _race(r, status):
     return {"raceId": r.id, "label": f"{r.phase} {r.round} — {r.class_name}",
@@ -87,11 +89,26 @@ def races(day):
             for r in (Race(n, day.race_seconds) for n in range(start, start + len(PROGRAMME)))]
 
 
+def _result_rows(r):
+    return [{"position": pos, "entryId": x["car"], "driverName": x["name"], "carNumber": str(x["car"]),
+             "lapsCompleted": x["laps"], "totalTimeMs": round(x["total"] * 1000), "bestLapMs": _ms(x["best"]),
+             "gapToLeaderMs": None, "dnf": False, "dns": False} for pos, x in enumerate(r.order(r.length), 1)]
+
+
 def results(day):
     if not day.finished or not day.meeting_today:
         return {"eventId": None, "eventName": None, "race": None, "results": [], "legs": None}
     r = day.finished[-1]
-    rows = [{"position": pos, "entryId": x["car"], "driverName": x["name"], "carNumber": str(x["car"]),
-             "lapsCompleted": x["laps"], "totalTimeMs": round(x["total"] * 1000), "bestLapMs": _ms(x["best"]),
-             "gapToLeaderMs": None, "dnf": False, "dns": False} for pos, x in enumerate(r.order(r.length), 1)]
-    return {"eventId": 1, "eventName": "Mock Race Day", "race": _race(r, "FINISHED"), "results": rows, "legs": None}
+    return {"eventId": 1, "eventName": "Mock Race Day", "race": _race(r, "FINISHED"), "results": _result_rows(r), "legs": None}
+
+
+def race_result(day, race_id):
+    """A finished race with every driver's laps, in the order RCTC writes it."""
+    for r in day.finished:
+        if r.id == race_id:
+            laps = [{"lapNumber": n, "entryId": car, "position": 1, "lapTimeMs": round(lap * 1000)}
+                    for car, _, crossings in r.cars for n, (_, lap) in enumerate(crossings, 1)]
+            when = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+            return {"raceId": r.id, "raceLabel": _race(r, "FINISHED")["label"], "finishedAt": when,
+                    "positions": _result_rows(r), "lapHistory": laps, "clubBranding": {"clubName": "Mock RC Club", "logoUrl": None}}
+    return None

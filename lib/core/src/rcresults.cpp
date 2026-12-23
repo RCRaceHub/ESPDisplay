@@ -26,6 +26,9 @@ std::string livePath(long id) { return "/Viewer/Main/LiveRace?meetingId=" + std:
 std::string meetingPath(long id) { return "/Viewer/Main/MeetingSummary?meetingId=" + std::to_string(id); }
 std::string racePath(long id) { return "/Viewer/Main/RaceResult?raceId=" + std::to_string(id); }
 std::string listingPath(long id) { return "/Viewer/Main/Listing?listingId=" + std::to_string(id); }
+std::string driverPath(long race, long driver) {
+  return "/Viewer/Main/DriverResult?raceId=" + std::to_string(race) + "&driverId=" + std::to_string(driver);
+}
 
 bool parseClubs(const std::string& html, std::vector<Club>& out) {
   const std::string link = "VenueMeetings?venueId=";
@@ -210,15 +213,22 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* plac
   return true;
 }
 
-long newestRace(const std::string& html) {
+std::vector<long> finishedRaces(const std::string& html) {
   const std::string link = "RaceResult?raceId=";
-  long newest = 0;
+  std::vector<long> ids;
   for (size_t at = 0; (at = html.find(link, at)) != std::string::npos;) {
     at += link.size();
     long id = atol(html.c_str() + at);
-    if (id > newest) newest = id;
+    if (id > 0) ids.push_back(id);
   }
-  return newest;
+  std::sort(ids.begin(), ids.end());  // the site numbers them as they are run
+  ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+  return ids;
+}
+
+long newestRace(const std::string& html) {
+  const std::vector<long> ids = finishedRaces(html);
+  return ids.empty() ? 0 : ids.back();
 }
 
 long findListing(const std::string& html, const std::string& name) {
@@ -269,6 +279,66 @@ bool parseRace(const std::string& html, Snapshot& out) {
   out.lastRace.className = afterDash(race);
   out.lastRace.round = htmlText(round);
   out.lastResult = rows;
+  return true;
+}
+
+bool parseMeetingOf(const std::string& html, std::string& date, std::string& event) {
+  std::string heading;
+  size_t at = 0;
+  if (!between(html, "<h4", "</h4>", at, heading) || !between(html, "<h4", "</h4>", at, heading)) return false;
+  heading = htmlText("<" + heading);  // "13/12/2026 - MicroB Championship"
+  int d = 0, m = 0, y = 0;
+  if (sscanf(heading.c_str(), "%d/%d/%d", &d, &m, &y) != 3 || d < 1 || d > 31 || m < 1 || m > 12 || y < 2000 || y > 2999) return false;
+  char iso[16];
+  snprintf(iso, sizeof iso, "%04d-%02d-%02d", y, m, d);
+  date = iso;
+  event = afterDash(heading);
+  return true;
+}
+
+long findDriver(const std::string& html, const std::string& name) {
+  const std::string link = "DriverResult?raceId=", driver = "driverId=";
+  for (size_t at = 0; (at = html.find(link, at)) != std::string::npos;) {
+    at += link.size();
+    size_t open = html.find('>', at), id = html.find(driver, at);
+    size_t close = open == std::string::npos ? open : html.find("</a>", open);
+    if (close == std::string::npos) break;
+    if (id < open && sameName(htmlText(html.substr(open + 1, close - open - 1)), name))
+      return atol(html.c_str() + id + driver.size());
+  }
+  return 0;
+}
+
+bool parseLaps(const std::string& html, std::vector<long>& lapsMs) {
+  std::string head, body, tr, cell;
+  int lap = -1, time = -1;
+  size_t at = 0;
+  // The first table on the page is a summary, with no headings.
+  while (lap < 0 || time < 0) {
+    if (!between(html, "<thead", "</thead>", at, head)) return false;
+    lap = time = -1;
+    int col = 0;
+    for (size_t h = 0; between(head, "<th", "</th>", h, cell); col++) {
+      std::string name = htmlText("<" + cell);
+      if (name == "Lap") lap = col;
+      else if (name == "Time") time = col;
+    }
+  }
+  if (!between(html, "<tbody", "</tbody>", at, body)) return false;
+  std::vector<long> laps;
+  for (size_t r = 0; between(body, "<tr", "</tr>", r, tr);) {
+    int col = 0, number = 0;
+    long ms = 0;
+    for (size_t c = 0; between(tr, "<td", "</td>", c, cell); col++) {
+      std::string text = htmlText("<" + cell);
+      if (col == lap) number = atoi(text.c_str());
+      else if (col == time) ms = secondsToMs(text);
+    }
+    if (number != (int)laps.size() + 1) return false;  // not the list it was
+    laps.push_back(ms);
+  }
+  if (laps.empty()) return false;
+  lapsMs = std::move(laps);
   return true;
 }
 

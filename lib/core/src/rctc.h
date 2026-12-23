@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 #include "model.h"
 
@@ -11,6 +12,7 @@ struct Races {
   long currentId = 0;  // the race to show live: on track, stopped or on the grid
   long nextId = 0;
   long lastId = 0;
+  RaceLabel last;
 };
 
 // GET /boards/now-next. Sets event, phase, current and next, and clears the live rows when nothing is on.
@@ -37,5 +39,28 @@ struct ListedRace {
 bool parseRaces(const std::string& json, std::vector<ListedRace>& out);
 // A race as `coming` has it.
 ComingRace comingRace(const RaceLabel& l);
+
+// GET /api/v1/results/{raceId}: one driver's result and laps, picked out of a finished race. The answer has every lap of
+// every driver, too much to hold in the display's memory, so it is read as it arrives.
+class ResultReader {
+ public:
+  explicit ResultReader(const std::string& name) : name_(name) {}
+  void add(const char* piece, size_t size);
+
+  long long finishedAt = 0;  // seconds since 1970; 0 = not known
+  int drivers = 0;           // in the race; 0 when it wasn't a result
+  int found = 0;             // with the name
+  Row row;                   // of the first of them
+  long entryId = 0;
+  bool retired = false, absent = false;
+  std::vector<long> lapsMs;
+
+ private:
+  void object();  // reads text_, an object with no others in it, or the start of the answer
+
+  const std::string name_;
+  std::string text_;
+  bool quoted_ = false, escaped_ = false, tooLong_ = false;
+};
 
 }  // namespace rctc

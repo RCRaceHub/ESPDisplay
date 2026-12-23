@@ -98,6 +98,8 @@ class Handler(BaseHTTPRequestHandler):
             return rc_results.meeting(day)
         if path == "/Viewer/Main/RaceResult":
             return rc_results.race(day, int(query.get("raceId", 0)))
+        if path == "/Viewer/Main/DriverResult":
+            return rc_results.driver(day, int(query.get("raceId", 0)), int(query.get("driverId", 0)))
         if path == "/Viewer/Main/Listing":
             return rc_results.listing(day, int(query.get("listingId", 0)))
         if path in ("/api/v1/boards/qualifying", "/api/v1/boards/live-qualifying", "/api/v1/boards/ticker"):
@@ -109,6 +111,9 @@ class Handler(BaseHTTPRequestHandler):
             return rctc.now_next(day)
         if path == "/api/v1/boards/results":
             return rctc.results(day)
+        match = re.fullmatch(r"/api/v1/results/(\d+)", path)
+        if match:
+            return rctc.race_result(day, int(match[1]))
         match = re.fullmatch(r"/api/v1/boards/races/(\d+)/(live-timing|clock)", path)
         if match:
             return (rctc.clock if match[2] == "clock" else rctc.live_timing)(day, int(match[1]))
