@@ -291,6 +291,29 @@ static void config() {
   OK(back.profile().views == c.profile().views);
   OK(configFromJson(configToJson(c, true), Config(), back));
   EQ(back.networks[0].password, "secret");
+  // The PIN is kept like a password, and only a new one that can be typed replaces it.
+  OK(configToJson(c, false).find("pin") == std::string::npos);
+  c.display.pin = "2468";
+  shown = configToJson(c, false);
+  OK(shown.find("2468") == std::string::npos && shown.find("\"pinSet\":true") != std::string::npos);
+  auto pinFrom = [&](const std::string& display) {
+    OK(configFromJson("{\"display\":{" + display + "},\"profiles\":[{}]}", c, back));
+    return back.display.pin;
+  };
+  EQ(pinFrom(""), "2468");
+  for (const char* bad : {"\"123\"", "\"123456789\"", "\"12a4\"", "1357", "null"}) EQ(pinFrom("\"pin\":" + std::string(bad)), "2468");
+  EQ(pinFrom("\"pin\":\"13579\""), "13579");
+  EQ(pinFrom("\"pin\":\"\""), "");
+  OK(configFromJson(configToJson(c, true), Config(), back) && back.display.pin == "2468");
+  c.display.pin.clear();
+  auto hostFrom = [&](const std::string& name) {
+    OK(configFromJson("{\"display\":{\"hostName\":\"" + name + "\"},\"profiles\":[{}]}", Config(), back));
+    return back.display.hostName;
+  };
+  EQ(hostFrom("Dave's  Stand 2!"), "dave-s-stand-2");
+  EQ(hostFrom("-"), "rc-display");
+  EQ(hostFrom("abcdefghijklmnopqrstuvw-xyz"), "abcdefghijklmnopqrstuvw");
+  OK(configFromJson("{\"display\":{\"timeZone\":\"Mars\"},\"profiles\":[{}]}", c, back) && back.display.timeZone == "Europe/London");
   c.display.twelveHour = false;
   c.display.analogueClock = true;
   OK(configFromJson(configToJson(c, false), c, back));
@@ -325,6 +348,33 @@ static void config() {
   OK(sameSource(a, b));
   b.venueId++;
   OK(!sameSource(a, b));
+}
+
+// Noon UTC in winter and summer, and either side of the clocks changing at 01:00 UTC.
+static void timeZones() {
+  auto at = [](const char* id, time_t utc) {
+    setenv("TZ", timeZone(id).rules, 1);
+    tzset();
+    tm t = {};
+    localtime_r(&utc, &t);
+    char s[8];
+    strftime(s, sizeof s, "%H:%M", &t);
+    return std::string(s);
+  };
+  const time_t winter = 1798027200, summer = 1784116800, spring = 1774746000, autumn = 1792890000;
+  const char* zones[] = {"Europe/London", "Europe/Berlin", "Europe/Helsinki"};
+  EQ(kTimeZones.size(), 3u);
+  for (int i = 0; i < 3; i++) {
+    auto hour = [&](int h) { return (h + i < 10 ? "0" : "") + std::to_string(h + i); };
+    EQ(at(zones[i], winter), hour(12) + ":00");
+    EQ(at(zones[i], summer), hour(13) + ":00");
+    EQ(at(zones[i], spring - 60), hour(0) + ":59");
+    EQ(at(zones[i], spring), hour(2) + ":00");
+    EQ(at(zones[i], autumn - 60), hour(1) + ":59");
+    EQ(at(zones[i], autumn), hour(1) + ":00");
+  }
+  unsetenv("TZ");
+  tzset();
 }
 
 // The example in the docs has every setting, in the order the display writes them.
@@ -1174,6 +1224,7 @@ int main() {
   rctcBoards();
   rctcLists();
   config();
+  timeZones();
   exampleSettings();
   scheduler();
   weatherLog();

@@ -84,7 +84,7 @@ struct Device {
 
 // Middles of the tiles: on the menu, which has five rows, and on the Display page, which has four.
 constexpr int kLeft = 80, kRight = 240, kView1 = 54, kView2 = 95, kView3 = 136, kView4 = 177, kView5 = 218;
-constexpr int kRow1 = 58, kRow2 = 109, kRow3 = 160;
+constexpr int kRow1 = 58, kRow2 = 109, kRow3 = 160, kRow4 = 211;
 // Middles of the rows of the Settings list, and of the tiles on its Screens page.
 constexpr int kProfile = 54, kScreens = 95, kDisplay = 136, kWifi = 177, kBack = 218;
 constexpr int kTile1 = 49, kTile2 = 83, kTile4 = 151, kTile5 = 185, kTile6 = 219;
@@ -443,6 +443,19 @@ static void clockStyles() {
   OK(!d.config.display.twelveHour && !d.config.display.analogueClock);
   OK(figures12 != dial12 && figures != figures12 && figures != dial);
   OK(choose(kLeft) == dial);
+
+  openSettings(d, kDisplay);
+  for (const char* zone : {"Europe/Berlin", "Europe/Helsinki", "Europe/London"}) {
+    d.tap(kLeft, kRow4);
+    OK(d.config.display.timeZone == zone);
+  }
+  d.tap(300, 10);
+  // The menu can take away the settings page's PIN, and only offers to when there is one.
+  d.config.display.pin = "2468";
+  d.app.setConfig(d.config, d.now);
+  openSettings(d, 185);
+  OK(d.config.display.pin.empty());
+  d.tap(300, 10);
 
   // The choice of 12 or 24 hours shows in the corner of a race screen too.
   d.tap(160, 120);

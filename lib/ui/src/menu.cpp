@@ -77,6 +77,7 @@ Menu display(const DisplayOptions& d) {
            {"Invert colours", Action::ToggleInvert, 0, onOff(d.invertColours)},
            {"Analogue clock", Action::ToggleAnalogue, 0, onOff(d.analogueClock)},
            {"12-hour time", Action::ToggleTwelveHour, 0, onOff(d.twelveHour)},
+           {"Time zone", Action::NextTimeZone, 0, timeZone(d.timeZone).name},
            link("Back", Page::Settings)}};
 }
 
@@ -84,11 +85,16 @@ Menu display(const DisplayOptions& d) {
 
 Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network) {
   switch (page) {
-    case Page::Settings:
-      return {address + "  on " + network,
-              1,
-              {link("Profile", Page::Profiles, c.profile().name), link("Screens", Page::Screens),
-               link("Display", Page::Display), {"WiFi setup", Action::SetUpWifi}, link("Back", Page::Views)}};
+    case Page::Settings: {
+      Menu m{address + "  on " + network,
+             1,
+             {link("Profile", Page::Profiles, c.profile().name), link("Screens", Page::Screens),
+              link("Display", Page::Display), {"WiFi setup", Action::SetUpWifi}}};
+      // For a forgotten one: whoever can touch the display may change it anyway.
+      if (!c.display.pin.empty()) m.items.push_back({"Remove the settings page's PIN", Action::RemovePin});
+      m.items.push_back(link("Back", Page::Views));
+      return m;
+    }
     case Page::Profiles: return profiles(c);
     case Page::Screens: return screens(c.profile());
     case Page::Display: return display(c.display);
@@ -129,6 +135,12 @@ bool applyChange(Config& c, const MenuItem& item) {
     case Action::ToggleInvert: c.display.invertColours = !c.display.invertColours; return true;
     case Action::ToggleAnalogue: c.display.analogueClock = !c.display.analogueClock; return true;
     case Action::ToggleTwelveHour: c.display.twelveHour = !c.display.twelveHour; return true;
+    case Action::NextTimeZone: {
+      size_t at = &timeZone(c.display.timeZone) - kTimeZones.data();
+      c.display.timeZone = kTimeZones[(at + 1) % kTimeZones.size()].id;
+      return true;
+    }
+    case Action::RemovePin: c.display.pin.clear(); return true;
     default: return false;
   }
 }

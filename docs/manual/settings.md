@@ -14,14 +14,17 @@ Tap the screen, then **Settings**. Each tap is saved straight away.
 |---|---|
 | **Profile** | Switches between your saved profiles |
 | **Screens** | What [**Automatic**](using.md#automatic) steps through, for the profile in use. Tap a screen to add or remove it; the number is its turn. The other tiles step through their choices |
-| **Display** | Brightness, turning the picture or its colours round, and how the clock looks |
+| **Display** | Brightness, turning the picture or its colours round, how the clock looks and the time zone |
 | **WiFi setup** | Restarts the display, ready to [join another network](getting-started.md#2-connect-it-to-wifi) |
+| **Remove the settings page's PIN** | Only there when [a PIN](#name-and-pin) is set |
 
 ## On a phone or laptop
 
 This has every setting, including what needs typing. On the same WiFi, open the address at the top of the display's **Settings**, or `http://rc-display.local`. Nothing changes until you press **Save**.
 
-Anyone on the same WiFi can open this page and change things. It never shows saved WiFi passwords.
+Anyone on the same WiFi can open this page, and change things unless you set [a PIN](#name-and-pin). It never shows saved WiFi passwords.
+
+The WiFi setup page only joins a network. The rest is here because looking up clubs and drivers needs internet, which the display doesn't have until it has joined one.
 
 ### Profiles
 
@@ -32,9 +35,9 @@ A profile holds everything about following one club or system. **Add a copy** ma
 | Setting | |
 |---|---|
 | Club | Tap it and type part of the club's name, then tap the club. The names come from [RC-Results](https://www.rc-results.com/Viewer/), so the display needs internet |
-| Use a club number instead | For when the list can't be read. It's the number after `venueId=` in the club's address on RC-Results. Glasgow RC is 1057 |
-| Meeting number | 0 finds today's meeting. A number follows that meeting. Choosing another club puts it back to 0 |
-| Test address | Leave empty. Only for the [mock race day](../developer/simulator.md#mock-race-day-for-a-real-board) |
+| **Advanced**: Club number | For when the list can't be read. It's the number after `venueId=` in the club's address on RC-Results. Glasgow RC is 1057 |
+| **Advanced**: Meeting number | 0 finds today's meeting. A number follows that meeting. Choosing another club puts it back to 0 |
+| **Advanced**: Test address | Leave empty. Only for the [mock race day](../developer/simulator.md#mock-race-day-for-a-real-board) |
 
 ![Choosing a club](../images/settings-club.png)
 
@@ -43,7 +46,7 @@ A profile holds everything about following one club or system. **Add a copy** ma
 | Setting | |
 |---|---|
 | RCTC address | On RCTC's About page, such as `http://192.168.1.50:8080`. Give the laptop a fixed address so it doesn't change |
-| Event number | 0 follows the event that is on |
+| **Advanced**: Event number | 0 follows the event that is on |
 
 #### Screens
 
@@ -67,7 +70,23 @@ The first three are for [**Automatic**](using.md#automatic).
 | Turn the picture upside down | For a stand that holds the board the other way up |
 | Analogue clock | Tick for a dial on the **Clock** screen instead of figures |
 | 12-hour time | Tick for 8:41 pm instead of 20:41, on the **Clock** screen and in the corner of the others |
+| Time zone | UK, Central Europe (such as Germany) or Eastern Europe. Summer time is automatic |
 | WiFi networks | Add as many as you like. It joins one it can find |
+
+### Name and PIN
+
+These are under **This page**.
+
+| Setting | |
+|---|---|
+| The display's name | The page's address: `rc-display` is at `http://rc-display.local`. Give each display its own name if there are several on the same WiFi. Letters, digits and dashes, up to 24 |
+| PIN for changing settings | 4 to 8 digits, or none. The page then asks for it when you save. Anyone on the WiFi can still see the settings, and the touch menu never asks for it |
+
+Forgotten the PIN? Tap the display, then **Settings**, then **Remove the settings page's PIN**.
+
+![Settings with a PIN set](../images/menu-settings-pin.png)
+
+The PIN keeps other racers from changing things. It is not strong security: it crosses the WiFi unencrypted.
 
 ### Find your transponders
 
@@ -82,7 +101,7 @@ With an RC-Results profile you can pick your name and numbers instead of typing 
 
 ### Backup
 
-**Download settings** saves a file without your WiFi passwords. **Load settings** reads one, here or on another display. It replaces the profiles and display settings but keeps the WiFi networks already on that display. You can also [write or edit the file yourself](settings-file.md). Press **Save** to use it.
+**Download settings** saves a file without your WiFi passwords or the PIN. **Load settings** reads one, here or on another display. It replaces the profiles and display settings but keeps the WiFi networks and PIN already on that display. You can also [write or edit the file yourself](settings-file.md). Press **Save** to use it.
 
 ### The page
 

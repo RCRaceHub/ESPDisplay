@@ -28,14 +28,15 @@ small{display:block;opacity:.7}
 <div data-for="rc-results">
 <div id="pick"><label>Club<input id="club" type="search" placeholder="Type part of its name" autocomplete="off"></label>
 <small id="clubnote" role="status"></small><div id="clubs"></div></div>
-<details id="bynumber"><summary>Use a club number instead</summary>
-<label>Club number<input data-k="venueId" type="number" min="0"><small>The number after venueId= in the club's address on rc-results.com</small></label></details>
+<details><summary>Advanced</summary>
+<label>Club number<input data-k="venueId" type="number" min="0"><small>The number after venueId= in the club's address on rc-results.com, for when the list of clubs can't be read</small></label>
 <label>Meeting number<input data-k="meetingId" type="number" min="0"><small>0 finds today's meeting</small></label>
-<label>Test address<input data-k="siteUrl" placeholder="Empty for the real site" autocapitalize="off"><small>Only for trying the display with a mock race day</small></label>
+<label>Test address<input data-k="siteUrl" placeholder="Empty for the real site" autocapitalize="off"><small>Only for trying the display with a mock race day</small></label></details>
 </div>
 <div data-for="rctc">
 <label>RCTC address<input data-k="rctcUrl" placeholder="http://192.168.1.50:8080" autocapitalize="off"><small>Shown on RCTC's About page</small></label>
-<label>Event number<input data-k="eventId" type="number" min="0"><small>0 follows the event that is on</small></label>
+<details><summary>Advanced</summary>
+<label>Event number<input data-k="eventId" type="number" min="0"><small>0 follows the event that is on</small></label></details>
 </div>
 <h2>Screens</h2><div id="views"></div>
 <label><input data-k="followRace" type="checkbox">Go to the live race while one is on</label>
@@ -51,15 +52,22 @@ small{display:block;opacity:.7}
 <label><input data-g="upsideDown" type="checkbox">Turn the picture upside down</label>
 <label><input data-g="analogueClock" type="checkbox">Analogue clock<small>The Clock screen shows a dial</small></label>
 <label><input data-g="twelveHour" type="checkbox">12-hour time<small>Such as 8:41 pm, on every screen</small></label>
+<label>Time zone<select data-g="timeZone"></select></label>
+<h2>This page</h2>
+<label>The display's name<input data-g="hostName" maxlength="24" autocapitalize="off" autocomplete="off"><small>This page is at http://<span id="host"></span>.local. Give each display its own name if there are several on the same WiFi</small></label>
+<label>PIN for changing settings<input id="pin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4 to 8 digits"><small id="pinnote"></small></label>
+<button id="nopin">Remove the PIN</button>
 <h2>WiFi networks</h2><div id="nets"></div>
 <div class="row"><input id="ssid" placeholder="Network name" autocapitalize="off"><input id="pass" type="password" placeholder="Password"><button id="addnet">Add</button></div>
 <h2>Backup</h2>
 <button id="export">Download settings</button><button id="import">Load settings</button><input id="file" type="file" accept=".json" hidden>
-<small>The download leaves out WiFi passwords.</small>
-<div id="bar"><button id="save">Save</button> <span id="msg" role="status"></span></div>
+<small>The download leaves out WiFi passwords and the PIN.</small>
+<div id="bar"><label id="ask" hidden>PIN<input id="given" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label><button id="save">Save</button> <span id="msg" role="status"></span></div>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
 const NAMES={'my-races':'My races','now-next':'Now and next','live':'Live race','last-result':'Last result','qualifying':'Qualifying','next-drivers':'Next drivers','clock':'Clock','weather':'Weather'};
+// As in lib/core/src/config.cpp.
+const ZONES={'Europe/London':'UK, Ireland, Portugal','Europe/Berlin':'Germany, France, Spain, Italy and the rest of Central Europe','Europe/Helsinki':'Finland, Greece, Romania and the rest of Eastern Europe'};
 const WEATHER='Temperature with a graph, humidity and pressure, from a sensor on the stand. Skipped without one';
 // The screens each source has the data for, as in lib/core/src/config.cpp, and what they show with it.
 const SHOWS={
@@ -77,8 +85,8 @@ let c,seen;
 function complete(n){
   if(!Array.isArray(n?.profiles)||!n.profiles.length)throw Error('no profiles');
   const active=n.profiles[n.active]?n.active:0;
-  const {racer='',transponders,brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours,analogueClock=false,twelveHour=false}=n.display??{};
-  return {version:2,display:{racer,transponders:String(transponders??''),brightness,upsideDown,invertColours,analogueClock,twelveHour},networks:n.networks??[],active,
+  const {racer='',transponders,brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours,analogueClock=false,twelveHour=false,timeZone,hostName='rc-display',pin,pinSet}=n.display??{};
+  return {version:2,display:{racer,transponders:String(transponders??''),brightness,upsideDown,invertColours,analogueClock,twelveHour,timeZone:ZONES[timeZone]?timeZone:'Europe/London',hostName,...(pin!==undefined&&{pin}),...(pinSet&&{pinSet})},networks:n.networks??[],active,
     profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;
       if(!SHOWS[r.source])r.source=PROFILE.source;
       r.views=Array.isArray(r.views)?r.views.filter(v=>NAMES[v]):[];if(!r.views.length)r.views=[...PROFILE.views];return r})};
@@ -99,6 +107,12 @@ function draw(){
   $('#del').disabled=c.profiles.length<2;
   all('[data-k]').forEach(i=>show(i,p()[i.dataset.k]));
   all('[data-g]').forEach(i=>show(i,c.display[i.dataset.g]));
+  // What is hidden there should not come as a surprise.
+  all('details').forEach(d=>{if([...d.querySelectorAll('input:not([data-k=venueId])')].some(i=>i.value!=''&&i.value!='0'))d.open=true});
+  $('#host').textContent=c.display.hostName;
+  const {pin:chosen,pinSet}=c.display;$('#pin').value=chosen??'';
+  $('#pinnote').textContent=(chosen?'Press Save to use it':chosen===''?'Press Save to remove it':pinSet?'There is one. Type another to change it':'Without one, anyone on this WiFi can change the settings')+'. The touch menu never asks for it';
+  $('#nopin').hidden=!pinSet||chosen==='';
   // Screens this source can't show stay in the profile, unseen, for when the source is changed back.
   const box=$('#views'),on=p().views,can=SHOWS[p().source],shown=[...on.keys()].filter(k=>can[on[k]]);box.replaceChildren();
   const add=(v,text,...buttons)=>row(box,text,...buttons).firstChild.append(el('small',can[v]));
@@ -111,6 +125,9 @@ function draw(){
 }
 all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=read(i);i.dataset.k=='source'?draw():labels()});
 all('[data-g]').forEach(i=>i.onchange=()=>c.display[i.dataset.g]=read(i));
+$('[data-g=timeZone]').append(...Object.entries(ZONES).map(([id,name])=>new Option(name,id)));
+$('#pin').onchange=e=>{const v=e.target.value.trim();v?c.display.pin=v:delete c.display.pin};
+$('#nopin').onclick=()=>{c.display.pin='';draw()};
 // The display looks things up on RC-Results for the page. It is asked again until it has the answer.
 async function answer(ask){for(let i=0;;i++){
   const r=await ask();if(!r.ok)throw Error(await r.text());
@@ -133,7 +150,7 @@ async function loadClubs(){
   try{const a=await answer(()=>fetch('/api/clubs'));if(a.problem)throw Error(a.problem);
     clubs=a.clubs.sort((a,b)=>a.name.localeCompare(b.name));
     document.activeElement==$('#club')?listClubs():closeClubs()}
-  catch(e){$('#clubnote').textContent='No list of clubs: '+e.message+'. Tap Club to try again, or use its number';$('#bynumber').open=true}
+  catch(e){$('#clubnote').textContent='No list of clubs: '+e.message+'. Tap Club to try again, or use its number under Advanced';$('[data-for=rc-results] details').open=true}
   loading=false;
 }
 function listClubs(){
@@ -186,20 +203,28 @@ $('#add').onclick=()=>{c.profiles.push({...structuredClone(p()),name:p().name+' 
 $('#del').onclick=()=>{c.profiles.splice(c.active,1);c.active=0;draw()};
 $('#addnet').onclick=()=>{const s=$('#ssid').value;if(!s)return;c.networks=c.networks.filter(n=>n.ssid!=s);
   c.networks.push({ssid:s,password:$('#pass').value});$('#ssid').value=$('#pass').value='';draw()};
-$('#export').onclick=()=>{const a=el('a','');const copy=structuredClone(c);copy.networks.forEach(n=>delete n.password);
+$('#export').onclick=()=>{const a=el('a','');const copy=structuredClone(c);copy.networks.forEach(n=>delete n.password);delete copy.display.pin;delete copy.display.pinSet;
   a.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));a.download='rc-display.json';a.click()};
 $('#import').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{try{const n=complete(JSON.parse(await e.target.files[0].text()));
   // A downloaded file has no WiFi passwords, so keep this display's networks and take only ones that can work.
   const extra=n.networks.filter(w=>w.password!==undefined);
+  delete n.display.pin;delete n.display.pinSet;if(c.display.pinSet)n.display.pinSet=true;  // this display's PIN stays
   n.networks=[...c.networks.filter(k=>!extra.some(w=>w.ssid==k.ssid)),...extra];c=n;clearFound();draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
 async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}
+let pin='';  // the one to change settings with
 function use(text){seen=text;c=complete(JSON.parse(text));draw()}
-$('#save').onclick=async()=>{$('#msg').textContent='Saving';try{
+$('#save').onclick=async()=>{const old=JSON.parse(seen??'{}').display?.hostName;$('#msg').textContent='Saving';try{
+  const next=c.display.pin;if(next&&!/^\d{4,8}$/.test(next))throw Error('the PIN needs 4 to 8 digits');
+  if($('#given').value)pin=$('#given').value;
   const now=await current();
   if(now!=seen){seen=now;throw Error('the settings were changed on the display. Reload the page to see them, or press Save again to replace them.')}
-  const r=await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(c)});
-  if(!r.ok)throw new Error(await r.text());use(await r.text());$('#msg').textContent='Saved'}
+  const r=await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json',...(pin&&{'X-Pin':pin})},body:JSON.stringify(c)});
+  if(r.status==401){pin=$('#given').value='';$('#ask').hidden=false;$('#given').focus()}
+  if(!r.ok)throw new Error(await r.text());use(await r.text());
+  if(next!==undefined)pin=next;
+  $('#given').value='';$('#ask').hidden=true;const name=c.display.hostName;
+  $('#msg').textContent=name==old?'Saved':'Saved. This page is now at http://'+name+'.local'}
   catch(e){$('#msg').textContent='Not saved: '+e.message}};
 current().then(use).catch(()=>$('#msg').textContent='The display did not answer');
 </script></body></html>

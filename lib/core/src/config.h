@@ -30,6 +30,15 @@ struct Profile {
   std::vector<View> shownViews() const;  // `views` without the ones the source can't show
 };
 
+struct TimeZone {
+  const char* id;     // in the settings file
+  const char* name;   // on the touch menu
+  const char* rules;  // when the clocks change, as the C library reads them
+};
+// src/page.h has the same list.
+extern const std::vector<TimeZone> kTimeZones;
+const TimeZone& timeZone(const std::string& id);  // the first one for an unknown id
+
 struct WifiNetwork {
   std::string ssid;
   std::string password;
@@ -44,6 +53,9 @@ struct DisplayOptions {
   bool invertColours = false;  // some versions of the board show a negative without it
   bool analogueClock = false;  // the Clock screen as a dial
   bool twelveHour = false;     // the time as 8:41 pm, on every screen
+  std::string timeZone = "Europe/London";  // one of kTimeZones
+  std::string hostName = "rc-display";     // the settings page is at http://<this>.local
+  std::string pin;             // 4 to 8 digits, needed to change settings from the settings page; empty = none
 };
 
 struct Config {
@@ -60,7 +72,8 @@ Config defaultConfig();
 bool sameSource(const Profile& a, const Profile& b);
 // The settings file, described in docs/manual/settings-file.md. Files from before it had a version are read too.
 // Always leaves at least one profile and every value in range. False when it isn't valid JSON.
-// A network with no "password" key keeps the one `previous` has for it.
+// A network with no "password" key keeps the one `previous` has for it, and so does a display with no "pin".
 bool configFromJson(const std::string& json, const Config& previous, Config& out);
-// Passwords are written only for storage, never for the settings page or an export.
+// Passwords and the PIN are written only for storage, never for the settings page or an export. The page is told
+// "pinSet" when there is a PIN.
 std::string configToJson(const Config& c, bool withPasswords);

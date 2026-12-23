@@ -17,6 +17,9 @@ Loading a file replaces the profiles and display settings. The display keeps the
 | `invertColours` | false | Menu, page | For a board that looks like a photo negative |
 | `analogueClock` | false | Menu, page | The **Clock** screen as a dial instead of figures |
 | `twelveHour` | false | Menu, page | The time as 8:41 pm instead of 20:41, on every screen |
+| `timeZone` | Europe/London | Menu, page | `Europe/London`, `Europe/Berlin` or `Europe/Helsinki`. Other countries with the same time use one of these |
+| `hostName` | rc-display | Page | The settings page is at `http://<this>.local` |
+| `pin` | empty | Page | 4 to 8 digits, needed to save on the settings page. Left out of downloads, and ignored when a file is loaded there |
 | **`networks`** | none | | WiFi networks. It joins one it can find |
 | `ssid` | | WiFi setup, page | The network's name |
 | `password` | | WiFi setup, page | Left out of downloads. A network without one is ignored when the file is loaded |

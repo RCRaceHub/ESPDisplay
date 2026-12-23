@@ -84,6 +84,8 @@ class Handler(BaseHTTPRequestHandler):
         config = json.loads(self.settings.read_text("utf-8"))
         for n in config.get("networks", []):
             n.pop("password", None)
+        if config.get("display", {}).pop("pin", ""):
+            config["display"]["pinSet"] = True
         return config
 
     def race_data(self, path, query):
@@ -122,11 +124,17 @@ class Handler(BaseHTTPRequestHandler):
         if not self.headers.get("Content-Type", "").startswith("application/json"):
             return self.send("Send JSON", code=415)
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        pin = json.loads(self.settings.read_text("utf-8")).get("display", {}).get("pin", "")
+        if pin and self.headers.get("X-Pin") != pin:
+            return self.send("That PIN is wrong" if self.headers.get("X-Pin") else "Type the PIN, then press Save", code=401)
         try:
-            json.loads(body)
+            config = json.loads(body)
         except ValueError:
             return self.send("That isn't a settings file", code=400)
-        self.settings.write_bytes(body)  # the simulator sees the change and loads it
+        config.get("display", {}).pop("pinSet", None)
+        if pin:
+            config.setdefault("display", {}).setdefault("pin", pin)
+        self.settings.write_text(json.dumps(config), "utf-8")  # the simulator sees the change and loads it
         self.send(self.shown_settings())
 
 
