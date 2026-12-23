@@ -282,6 +282,9 @@ static void config() {
   EQ(back.profile().venueId, 1057);
   OK(back.display.invertColours && !back.display.upsideDown);
   EQ(back.display.transponders, "1234567, 7654321");
+  OK(configFromJson("{\"display\":{\"transponders\":1234567},\"profiles\":[{}]}", Config(), back) && back.display.transponders == "1234567");
+  OK(configFromJson("{\"display\":{\"transponders\":null},\"profiles\":[{}]}", Config(), back) && back.display.transponders.empty());
+  OK(configFromJson(configToJson(c, true), Config(), back));
   OK(back.display.twelveHour && !back.display.analogueClock);
   EQ(back.display.brightness, 30);
   OK(back.profile().views == c.profile().views);
@@ -984,7 +987,9 @@ static void myRacesTransponders() {
   ComingRace r = race("Hal Example", "5550000, 1234567", 1);
   OK(r.mine && r.otherTransponder == 0);
   EQ(r.car, "3");
-  OK(!race("Hal Example", "1234567", 2).mine);
+  OK(!r.namesake && !race("Hal Example", "1234567", 2).mine);
+  OK(race("Hal Example", "", 1).namesake && race("Hal Example", "9999999", 1).namesake);
+  OK(!race("Lee Example", "", 2).namesake);
   // Another number, or part of one: still shown, but said.
   EQ(race("Lee Example", "1234567", 2).otherTransponder, 2222222u);
   EQ(race("Lee Example", "222222", 2).otherTransponder, 2222222u);
@@ -997,6 +1002,28 @@ static void myRacesTransponders() {
                                                                    "Round 1 (of 1) - Qualifying"), "Race 5 (of 6)", "Race 3 (of 3)"), "Alex Example", "Lee Example");
   r = race("Lee Example", "1234567", 0);
   OK(r.mine && r.onTrack && r.otherTransponder == 2222222);
+  // It doesn't undo which of two drivers of one name the list told either.
+  site.pages["LiveRace?meetingId=22334"] = changed(changed(changed(changed(fixture("live-racing.html"), "Round 3 (of 4) - Finals",
+      "Round 1 (of 1) - Qualifying"), "Race 5 (of 6)", "Race 2 (of 3)"), "Alex Example", "Hal Example"), "Bo Sample", "Hal Example");
+  r = race("Hal Example", "1234567", 0);
+  EQ(r.car, "3");
+  OK(!r.namesake && r.otherTransponder == 0);
+  // Moving up from a final that has another number for them is as doubtful.
+  std::string finals = fixture("final-list.html");
+  size_t at = finals.find("Number\"><text >0", finals.find("Hal Example"));
+  site.pages["listingId=128620"] = finals.replace(at, 16, "Number\"><text >1111111");
+  site.now += 300000;
+  site.pages["LiveRace?meetingId=22334"] = changed(changed(fixture("live-racing.html"), "Round 3 (of 4) - Finals",
+      "Round 1 (of 1) - Finals"), "Race 5 (of 6)", "Race 2 (of 3)");
+  f.racer = "Hal Example";
+  f.transponders = "1234567";
+  site.now += 60000;
+  f.step();
+  r = race("Hal Example", "1234567", 1);
+  OK(r.maybe && r.otherTransponder == 1111111);
+  site.pages["LiveRace?meetingId=22334"] = changed(changed(changed(fixture("live-racing.html"), "Round 3 (of 4) - Finals",
+      "Round 1 (of 1) - Qualifying"), "Race 5 (of 6)", "Race 3 (of 3)"), "Alex Example", "Lee Example");
+  site.pages.erase("listingId=128620");
   // Spelled another way in the lists: say who has their number.
   race("Lea Example", "2222222", 0);
   OK(!f.data.racerFound);
@@ -1033,16 +1060,26 @@ static void findsTransponders() {
   EQ(s.found[0].name + " " + std::to_string(s.found[0].transponder) + " " + s.found[0].className, "Alex Example 1234567 MicroB");
   EQ(s.found[1].name + " " + std::to_string(s.found[1].transponder), "Example, Alex 7654321");
   EQ(find(clubProfile(), "Someone").found.size(), 1u);  // only in the older meeting
-  OK(find(clubProfile(), "Someone").json() == "{\"done\":true,\"problem\":\"\",\"drivers\":[{\"name\":\"Bo Someone\",\"transponder\":0,\"class\":\"MicroB\"}]}");
+  OK(find(clubProfile(), "Someone").json() == "{\"done\":true,\"problem\":\"\",\"note\":\"\",\"drivers\":[{\"name\":\"Bo Someone\",\"transponder\":0,\"class\":\"MicroB\"}]}");
   OK(find(clubProfile(), "Nobody").found.empty() && find(clubProfile(), "B").found.empty());
   // One meeting only when the profile has it.
   Profile one;
   one.meetingId = 22334;
   EQ(find(one, "Alex").found.size(), 2u);
+  // A list that can't be read doesn't stop the others.
+  site.pages.erase("listingId=128541");
+  DriverSearch partly = find(clubProfile(), "Alex Example");
+  OK(!partly.found.empty() && partly.found[0].name == "Example, Alex" && !partly.note.empty() && partly.problem.empty());
+  // However many share a part of the name, the whole one is there.
+  std::string crowd = "<h3>Race 1 - Buggy</h3><table><thead><tr><th>Name</th></tr></thead><tbody>";
+  for (int i = 0; i < 60; i++) crowd += "<tr><td>Driver" + std::to_string(i) + " Example</td></tr>";
+  site.pages["listingId=128541"] = crowd + "<tr><td>Alex Example</td></tr></tbody></table>";
+  DriverSearch crowded = find(one, "Alex Example");
+  OK(crowded.found.size() == 40 && crowded.found[0].name == "Alex Example");
   // What went wrong.
   EQ(find(Profile(), "Alex").problem, "Set the club's venue number first");
   one.meetingId = 99;
-  EQ(find(one, "Alex").problem, "RC-Results not reachable");
+  EQ(find(one, "Alex").problem, "Some lists could not be read. Try again");
   site.pages["MeetingSummary?meetingId=99"] = "<p>Nothing yet</p>";
   EQ(find(one, "Alex").problem, "No heat lists published yet");
   site.pages["venueId=1057"] = "<p>Down</p>";

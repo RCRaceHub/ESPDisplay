@@ -72,8 +72,8 @@ let c,seen;
 function complete(n){
   if(!Array.isArray(n?.profiles)||!n.profiles.length)throw Error('no profiles');
   const active=n.profiles[n.active]?n.active:0;
-  const {racer='',transponders='',brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours,analogueClock=false,twelveHour=false}=n.display??{};
-  return {version:2,display:{racer,transponders,brightness,upsideDown,invertColours,analogueClock,twelveHour},networks:n.networks??[],active,
+  const {racer='',transponders,brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours,analogueClock=false,twelveHour=false}=n.display??{};
+  return {version:2,display:{racer,transponders:String(transponders??''),brightness,upsideDown,invertColours,analogueClock,twelveHour},networks:n.networks??[],active,
     profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;
       if(!SHOWS[r.source])r.source=PROFILE.source;
       r.views=Array.isArray(r.views)?r.views.filter(v=>NAMES[v]):[];if(!r.views.length)r.views=[...PROFILE.views];return r})};
@@ -107,17 +107,20 @@ all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=read(i);i.dataset.k=
 all('[data-g]').forEach(i=>i.onchange=()=>c.display[i.dataset.g]=read(i));
 // The racer's own numbers, to tick in the heat lists of the club's last meetings.
 const numbers=()=>c.display.transponders.match(/\d+/g)??[];
-function choices(drivers){
-  $('#found').replaceChildren(el('small',drivers.length?'Tick the ones that are you, then press Save':'Nobody with that name in the last heat lists. Try just your surname'),...drivers.map(d=>{
+// The words of a name in any order, as sameName in lib/core/src/text.cpp has them.
+const key=n=>n.normalize('NFD').replace(/['\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w).sort().join(' ');
+const clearFound=()=>$('#found').replaceChildren();
+function choices(drivers,note){
+  $('#found').replaceChildren(el('small',drivers.length?'Tick the ones that are you, then press Save':'Nobody with that name in the last heat lists. Try just your surname'),...(note?[el('small',note)]:[]),...drivers.map(d=>{
     const box=el('input',''),l=el('label',''),n=''+d.transponder;box.type='checkbox';
-    box.checked=d.name==c.display.racer&&(!d.transponder||numbers().includes(n));
+    box.checked=key(d.name)==key(c.display.racer)&&(!d.transponder||numbers().includes(n));
     box.onchange=()=>{
       const g=c.display;  // another one after a save
       // Numbers ticked for somebody with another name aren't this racer's.
-      const others=box.checked&&d.name!=g.racer?drivers.filter(o=>o.name!=d.name).map(o=>''+o.transponder):[];
+      const others=box.checked&&key(d.name)!=key(g.racer)?drivers.filter(o=>key(o.name)!=key(d.name)).map(o=>''+o.transponder):[];
       const left=numbers().filter(o=>o!=n&&!others.includes(o));
       if(box.checked){g.racer=d.name;if(d.transponder)left.push(n)}
-      g.transponders=left.join(', ');draw();choices(drivers)};
+      g.transponders=left.join(', ');draw();choices(drivers,note)};
     l.append(box,d.name+', '+(d.transponder?'transponder '+n:'no transponder listed'),el('small',d.class));return l}));
 }
 $('#find').onclick=async()=>{
@@ -126,12 +129,12 @@ $('#find').onclick=async()=>{
   $('#find').disabled=true;say('Looking through the last heat lists');
   try{for(let i=0;;i++){
     const r=await fetch('/api/drivers?'+q);if(!r.ok)throw Error(await r.text());
-    const a=await r.json();if(a.done){a.problem?say(a.problem):choices(a.drivers);break}
+    const a=await r.json();if(a.done){a.problem?say(a.problem):choices(a.drivers,a.note);break}
     if(i>60)throw Error('RC-Results is taking too long. Try again later');
     await new Promise(f=>setTimeout(f,700))}}
   catch(e){say(e.message)}
   $('#find').disabled=false};
-$('#active').onchange=e=>{c.active=+e.target.value;draw()};
+$('#active').onchange=e=>{c.active=+e.target.value;clearFound();draw()};
 $('#add').onclick=()=>{c.profiles.push({...structuredClone(p()),name:p().name+' copy'});c.active=c.profiles.length-1;draw()};
 $('#del').onclick=()=>{c.profiles.splice(c.active,1);c.active=0;draw()};
 $('#addnet').onclick=()=>{const s=$('#ssid').value;if(!s)return;c.networks=c.networks.filter(n=>n.ssid!=s);
@@ -142,7 +145,7 @@ $('#import').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{try{const n=complete(JSON.parse(await e.target.files[0].text()));
   // A downloaded file has no WiFi passwords, so keep this display's networks and take only ones that can work.
   const extra=n.networks.filter(w=>w.password!==undefined);
-  n.networks=[...c.networks.filter(k=>!extra.some(w=>w.ssid==k.ssid)),...extra];c=n;draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
+  n.networks=[...c.networks.filter(k=>!extra.some(w=>w.ssid==k.ssid)),...extra];c=n;clearFound();draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
 async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}
 function use(text){seen=text;c=complete(JSON.parse(text));draw()}
 $('#save').onclick=async()=>{$('#msg').textContent='Saving';try{

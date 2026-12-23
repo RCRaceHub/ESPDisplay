@@ -319,6 +319,9 @@ static void myRaces() {
   (*races)[0].otherTransponder = 1234567;
   OK(says() == "You're racing now" && nextRace(d.data).check == "Is this you? Transponder 1234567" && fresh());
   (*races)[0].otherTransponder = 0;
+  (*races)[0].namesake = true;
+  OK(nextRace(d.data).check == "Two drivers have this name" && fresh());
+  (*races)[0].namesake = false;
   (*races)[0].mine = (*races)[1].mine = false;
   (*races)[1].maybe = true;
   OK(says() == "Next, if you move up" && fresh());

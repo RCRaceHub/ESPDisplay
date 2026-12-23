@@ -53,7 +53,8 @@ class Follower {
   const std::vector<Heat>& racesIn(const std::string& part, const std::string& site);
   const Driver* find(const std::vector<Driver>& drivers) const;
   void mark(ComingRace& race, const std::vector<Driver>& drivers) const;
-  bool canMoveUpTo(const Heat& race, const std::vector<Heat>& all) const;
+  uint32_t notTheirs(const Driver& d) const;
+  const Driver* canMoveUpTo(const Heat& race, const std::vector<Heat>& all) const;
   bool due(uint32_t& last, uint32_t every);
   void result(bool ok, const std::string& problem);
 

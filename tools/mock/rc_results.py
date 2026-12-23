@@ -95,7 +95,7 @@ def drivers(name):
     """What the display answers when its settings page looks for a racer (lib/core/src/driver_search.cpp)."""
     asked = {w for w in name.lower().split() if len(w) > 1}
     found = [{"name": n, "transponder": t, "class": "2wd Buggy"} for n, t in TRANSPONDERS.items() if asked & set(n.lower().split())]
-    return {"done": True, "problem": "", "drivers": found}
+    return {"done": True, "problem": "", "note": "", "drivers": found}
 
 
 def meeting(day):

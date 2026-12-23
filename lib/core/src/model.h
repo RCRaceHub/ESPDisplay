@@ -63,6 +63,7 @@ struct ComingRace {
   bool maybe = false;     // or will be, if they move up from the final below
   std::string car;        // their number in it, if known
   uint32_t otherTransponder = 0;  // what they are listed with, if it isn't one of theirs
+  bool namesake = false;  // two drivers in it have the racer's name, and nothing tells which one they are
 };
 
 struct Snapshot {

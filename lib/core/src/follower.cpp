@@ -40,15 +40,26 @@ const Follower::Driver* Follower::find(const std::vector<Driver>& drivers) const
   return found;
 }
 
+// The driver's transponder, if the racer has given theirs and it isn't one of those; else 0.
+uint32_t Follower::notTheirs(const Driver& d) const {
+  bool given = transponders.find_first_of("123456789") != std::string::npos;
+  return given && !isOneOf(d.transponder, transponders) ? d.transponder : 0;
+}
+
 void Follower::mark(ComingRace& race, const std::vector<Driver>& drivers) const {
   race.driversKnown |= !drivers.empty();
   const Driver* d = find(drivers);
   if (!d) return;
+  const std::string name = toAscii(racer);
+  bool twice = std::any_of(drivers.begin(), drivers.end(), [&](const Driver& other) {
+    return &other != d && sameName(other.name, name) && (d->transponder == 0 || other.transponder != d->transponder);
+  });
+  // The live page has no transponders, so it can't tell two of one name apart as the list may have.
+  if (race.mine && twice && d->transponder == 0) return;
   race.mine = true;
   race.car = d->car;
-  if (d->transponder == 0) return;  // the live page doesn't have them, so what the list said stays
-  bool given = transponders.find_first_of("123456789") != std::string::npos;
-  race.otherTransponder = given && !isOneOf(d->transponder, transponders) ? d->transponder : 0;
+  race.namesake = twice && !isOneOf(d->transponder, transponders);
+  if (d->transponder > 0) race.otherTransponder = notTheirs(*d);  // else what the list said stays
 }
 
 // One failed request is common on track WiFi, so only a run of them is worth showing.
@@ -252,16 +263,20 @@ static bool hasOpenPlace(const std::vector<Follower::Driver>& drivers) {
 
 // Whether the racer can win a place in the race from the final below it. The places are called "BumpUp A1" and so on,
 // where clubs differ in what the letter means, and they keep that name on the live page and in the results.
-bool Follower::canMoveUpTo(const Heat& race, const std::vector<Heat>& all) const {
+// Gives the racer as listed in the final they'd come from, null when they can't.
+const Follower::Driver* Follower::canMoveUpTo(const Heat& race, const std::vector<Heat>& all) const {
   const std::string final = " Final";  // "MicroB B Final"
-  if (race.name.size() <= final.size() || !hasOpenPlace(race.drivers)) return false;
+  if (race.name.size() <= final.size() || !hasOpenPlace(race.drivers)) return nullptr;
   std::string below = race.name;
   char& letter = below[below.size() - final.size() - 1];
-  if (letter < 'A' || letter >= 'Z') return false;
+  if (letter < 'A' || letter >= 'Z') return nullptr;
   letter++;
-  return std::any_of(all.begin(), all.end(), [&](const Heat& h) {
-    return h.name == below && (find(h.drivers) || canMoveUpTo(h, all));
-  });
+  for (const Heat& h : all) {
+    if (h.name != below) continue;
+    if (const Driver* d = find(h.drivers)) return d;
+    if (const Driver* d = canMoveUpTo(h, all)) return d;
+  }
+  return nullptr;
 }
 
 // The race on track and every one after it that the live page and the published lists tell of.
@@ -296,7 +311,9 @@ void Follower::listRaces(const std::string& site) {
       if (h.race != at.race) continue;
       r.className = h.name;
       mark(r, h.drivers);
-      r.maybe = !r.mine && canMoveUpTo(h, all);
+      const Driver* from = r.mine ? nullptr : canMoveUpTo(h, all);
+      r.maybe = from != nullptr;
+      if (from) r.otherTransponder = notTheirs(*from);
     }
     if (at.part == place_.part && at.round == place_.round && at.race == place_.race) {
       // The live page has late changes, such as who moved up from the final below.

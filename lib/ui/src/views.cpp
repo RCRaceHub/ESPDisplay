@@ -377,7 +377,9 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
     y += c.px(44);
   } else {
     const NextRace up = nextRace(s);
-    int name = c.text(f.racer, right, y + c.px(12), 10, kDim, middle_right, c.w / 2);
+    // A warning is worth more of the line than the name.
+    int name = up.check.empty() ? c.w / 2 : right - left - c.width(up.check, 10) - c.px(8);
+    name = name < c.px(24) ? 0 : c.text(f.racer, right, y + c.px(12), 10, kDim, middle_right, name);
     c.text(up.check.empty() ? "YOUR NEXT RACE" : up.check, left, y + c.px(12), 10, up.check.empty() ? kBlue : kAmber,
            middle_left, right - left - name - c.px(8));
     c.text(up.big, left, y + c.px(34), c.fit(up.big, 20, right - left), up.colour);
@@ -506,7 +508,9 @@ NextRace nextRace(const Snapshot& s) {
     std::string where = r.title + "  " + r.round + (r.car.empty() ? "" : "  Car " + r.car) +
                         (r.className.empty() ? "" : "  " + r.className);
     const std::string check =
-        r.otherTransponder ? "Is this you? Transponder " + std::to_string(r.otherTransponder) : "";
+        r.namesake           ? "Two drivers have this name"
+        : r.otherTransponder ? "Is this you? Transponder " + std::to_string(r.otherTransponder)
+                             : "";
     const std::string wait = before == 1 ? "1 race" : std::to_string(before) + " races";
     if (r.maybe) return {before == 0 ? "Next, if you move up" : wait + ", if you move up", where, before == 0 ? kAmber : kText, check};
     if (r.onTrack) return {"You're racing now", where, kGreen, check};

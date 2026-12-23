@@ -24,6 +24,7 @@ class DriverSearch {
 
   std::vector<Entry> found;  // just the name asked for first, then the newest meeting first
   std::string problem;       // why nothing could be read, empty for none
+  std::string note;          // what may be missing from `found`
 
  private:
   bool finish(const std::string& why = "");
@@ -35,5 +36,6 @@ class DriverSearch {
   std::vector<long> meetings_;  // still to read, newest first
   long listing_ = 0;            // the heat list to read next
   int listsLeft_ = 3;
+  bool listed_ = false, failed_ = false;
   bool venueRead_ = false, done_ = false;
 };

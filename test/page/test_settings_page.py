@@ -156,6 +156,15 @@ class SettingsPageTest(unittest.TestCase):
         found.get_by_label("Jo Example").click()
         expect(name).to_have_value("Jo Example")
         expect(numbers).to_have_value("")
+        # One driver, spelled two ways, keeps both numbers.
+        answer["drivers"][1]["name"] = "EXAMPLE, Alex"
+        answer["note"] = "Some lists could not be read"
+        self.page.click("#find")
+        expect(found).to_contain_text("Some lists could not be read")
+        found.get_by_label("1234567").click()
+        found.get_by_label("7654321").click()
+        expect(found.get_by_label("1234567")).to_be_checked()
+        expect(numbers).to_have_value("1234567, 7654321")
         # Nobody, a problem, and no such thing with RCTC.
         answer["drivers"] = []
         self.page.click("#find")
@@ -164,8 +173,15 @@ class SettingsPageTest(unittest.TestCase):
         self.page.click("#find")
         expect(found).to_have_text("RC-Results not reachable")
         expect(self.page.locator("#find")).to_be_enabled()
-        self.page.select_option("[data-k=source]", "rctc")
+        self.page.select_option("#active", "1")
+        expect(found).to_be_empty()
         expect(self.page.locator("#find")).to_be_hidden()
+
+    def test_loads_transponders_written_as_a_number(self):
+        self.load({"display": {"transponders": 1234567}, "profiles": [profile()]})
+        self.assertEqual(self.save()["display"]["transponders"], "1234567")
+        self.load({"display": {"transponders": None}, "profiles": [profile()]})
+        self.assertEqual(self.save()["display"]["transponders"], "")
 
     def test_offers_only_the_screens_the_source_can_show(self):
         self.page.evaluate("delete SHOWS.rctc['now-next']; c.profiles[0].views = ['live', 'now-next', 'clock']; draw()")

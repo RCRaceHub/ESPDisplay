@@ -28,6 +28,7 @@ struct Search {
   Profile where;
   uint32_t number = 0;  // goes up with each new one
   std::string answer;   // empty until there is one
+  uint32_t askedAt = 0;
 } search;               // guarded by lock
 
 // Collects a response body. HTTPClient hands it over with any chunked encoding already removed.
@@ -111,6 +112,8 @@ void searchStep() {
     }
   }
   if (!running || !running->step()) return;
+  // For checking on the board: a long list is held next to the follower's.
+  Serial.printf("Driver search done. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
   std::lock_guard<std::mutex> hold(lock);
   if (search.number == number) search.answer = running->json();
   delete running;
@@ -203,12 +206,17 @@ std::string findDrivers(const std::string& name, long venueId, long meetingId) {
   if (where.source != Source::RcResults) where.siteUrl.clear();
   where.venueId = venueId;
   where.meetingId = meetingId;
+  const uint32_t now = millis();
   bool same = search.number > 0 && search.name == name && search.where.venueId == venueId && search.where.meetingId == meetingId;
   if (same && !search.answer.empty()) {
     search.name.clear();  // asked for again later, it is looked up again
     return std::move(search.answer);
   }
-  if (!same) {
+  // Another phone's search goes first, unless its page has gone.
+  bool busy = !same && !search.name.empty() && now - search.askedAt < 10000;
+  if (same) search.askedAt = now;
+  if (!same && !busy) {
+    search.askedAt = now;
     search.name = name;
     search.where = where;
     search.answer.clear();

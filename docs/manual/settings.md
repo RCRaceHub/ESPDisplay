@@ -71,7 +71,7 @@ The first three are for [**Automatic**](using.md#automatic).
 With an RC-Results profile you can pick your name and numbers instead of typing them:
 
 1. Type your name, or just your surname, under **Your name**.
-2. Press **Find me in the heat lists**. It looks through the heat lists of the club's last three meetings, which can take 10 seconds or more.
+2. Press **Find me in the heat lists**. It looks through the heat lists of the club's last three meetings, or only the one in **Meeting number** if you have set it. It can take 10 seconds or more.
 3. Tick each line that is you. There can be several if you race in more than one class or have changed transponders.
 4. Press **Save**.
 
