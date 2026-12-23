@@ -5,6 +5,7 @@
 #include <WiFiMulti.h>
 
 #include "app.h"
+#include "backup.h"
 #include "board.h"
 #include "card.h"
 #include "feed.h"
@@ -31,6 +32,7 @@ static void announce() {
   MDNS.addService("http", "tcp", 80);
 }
 static bool useConfig(const Config& c);
+static std::string loadFromCard();
 
 static App app(lcd, {useConfig,
                      [] {
@@ -38,7 +40,8 @@ static App app(lcd, {useConfig,
                        ESP.restart();
                      },
                      address, [] { return std::string(WiFi.SSID().c_str()); },
-                     [](tm& t) { return getLocalTime(&t, 0); }});
+                     [](tm& t) { return getLocalTime(&t, 0); },
+                     [] { return backup::save(config); }, loadFromCard});
 
 static bool useConfig(const Config& c) {
   if (!store::save(c)) return false;
@@ -52,6 +55,24 @@ static bool useConfig(const Config& c) {
     announce();
   }
   return true;
+}
+
+static std::string loadFromCard() {
+  Config c;
+  std::string message;
+  if (!backup::load(config, c, message)) return message;
+  return useConfig(c) ? "Settings loaded from the card" : "Could not save the settings";
+}
+
+// A display that has never been on WiFi takes the settings from a card by itself: its menu can't be used until then.
+static void setUpFromCard() {
+  Config c;
+  std::string message;
+  if (!config.networks.empty() || !backup::load(config, c, message) || !store::save(c)) return;
+  config = c;
+  applyDisplaySettings();
+  app.message({"Settings loaded", "from the memory card"});
+  delay(2000);
 }
 
 // Joins a saved network, or opens the setup portal until one works.
@@ -89,6 +110,7 @@ void setup() {
   card::begin(kCard);
   applyDisplaySettings();
   if (!app.begin()) log_e("No memory for the screen buffer");
+  setUpFromCard();
   connectWifi();
   app.setConfig(config, millis());
   configTzTime(timeZone(config.display.timeZone).rules, "pool.ntp.org", "time.google.com");

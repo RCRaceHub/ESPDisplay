@@ -17,6 +17,9 @@ class App {
     std::function<std::string()> address;  // of the settings page
     std::function<std::string()> network;
     std::function<bool(tm&)> localTime;
+    // Both say how it went.
+    std::function<std::string()> saveToCard;
+    std::function<std::string()> loadFromCard;
   };
 
   App(LovyanGFX& lcd, const Hooks& hooks) : lcd_(lcd), band_(&lcd), hooks_(hooks) {}
@@ -51,7 +54,7 @@ class App {
   uint32_t shownMs_[Views().size()] = {};  // each view, before this time; whole pages, so the next one follows on
   Page page_ = Page::None;
   uint32_t openedAt_ = 0;
-  bool notSaved_ = false;  // the last change made from the menu
+  std::string outcome_;  // of the last thing chosen from the menu, instead of its title
   bool welcoming_ = false;
   uint32_t welcomeUntil_ = 0;
   bool down_ = false;

@@ -13,6 +13,8 @@ Follow [Set up your PC](../developer/local-setup.md), which ends with one comman
 
 ## 2. Connect it to WiFi
 
+Setting up a second display? [Copy the settings on a memory card](settings.md#on-a-memory-card) instead.
+
 ![WiFi setup screen](../images/wifi-setup.png)
 
 1. On your phone, join the WiFi network **RC-Display-Setup**. It has no password, so do this somewhere you trust.

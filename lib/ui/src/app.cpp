@@ -38,14 +38,14 @@ void App::setConfig(const Config& c, uint32_t now) {
 
 Menu App::menu() const {
   Menu m = makeMenu(page_, config_, scheduler_, hooks_.address(), hooks_.network());
-  if (notSaved_) m.title = "Could not save that change";
+  if (!outcome_.empty()) m.title = outcome_;
   return m;
 }
 
 void App::open(Page page, uint32_t now) {
   page_ = page;
   openedAt_ = now;
-  notSaved_ = false;
+  outcome_.clear();
 }
 
 void App::choose(const MenuItem& item, uint32_t now) {
@@ -62,12 +62,19 @@ void App::choose(const MenuItem& item, uint32_t now) {
     case Action::SetUpWifi:
       open(Page::None, now);
       return hooks_.setupWifi();
+    case Action::SaveSettings:
+    case Action::LoadSettings: {
+      std::string outcome = item.action == Action::SaveSettings ? hooks_.saveToCard() : hooks_.loadFromCard();
+      open(Page::Card, now);
+      outcome_ = outcome;
+      return;
+    }
     default: break;
   }
   // The rest change the settings. The menu stays open to show the new value, except for a new profile.
   open(page_, now);
   Config c = config_;
-  if (applyChange(c, item) && !hooks_.useConfig(c)) notSaved_ = true;
+  if (applyChange(c, item) && !hooks_.useConfig(c)) outcome_ = "Could not save that change";
   else if (item.action == Action::UseProfile) open(Page::None, now);
 }
 

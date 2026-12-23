@@ -16,6 +16,7 @@ Tap the screen, then **Settings**. Each tap is saved straight away.
 | **Screens** | What [**Automatic**](using.md#automatic) steps through, for the profile in use. Tap a screen to add or remove it; the number is its turn. The other tiles step through their choices |
 | **Display** | Brightness, turning the picture or its colours round, how the clock looks and the time zone |
 | **WiFi setup** | Restarts the display, ready to [join another network](getting-started.md#2-connect-it-to-wifi) |
+| **Memory card** | [Saves the settings to a microSD card](#on-a-memory-card), or loads them from one |
 | **Remove the settings page's PIN** | Only there when [a PIN](#name-and-pin) is set |
 
 ## On a phone or laptop
@@ -99,7 +100,27 @@ With an RC-Results profile you can pick your name and numbers instead of typing 
 
 ![Two transponders ticked](../images/settings-find-me.png)
 
-### Backup
+### On a memory card
+
+With a microSD card in the display's slot, tap the screen, then **Settings**, then **Memory card**.
+
+| Memory card | Save | Load |
+|---|---|---|
+| ![Memory card menu](../images/menu-card.png) | ![Asking before saving](../images/menu-card-save.png) | ![Asking before loading](../images/menu-card-load.png) |
+
+- **Save settings to the card** writes everything to a file called `rc-display.json`, replacing one saved there before.
+- **Load settings from the card** replaces the settings on the display. WiFi networks it already knows are kept as well.
+
+!!! warning "The file has your WiFi passwords in it"
+    They can be read on any computer, and so can the settings page's PIN. Take the card out when you don't need it, and delete the file before you lend the card to anyone.
+
+**To set up another display the same way,** switch it off, put the card in and switch it on. A display that has no WiFi network saved loads the settings by itself. Then give it a name of its own under [**This page**](#name-and-pin), if both will be on the same WiFi.
+
+The card must be formatted as **FAT32**. Cards of 32 GB or less usually are. Larger ones usually come as exFAT, which the display can't read.
+
+A file from **Download settings** works on a card too, but has no WiFi passwords in it.
+
+### Backup on a phone or laptop
 
 **Download settings** saves a file without your WiFi passwords or the PIN. **Load settings** reads one, here or on another display. It replaces the profiles and display settings but keeps the WiFi networks, name and PIN already on that display. You can also [write or edit the file yourself](settings-file.md). Press **Save** to use it.
 
