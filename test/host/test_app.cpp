@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "app.h"
+#include "mock/card.h"
 
 static int checks = 0, failures = 0;
 #define OK(x) \
@@ -25,6 +26,8 @@ struct Device {
   bool canSave = true;
   bool timeKnown = false;
   tm time = {};
+  mock::Card card;
+  int reads = 0;  // of the card
   App app{lcd,
           {[this](const Config& c) {
              if (!canSave) return false;
@@ -37,6 +40,10 @@ struct Device {
            [] { return std::string("Track WiFi"); }, [this](tm& t) {
              t = time;
              return timeKnown;
+           },
+           [this](auto& names, auto& use) {
+             reads++;
+             return card.reader()(names, use);
            }}};
 
   Device() {
@@ -72,8 +79,8 @@ struct Device {
     OK(press(x, y));
   }
 
-  std::string screen() {
-    app.draw(data, "", now);
+  std::string screen(const std::string& status = "") {
+    app.draw(data, status, now);
     size_t len = 0;
     void* png = lcd.createPng(&len, 0, 0, 320, 240);
     std::string s((char*)png, len);
@@ -82,16 +89,16 @@ struct Device {
   }
 };
 
-// Middles of the tiles: on the menu, which has five rows, and on the Display page, which has four.
-constexpr int kLeft = 80, kRight = 240, kView1 = 54, kView2 = 95, kView3 = 136, kView4 = 177, kView5 = 218;
+// Middles of the tiles: on the menu, which has six rows, and on the Display page, which has four.
+constexpr int kLeft = 80, kRight = 240, kView1 = 51, kView2 = 85, kView3 = 119, kView4 = 153, kView5 = 187, kView6 = 221;
 constexpr int kRow1 = 58, kRow2 = 109, kRow3 = 160, kRow4 = 211;
 // Middles of the rows of the Settings list, and of the tiles on its Screens page.
 constexpr int kProfile = 54, kScreens = 95, kDisplay = 136, kWifi = 177, kBack = 218;
-constexpr int kTile1 = 49, kTile2 = 83, kTile4 = 151, kTile5 = 185, kTile6 = 219;
+constexpr int kTile1 = 48, kTile2 = 77, kTile4 = 135, kTile5 = 164, kTile6 = 193, kTile7 = 222;
 
 static void openSettings(Device& d, int row) {
   d.tap(160, 120);
-  d.tap(kRight, kView5);
+  d.tap(kLeft, kView6);
   d.tap(160, row);
 }
 
@@ -104,7 +111,7 @@ static void views() {
   d.tap(300, 10);  // Close
   OK(d.screen() == live);
 
-  const int tiles[][2] = {{kLeft, kView1}, {kLeft, kView2}, {kRight, kView2}, {kLeft, kView3}, {kRight, kView3}, {kLeft, kView4}, {kRight, kView4}};
+  const int tiles[][2] = {{kLeft, kView1}, {kLeft, kView2}, {kRight, kView2}, {kLeft, kView3}, {kRight, kView3}, {kLeft, kView4}, {kRight, kView4}, {kLeft, kView5}};
   std::string before = live;
   for (auto& t : tiles) {
     d.tap(160, 120);
@@ -117,7 +124,7 @@ static void views() {
   }
   d.tap(160, 120);
   OK(d.screen() != menu);  // the chosen one is marked instead of Automatic
-  d.tap(kLeft, kView5);
+  d.tap(kRight, kView5);
   OK(d.screen() == live);
 
   d.tap(160, 120);
@@ -131,7 +138,7 @@ static void settings() {
   Device d;
   d.tap(160, 120);
   const std::string menu = d.screen();
-  d.tap(kRight, kView5);
+  d.tap(kLeft, kView6);
   const std::string settings = d.screen();
   OK(settings != menu);
   d.tap(160, kBack);
@@ -171,19 +178,19 @@ static void screenSettings() {
   int saves = d.saves;
   d.tap(kLeft, kTile4);  // the only one left stays
   OK(p().views == std::vector<View>{View::Clock} && d.saves == saves);
-  d.tap(kLeft, kTile5);
+  d.tap(kRight, kTile5);
   OK(!p().followRace);
   for (int want : {15, 20, 30, 60, 5}) {
-    d.tap(kRight, kTile5);
+    d.tap(kLeft, kTile6);
     OK(p().dwellSec == want);
   }
   for (int want : {3, 4, 5, 6, 0}) {
-    d.tap(kLeft, kTile6);
+    d.tap(kRight, kTile6);
     OK(p().rows == want);
   }
   OK(!d.config.profiles[1].followRace && d.config.profiles[1].dwellSec == 10);  // the other profile is left alone
   d.now += 15000;
-  d.tap(kRight, kTile6);  // Back, as each tap starts the 20 seconds again
+  d.tap(kLeft, kTile7);  // Back, as each tap starts the 20 seconds again
   d.now += 15000;
   d.tap(160, kDisplay);
   d.tap(kRight, kRow1);
@@ -466,22 +473,22 @@ static void clockStyles() {
 
 static void clumsyTaps() {
   Device d;
-  constexpr int kBoth = kView5;  // on Settings in the menu, and on Back in Settings
+  constexpr int kBoth = kView6;  // on Settings in the menu, and on Back in Settings
   const std::string live = d.screen();
   d.tap(160, 120);
   const std::string menu = d.screen();
   OK(!d.press(kRight, kView3));  // a bounce chooses nothing
   OK(d.screen() == menu);
-  d.tap(kRight, kBoth);
+  d.tap(kLeft, kBoth);
   const std::string settings = d.screen();
-  OK(!d.press(kRight, kBoth));
+  OK(!d.press(kLeft, kBoth));
   OK(d.screen() == settings);
-  d.tap(kRight, kBoth);
+  d.tap(kLeft, kBoth);
   OK(d.screen() == menu);
-  d.tap(kRight, kBoth);
+  d.tap(kLeft, kBoth);
   OK(!d.press(kLeft, kWifi));  // which would restart the display
   OK(d.wifiSetups == 0 && d.screen() == settings);
-  d.tap(kRight, kBoth);
+  d.tap(kLeft, kBoth);
 
   d.now += 500;
   OK(d.press(kRight, kView3, 2000));  // a long press counts once
@@ -496,7 +503,7 @@ static void clumsyTaps() {
   d.tap(330, kView3);
   OK(d.screen() == clock);
   d.tap(160, 120);
-  d.tap(330, 250);
+  d.tap(-10, 250);
   OK(d.screen() == settings);
 }
 
@@ -514,7 +521,137 @@ static void welcome() {
   OK(d.screen() == live);
 }
 
+static void picture() {
+  const char *kLogo = "tools/mock/card/logo.jpg", *kMap = "tools/mock/card/picture.jpg";
+  auto choose = [](Device& d) {
+    d.tap(160, 120);
+    d.tap(kLeft, kView5);
+  };
+  Device d;
+  d.card.files["/logo.jpg"] = kLogo;
+  choose(d);
+  const std::string logo = d.screen();
+  OK(d.reads == 1);
+  d.now += 1000;
+  OK(d.screen() == logo && d.reads == 1);  // drawn once, not four times a second
+  const std::string lost = d.screen("WiFi lost");
+  OK(lost != logo && d.reads == 1);
+  OK(d.screen("RCTC not reachable") != lost && d.reads == 1);
+  OK(d.screen() == logo && d.reads == 2);  // what was under the strip is back
+  d.tap(160, 120);
+  OK(d.screen() != logo);
+  d.tap(300, 10);
+  OK(d.screen() == logo && d.reads == 3);
+  d.app.setConfig(d.config, d.now);  // the screen may have been turned over
+  OK(d.screen() == logo && d.reads == 4);
+  d.card.files["/picture.jpg"] = kMap;
+  choose(d);
+  OK(d.screen() != logo);
+
+  // Chosen with no card: it says so, and finds one that is put in.
+  Device n;
+  choose(n);
+  const std::string none = n.screen();
+  OK(n.reads == 1);
+  n.now += 4000;
+  OK(n.screen() == none && n.reads == 1);
+  n.card.files["/logo.jpg"] = kLogo;
+  n.now += 2000;  // reading takes some of it
+  OK(n.screen() == logo && n.reads == 2);
+
+  n.now += 1000;
+  n.card.problem = "Can't read the card";
+  choose(n);
+  OK(n.screen() != none && n.screen() != logo);
+
+  // Each file that can't be drawn says something of its own.
+  std::vector<std::string> seen = {none, logo};
+  for (const char* file : {"progressive.jpg", "too-large.jpg", "cmyk.jpg", "meeting.html", "cut-short.jpg"}) {
+    Device bad;
+    bad.card.files["/logo.jpg"] = std::string(FIXTURES "/") + file;
+    choose(bad);
+    std::string s = bad.screen();
+    OK(std::find(seen.begin(), seen.end(), s) == seen.end());
+    seen.push_back(s);
+    OK(!bad.app.startPicture("Connecting"));
+  }
+
+  // Smaller ones go in the middle, and larger ones are made to fit.
+  auto pixel = [](Device& p, int x, int y) { return p.lcd.readPixel(x, y); };
+  Device grey;
+  grey.card.files["/logo.jpg"] = FIXTURES "/small-grey.jpg";
+  choose(grey);
+  grey.screen();
+  OK(pixel(grey, 105, 120) == 0 && pixel(grey, 115, 95) != 0 && pixel(grey, 205, 145) != 0 && pixel(grey, 215, 120) == 0);
+  Device wide;  // 640 x 300, so 320 x 150
+  wide.card.files["/logo.jpg"] = FIXTURES "/wide.jpg";
+  choose(wide);
+  wide.screen();
+  OK(pixel(wide, 5, 40) == 0 && pixel(wide, 160, 200) == 0);
+  bool top = false, bottom = false;
+  for (int x = 0; x < 320; x++) top |= pixel(wide, x, 47) != 0, bottom |= pixel(wide, x, 192) != 0;
+  OK(top && bottom);
+
+  Device odd;
+  odd.screen();
+  odd.card.files["/logo.jpg"] = FIXTURES "/odd-size.jpg";
+  choose(odd);
+  odd.screen();
+  int stale = 0;  // neither the picture nor black
+  for (int px = 0; px < 320 * 240; px++) {
+    auto c = odd.lcd.readPixelRGB(px % 320, px / 320);
+    stale += !(c.r > 225 && c.g > 225 && c.b > 225) && (c.r || c.g || c.b);
+  }
+  OK(stale == 0);
+
+  // With no logo to start with, Automatic still comes to picture.jpg in its turn. A problem goes over it.
+  Device m;
+  m.card.files["/picture.jpg"] = kMap;
+  m.data.phase = Phase::Waiting;
+  m.config.profiles[0].views = {View::Picture, View::Clock};
+  m.app.setConfig(m.config, m.now);
+  OK(!m.app.startPicture("Connecting"));
+  const std::string map = m.screen();
+  OK(m.reads == 2);
+  OK(m.screen("WiFi lost") != map && m.reads == 2);
+  OK(m.screen() == map && m.reads == 3);
+  m.card.files.clear();
+  OK(m.screen() == map);  // stays until its turn is over
+  m.now += 10000;
+  const std::string only = m.screen();
+  m.now += 10000;
+  OK(only != map && m.screen() == only);
+
+  // Automatic skips it without a picture, and looks again only now and then.
+  Device a;
+  a.data.phase = Phase::Waiting;
+  a.config.profiles[0].views = {View::Clock, View::Picture};
+  a.config.profiles[0].dwellSec = 10;
+  a.app.setConfig(a.config, a.now);
+  const std::string clock = a.screen();
+  for (int i = 0; i < 5; i++) {
+    a.now += 10000;
+    OK(a.screen() == clock);
+  }
+  OK(a.reads == 1);
+  a.card.files["/logo.jpg"] = kLogo;
+  bool shown = false;
+  for (int i = 0; i < 4; i++) {
+    a.now += 10000;
+    shown |= a.screen() == logo;
+  }
+  OK(shown);
+
+  Device s;
+  OK(!s.app.startPicture("Connecting"));
+  s.card.files["/picture.jpg"] = kMap;
+  OK(!s.app.startPicture("Connecting"));  // only the logo is for starting up
+  s.card.files["/logo.jpg"] = kLogo;
+  OK(s.app.startPicture("Connecting"));
+}
+
 int main() {
+  picture();
   views();
   settings();
   screenSettings();

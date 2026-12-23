@@ -14,6 +14,7 @@ static bool hasData(View v, const Snapshot& s) {
     case View::NextDrivers: return !s.drivers.empty();
     case View::MyRaces: return s.coming && !s.coming->empty();
     case View::Weather: return s.weather != nullptr;
+    case View::Picture: return s.picture;
   }
   return false;
 }

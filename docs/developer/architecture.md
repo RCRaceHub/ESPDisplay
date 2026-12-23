@@ -3,6 +3,7 @@
 ```
 lib/core          reading RC-Results and RCTC, settings, choosing the screen; no hardware
   follower        what to fetch and when, for one profile
+  picture         says what is wrong with a JPG the display can't draw
   club_list       lists the clubs on RC-Results, for the settings page
   driver_search   finds a racer and their transponders, for the settings page
   race_log        writes the racer's finished races, with their laps, for a spreadsheet
@@ -17,7 +18,7 @@ test              tests: host (C++), mock (the race day), page (the settings pag
 
 A fetching task on one core follows the meeting, so a slow server never holds up the screen or touch on the other.
 
-The Cheap Yellow Display has too little memory for a full-screen buffer, so each frame is drawn in 40-line bands. That is why the drawing code holds no state.
+The Cheap Yellow Display has too little memory for a full-screen buffer, so each frame is drawn in 40-line bands. That is why the drawing code holds no state. A picture from the card is the exception: `App` draws it once, straight to the screen, as reading it for every band would be slow.
 
 RC-Results is read as web pages. Every parser returns false when a page no longer looks as expected and leaves the last data alone, so a changed site shows a message instead of nonsense.
 

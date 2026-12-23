@@ -66,18 +66,19 @@ small{display:block;opacity:.7}
 <div id="bar"><label id="ask" hidden>PIN<input id="given" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></label><button id="save">Save</button> <span id="msg" role="status"></span></div>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)];
-const NAMES={'my-races':'My races','now-next':'Now and next','live':'Live race','last-result':'Last result','qualifying':'Qualifying','next-drivers':'Next drivers','clock':'Clock','weather':'Weather'};
+const NAMES={'my-races':'My races','now-next':'Now and next','live':'Live race','last-result':'Last result','qualifying':'Qualifying','next-drivers':'Next drivers','clock':'Clock','weather':'Weather','picture':'Picture'};
 // As in lib/core/src/config.cpp.
 const ZONES={'Europe/London':'UK, Ireland, Portugal','Europe/Berlin':'Germany, France, Spain, Italy and the rest of Central Europe','Europe/Helsinki':'Finland, Greece, Romania and the rest of Eastern Europe'};
 const WEATHER='Temperature with a graph, humidity and pressure, from a sensor on the stand. Skipped without one';
+const PICTURE='picture.jpg from the microSD card, or logo.jpg. Skipped without one';
 // The screens each source has the data for, as in lib/core/src/config.cpp, and what they show with it.
 const SHOWS={
   'rc-results':{'my-races':'When you race next, the race on now and those listed after it',live:'Laps, best laps, gaps and time raced','now-next':'Class and round on track, time raced, number of the next race. Between races, the next class and a countdown',
     'last-result':'Laps, best laps and gaps',qualifying:'Points and best runs, after each race',
-    'next-drivers':'Who is in the next race, with car numbers',clock:'Time and date',weather:WEATHER},
+    'next-drivers':'Who is in the next race, with car numbers',clock:'Time and date',weather:WEATHER,picture:PICTURE},
   rctc:{'my-races':'Whether you are in this race or the next one. The later races too if RCTC\'s public data API is on',live:'Laps, last laps, gaps and time left, and when the race is stopped','now-next':'Class and round on track and next, time left',
     'last-result':'Laps, best laps and gaps',qualifying:'Points and best laps, live during a heat if ranked on points',
-    'next-drivers':'Who is in the next race, in grid order',clock:'Time and date',weather:WEATHER}};
+    'next-drivers':'Who is in the next race, in grid order',clock:'Time and date',weather:WEATHER,picture:PICTURE}};
 // What a settings file may leave out. The same as in lib/core/src/config.h.
 const PROFILE={name:'New profile',source:'rc-results',venueId:0,meetingId:0,siteUrl:'',rctcUrl:'',eventId:0,
   views:['now-next','last-result','clock'],followRace:true,dwellSec:10,rows:0};
