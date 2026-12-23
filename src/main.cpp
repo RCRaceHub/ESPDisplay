@@ -6,6 +6,7 @@
 
 #include "app.h"
 #include "board.h"
+#include "card.h"
 #include "feed.h"
 #include "sensor.h"
 #include "store.h"
@@ -85,6 +86,7 @@ void setup() {
   config = store::load();
   lcd.init();
   sensor::begin(kSensorSda, kSensorScl);
+  card::begin(kCard);
   applyDisplaySettings();
   if (!app.begin()) log_e("No memory for the screen buffer");
   connectWifi();
