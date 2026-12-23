@@ -108,7 +108,7 @@ def race_result(day, race_id):
         if r.id == race_id:
             laps = [{"lapNumber": n, "entryId": car, "position": 1, "lapTimeMs": round(lap * 1000)}
                     for car, _, crossings in r.cars for n, (_, lap) in enumerate(crossings, 1)]
-            when = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+            when = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(r.ended))
             return {"raceId": r.id, "raceLabel": _race(r, "FINISHED")["label"], "finishedAt": when,
                     "positions": _result_rows(r), "lapHistory": laps, "clubBranding": {"clubName": "Mock RC Club", "logoUrl": None}}
     return None
