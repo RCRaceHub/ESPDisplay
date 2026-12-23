@@ -6,12 +6,15 @@
 #include <WiFiMulti.h>
 #include <sys/time.h>
 
+#include <algorithm>
 #include <mutex>
 #include <utility>
 
 #include "club_list.h"
 #include "driver_search.h"
 #include "follower.h"
+#include "saved_day.h"
+#include "store.h"
 #include "text.h"
 
 namespace {
@@ -102,8 +105,12 @@ class Fetcher {
   HTTPClient http_;
 };
 
+bool localTime(tm& now) { return getLocalTime(&now, 0); }
+
 Fetcher* fetcher;
 Outside outside;
+const SavedDay::Storage storage{store::loadDay, store::saveDay};
+SavedDay* savedDay;
 
 // One request of the search the settings page has asked for, if any.
 void searchStep() {
@@ -145,6 +152,7 @@ void clubsStep() {
 void run(void*) {
   Follower* follower = nullptr;
   uint32_t seen = 0, waitFrom = 0, wait = 0;
+  bool joined = false;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(50));
     Config c;
@@ -163,6 +171,7 @@ void run(void*) {
     if (changed) {
       delete follower;
       follower = new Follower(c.profile(), outside);
+      savedDay->load(c.profile(), c.display);
       wait = 0;
     }
     if ((need & ~follower->need).any()) wait = 0;  // one more to read for, such as from the menu
@@ -171,9 +180,12 @@ void run(void*) {
     follower->racer = racer;
     follower->transponders = transponders;
     if (WiFi.status() != WL_CONNECTED) {
+      Snapshot data = savedDay->shown(*follower);
       {
         std::lock_guard<std::mutex> hold(lock);
-        status = "WiFi lost, reconnecting";
+        if (version != seen) continue;
+        shared = std::move(data);
+        status = joined ? "WiFi lost, reconnecting" : "No WiFi yet. To set it up, tap for Settings";
       }
       WiFiMulti multi;
       for (auto& n : c.networks) multi.addAP(n.ssid.c_str(), n.password.c_str());
@@ -181,14 +193,17 @@ void run(void*) {
       wait = 0;
       continue;
     }
+    joined = true;
     clubsStep();
     searchStep();
     if (millis() - waitFrom < wait) continue;
     wait = follower->step();
     waitFrom = millis();
+    Snapshot data = savedDay->shown(*follower);
+    savedDay->keep(*follower);
     std::lock_guard<std::mutex> hold(lock);
     if (version != seen) continue;  // the profile changed while this was being fetched
-    shared = follower->data;
+    shared = std::move(data);
     status = follower->status;
   }
 }
@@ -197,14 +212,23 @@ void run(void*) {
 
 namespace feed {
 
+bool hasSavedDay(const Config& c) {
+  const std::vector<View> views = c.profile().shownViews();
+  if (std::find(views.begin(), views.end(), View::MyRaces) == views.end()) return false;
+  Outside clock;
+  clock.localTime = localTime;
+  return SavedDay(storage, clock).load(c.profile(), c.display);
+}
+
 void begin(const Config& c) {
   setConfig(c);
   fetcher = new Fetcher();
+  savedDay = new SavedDay(storage, outside);
   outside.get = [](const std::string& url, std::string& body, const char* stopAt) {
     return fetcher->get(url, body, stopAt);
   };
   outside.millis = [] { return (uint32_t)millis(); };
-  outside.localTime = [](tm& now) { return getLocalTime(&now, 0); };
+  outside.localTime = localTime;
   xTaskCreatePinnedToCore(run, "feed", 12 * 1024, nullptr, 1, nullptr, 0);
 }
 

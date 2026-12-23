@@ -19,6 +19,7 @@ struct Frame {
   std::string half;     // "am" or "pm", empty for 24-hour time
   tm local = {};        // the same time, for the Clock screen
   bool analogue = false;  // the Clock screen as a dial
+  bool twelveHour = false;
   std::string status;   // a problem or hint shown along the bottom; empty for none
   std::string racer;    // whose stand it is; empty for nobody
   int rows = 0;         // rows of a table; 0 = as many as fit

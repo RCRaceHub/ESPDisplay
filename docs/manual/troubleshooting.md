@@ -5,6 +5,7 @@
 | Nothing at all | A different cable, USB-A at the power end. If the computer sees the board but the screen stays dark, run `python dev.py monitor`, press the board's reset button and [open an issue](https://github.com/RCRaceHub/ESPDisplay/issues) with the line that starts "Screen:" |
 | Colours like a photo negative | Tap the screen, then **Settings**, **Display**, **Invert colours** |
 | Touches land in the wrong place | Please open an issue with the board's exact name and which corner you touched |
+| "No WiFi yet" along the bottom | It is showing saved races and still trying your saved networks. For a new network, tap the screen, then **Settings**, **WiFi setup** |
 | WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
 | `rc-display.local` doesn't open | Tap the screen, then **Settings**, and use the address at the top |
 | No meeting on RC-Results today | The club has nothing listed under today's date yet. It checks every 2 minutes |

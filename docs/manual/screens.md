@@ -26,6 +26,21 @@ When you race next, for the name in the [settings](settings.md#the-whole-display
 |---|---|---|
 | ![Next, if you move up](../images/my-races-moving-up.png) | ![Is this you?](../images/my-races-other-transponder.png) | ![Listed for somebody else](../images/my-races-other-name.png) |
 
+### After a restart with no connection
+
+The display keeps the list of races in its own storage, so My races still has something to show if it restarts and can't reach the WiFi or the race data.
+
+| Saved races | Saved, with another transponder | Settings with no WiFi |
+|---|---|---|
+| ![Saved races](../images/my-races-saved.png) | ![Saved races, with another transponder](../images/my-races-saved-other-transponder.png) | ![Settings with no WiFi](../images/menu-settings-no-wifi.png) |
+
+- **Check the date at the top.** It says when the list was last saved. The display has no battery for its clock, so without a connection it can't tell whether the list is today's.
+- It can't tell which races have been run since, so it doesn't count the races before yours or mark the one on now.
+- It goes back to the live list by itself once it has read it. A list from another day is removed as soon as the display knows the date.
+- It saves at most once a minute, only while My races is one of the chosen screens or is on screen, and only for the profile and name in use.
+
+### With RCTC
+
 | RCTC | RCTC with its public data API on |
 |---|---|
 | ![RCTC](../images/my-races-rctc.png) | ![RCTC with its public data API on](../images/my-races-rctc-list.png) |

@@ -36,6 +36,8 @@ class Follower {
   std::string racer;   // whose races to mark in `coming`
   std::string transponders;  // theirs, to tell when the lists have another one; empty for not known
   std::string status;  // a problem to show, empty for none
+  bool listsRead = false;  // `data.coming` has all it should: no list it needs has failed to load
+  const Profile& profile() const { return p_; }
 
  private:
   uint32_t stepRctc();
@@ -83,8 +85,10 @@ class Follower {
   struct RaceList {
     long id = 0;
     uint32_t readAt = 0;
+    bool failed = false;  // to load, and there is no older copy
     std::vector<Heat> races;
   } lists_[3];
+  bool driversRead_ = false;  // RCTC: the next race's have been asked for and answered
   bool driversOpen_ = false;  // RCTC: some of the next race's are still to move up
   std::vector<rctc::ListedRace> listed_;  // RCTC's
   uint32_t listedAt_ = 0;

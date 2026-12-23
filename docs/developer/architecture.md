@@ -3,6 +3,7 @@
 ```
 lib/core          reading RC-Results and RCTC, settings, choosing the screen; no hardware
   follower        what to fetch and when, for one profile
+  saved_day       keeps the races to come in storage, for a restart with no connection
   club_list       lists the clubs on RC-Results, for the settings page
   driver_search   finds a racer and their transponders, for the settings page
   rcresults, rctc turn pages and JSON into a Snapshot (model.h)

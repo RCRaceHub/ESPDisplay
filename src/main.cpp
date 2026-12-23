@@ -17,7 +17,9 @@ static Display lcd;
 static Config config;
 static WeatherLog weather;
 
-static std::string address() { return std::string("http://") + WiFi.localIP().toString().c_str(); }
+static std::string address() {
+  return WiFi.status() == WL_CONNECTED ? std::string("http://") + WiFi.localIP().toString().c_str() : "";
+}
 static void applyDisplaySettings() {
   lcd.setRotation(config.display.upsideDown ? 3 : 1);  // landscape either way
   lcd.invertDisplay(config.display.invertColours);
@@ -53,7 +55,8 @@ static bool useConfig(const Config& c) {
   return true;
 }
 
-// Joins a saved network, or opens the setup portal until one works.
+// Joins a saved network, or opens the setup portal until one works. With races saved from before a restart it doesn't
+// wait for that: the display shows them, and keeps trying.
 static void connectWifi() {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(config.display.hostName.c_str());
@@ -64,6 +67,7 @@ static void connectWifi() {
     for (auto& n : config.networks) multi.addAP(n.ssid.c_str(), n.password.c_str());
     for (uint32_t start = millis(); millis() - start < 20000;)
       if (multi.run(10000) == WL_CONNECTED) return;
+    if (feed::hasSavedDay(config)) return;
   }
   app.message(setupLines(kPortalName));
   WiFiManager portal;
@@ -93,7 +97,7 @@ void setup() {
   announce();
   web::begin(config, useConfig);
   feed::begin(config);
-  app.welcome(millis());
+  if (WiFi.status() == WL_CONNECTED) app.welcome(millis());
 }
 
 static void readSensor(uint32_t now) {
