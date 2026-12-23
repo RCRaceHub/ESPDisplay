@@ -39,7 +39,7 @@ build/test_sensor: $(LIBS_CHANGED) test/host/test_sensor.cpp $(wildcard test/hos
 build/test_card: test/host/test_card.cpp $(wildcard test/host/fake/* src/card.*)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
-		test/host/test_card.cpp src/card.cpp -lpthread
+		-Wl,--wrap=rename,--wrap=fsync test/host/test_card.cpp src/card.cpp -lpthread
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \
