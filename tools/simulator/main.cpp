@@ -16,6 +16,7 @@
 #include "app.h"
 #include "driver_search.h"
 #include "follower.h"
+#include "mock/card.h"
 #include "mock/readings.h"
 #include "text.h"
 
@@ -137,7 +138,7 @@ int window(bool* open) {
   };
   App app(lcd, {change,
                 [&] { setup = true; }, [] { return settingsAddress; }, [] { return std::string("this computer"); },
-                localTime,
+                localTime, mock::Card{{{"/logo.jpg", "tools/mock/card/logo.jpg"}, {"/picture.jpg", "tools/mock/card/picture.jpg"}}}.reader(),
                 [&] {
                   std::lock_guard<std::mutex> hold(lock);
                   std::ofstream f(kCardFile);
@@ -159,7 +160,7 @@ int window(bool* open) {
                 [] { return CardUpdate{"2027-01-16 10:30 1a2b3c4", ""}; }, [&] { update = true; }, "simulator"});
   appPointer = &app;
   if (!app.begin()) return 1;
-  app.message(connectingLines());
+  if (!app.startPicture(connectingLines()[1])) app.message(connectingLines());
   useConfig(c);
   app.setConfig(c, now());
   app.welcome(now() + 1000);

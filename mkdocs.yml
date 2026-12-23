@@ -41,6 +41,7 @@ nav:
       - The settings file: manual/settings-file.md
       - Updating from a memory card: manual/updating.md
       - Weather sensor: manual/sensor.md
+      - Logo and pictures: manual/pictures.md
       - Fixing problems: manual/troubleshooting.md
   - Developer guide:
       - Set up your PC: developer/local-setup.md

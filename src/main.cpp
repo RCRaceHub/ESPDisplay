@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <ESPmDNS.h>
+#include <FS.h>  // before LovyanGFX, which can read a File only if it knows of them
 #include <WiFi.h>
 #include <WiFiManager.h>
 #include <WiFiMulti.h>
@@ -35,6 +36,22 @@ static void announce() {
 static bool useConfig(const Config& c);
 static std::string loadFromCard();
 
+static std::string readPicture(const std::vector<const char*>& names,
+                               const std::function<void(const char*, lgfx::DataWrapper&)>& use) {
+  card::Mounted sd;
+  if (!sd) return card::problem(sd.state);
+  for (const char* name : names) {
+    if (!sd.files().exists(name)) continue;  // opening one that isn't there fills the log
+    File f = sd.files().open(name);
+    if (!f || f.isDirectory()) continue;
+    lgfx::DataWrapperT<fs::File> file(&f);
+    use(name, file);
+    f.close();
+    break;
+  }
+  return "";
+}
+
 static App app(lcd, {useConfig,
                      [] {
                        update::works();
@@ -42,7 +59,7 @@ static App app(lcd, {useConfig,
                        ESP.restart();
                      },
                      address, [] { return std::string(WiFi.SSID().c_str()); },
-                     [](tm& t) { return getLocalTime(&t, 0); },
+                     [](tm& t) { return getLocalTime(&t, 0); }, readPicture,
                      [] { return backup::save(config); }, loadFromCard,
                      update::find, update::request, update::version()});
 
@@ -85,13 +102,16 @@ static void setUpFromCard() {
   delay(3000);
 }
 
+static uint32_t logoSince = 0;  // when the start-up picture came up; 0 for none
+
 // Joins a saved network, or opens the setup portal until one works.
 static void connectWifi() {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(config.display.hostName.c_str());
   bool asked = store::takeSetupRequest();
   if (!asked && !config.networks.empty()) {
-    app.message(connectingLines());
+    if (app.startPicture(connectingLines()[1])) logoSince = millis();
+    else app.message(connectingLines());
     WiFiMulti multi;
     for (auto& n : config.networks) multi.addAP(n.ssid.c_str(), n.password.c_str());
     for (uint32_t start = millis(); millis() - start < 20000;)
@@ -140,6 +160,8 @@ void setup() {
   announce();
   web::begin(config, useConfig);
   feed::begin(config);
+  // Long enough to see the logo, however fast the WiFi is.
+  while (logoSince && millis() - logoSince < 3000) web::handle(), delay(5);
   app.welcome(millis());
 }
 

@@ -1,6 +1,7 @@
 #include "app.h"
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "text.h"
 
@@ -9,10 +10,16 @@ constexpr int kBandHeight = 40;
 constexpr uint32_t kMenuTimeoutMs = 20000;
 // A finger can bounce on this kind of touchscreen, and the next menu has other buttons in the same place.
 constexpr uint32_t kSettleMs = 300;
+// Looking for a card that isn't there holds up touch for a moment. Sooner when somebody is waiting for the picture.
+constexpr uint32_t kPictureRetryMs = 60000, kChosenPictureRetryMs = 5000;
+// The names Windows and phones give a JPG. A card's names are the same in capitals.
+const std::vector<const char*> kStartPictures = {"/logo.jpg", "/logo.jpeg"};
+const std::vector<const char*> kPictures = {"/picture.jpg", "/picture.jpeg", "/logo.jpg", "/logo.jpeg"};
 }  // namespace
 
 template <class Draw>
 void App::show(Draw draw) {
+  pictureUp_ = false;
   lcd_.startWrite();
   for (int top = 0; top < lcd_.height(); top += kBandHeight) {
     draw(band_, top);
@@ -31,8 +38,73 @@ void App::message(const std::vector<std::string>& lines) {
   show([&](LovyanGFX& g, int top) { drawMessage(g, lcd_.width(), lcd_.height(), top, lines); });
 }
 
+// Draws straight to the screen: decoding it once for every band would take six times as long.
+bool App::readPicture(const std::vector<const char*>& names) {
+  noPicture_ = {"No picture", "Put picture.jpg or logo.jpg on the microSD card"};
+  const std::string problem = hooks_.readPicture(names, [this](const char* name, lgfx::DataWrapper& file) {
+    PictureInfo info = checkJpg([&](uint8_t* to, size_t n) { return (size_t)std::max(0, file.read(to, n)); },
+                                [&](size_t n) { file.skip(n); });
+    noPicture_ = {std::string("Can't show ") + (name + 1), pictureAdvice(info.problem)};
+    if (info.problem != PictureProblem::None) return;
+    // Made smaller to fit, but never larger, which would look rough.
+    const int sw = lcd_.width(), sh = lcd_.height();
+    const float zoom = std::min({1.f, (float)sw / info.width, (float)sh / info.height});
+    const int w = std::min(sw, (int)(info.width * zoom + 0.5f)), h = std::min(sh, (int)(info.height * zoom + 0.5f));
+    const int x = (sw - w) / 2, y = (sh - h) / 2;
+    // The library only says that it failed, which would pass for a damaged file.
+    void* room = malloc(4096);
+    free(room);
+    if (!room) {
+      noPicture_ = {"Busy. Try again in a moment"};
+      return;
+    }
+    file.seek(0);
+    lcd_.startWrite();
+    if (zoom < 1) lcd_.fillScreen(0);  // a picture made smaller can end up a line short
+    lcd_.fillRect(0, 0, sw, y, 0);
+    lcd_.fillRect(0, y + h, sw, sh - y - h, 0);
+    lcd_.fillRect(0, y, x, h, 0);
+    lcd_.fillRect(x + w, y, sw - x - w, h, 0);
+    bool drawn = lcd_.drawJpg(&file, x, y, w, h, 0, 0, zoom, zoom);
+    lcd_.endWrite();
+    if (drawn) noPicture_.clear();
+    else noPicture_[1] = "The file may be damaged";
+  });
+  if (!problem.empty()) noPicture_ = {problem};
+  return noPicture_.empty();
+}
+
+bool App::startPicture(const std::string& text) {
+  if (!readPicture(kStartPictures)) {
+    noPicture_.clear();  // the Picture screen may have one of its own
+    return false;
+  }
+  drawStrip(lcd_, lcd_.width(), lcd_.height(), text, false);
+  return true;
+}
+
+// False when there is none to show, with the reason in noPicture_.
+bool App::showPicture(const std::string& status, uint32_t now) {
+  if (pictureUp_ && status == pictureStatus_) return true;
+  // A faulty card can take seconds, so it isn't tried again soon. Choosing Picture again does it at once.
+  const uint32_t retry = scheduler_.isAutomatic() || pictureTookMs_ > 1000 ? kPictureRetryMs : kChosenPictureRetryMs;
+  if (!noPicture_.empty() && now - pictureTriedAt_ < retry + pictureTookMs_) return false;
+  // The strip covers an older one, so only its going needs the picture again.
+  if (!pictureUp_ || status.empty()) {
+    pictureTriedAt_ = now;
+    const uint32_t from = lgfx::millis();
+    pictureUp_ = readPicture(kPictures);
+    pictureTookMs_ = lgfx::millis() - from;  // seconds, with a failing card
+    if (!pictureUp_) return false;
+  }
+  if (!status.empty()) drawStrip(lcd_, lcd_.width(), lcd_.height(), status, true);
+  pictureStatus_ = status;
+  return true;
+}
+
 void App::setConfig(const Config& c, uint32_t now) {
   config_ = c;
+  pictureUp_ = false;  // it may be the other way up now
   scheduler_.reset(now);
 }
 
@@ -64,6 +136,8 @@ void App::choose(const MenuItem& item, uint32_t now) {
     case Action::ShowView:
       scheduler_.choose((View)item.arg);
       shownMs_[item.arg] = 0;  // from the first page
+      pictureUp_ = false;  // choosing the picture again reads the card again
+      noPicture_.clear();
       if (view_ == (View)item.arg) viewSince_ = now;
       return open(Page::None, now);
     case Action::Automatic:
@@ -138,12 +212,20 @@ void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
     return;
   }
   Frame f;
+  data_.picture = noPicture_.empty() || now - pictureTriedAt_ >= kPictureRetryMs + pictureTookMs_;
   f.view = scheduler_.pick(config_.profile(), data_, now);
+  bool picture = f.view == View::Picture && showPicture(status, now);
+  if (f.view == View::Picture && !picture && scheduler_.isAutomatic()) {
+    data_.picture = false;
+    f.view = scheduler_.pick(config_.profile(), data_, now);
+  }
   if (f.view != view_) {
     shownMs_[(size_t)view_] += (now - viewSince_ + kPageMs - 1) / kPageMs * kPageMs;
     view_ = f.view;
     viewSince_ = now;
   }
+  if (picture) return;
+  f.noPicture = noPicture_;
   f.shownMs = shownMs_[(size_t)view_] + now - viewSince_;
   f.data = &data_;
   f.status = status;

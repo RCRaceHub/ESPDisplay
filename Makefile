@@ -71,17 +71,17 @@ build/$(LGFX_NAME)/%.cpp.o: $(LGFX)/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -std=gnu++17 -O1 -w $(LGFX_FLAGS) -c $< -o $@
 
-build/preview_views: $(LIBS_CHANGED) tools/preview/main.cpp tools/mock/readings.h $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
+build/preview_views: $(LIBS_CHANGED) tools/preview/main.cpp $(wildcard tools/mock/*.h tools/mock/card/*) $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ tools/preview/main.cpp \
-		lib/ui/src/views.cpp lib/ui/src/menu.cpp $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
+		$(wildcard lib/ui/src/*.cpp) $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
 # Taps through the menu on a screen in memory.
 .PHONY: test-app
 test-app: build/test_app
 	./build/test_app
 
-build/test_app: $(LIBS_CHANGED) test/host/test_app.cpp $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
-	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -o $@ test/host/test_app.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
+build/test_app: $(LIBS_CHANGED) test/host/test_app.cpp tools/mock/card.h $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ test/host/test_app.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
 		$(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
 # The display in a window, with a mock race day. Also needs libcurl4-openssl-dev.
@@ -93,6 +93,6 @@ simulate: build/simulator
 check-sources: build/simulator
 	python3 tools/simulator/run.py --check
 
-build/simulator: $(LIBS_CHANGED) tools/simulator/main.cpp tools/mock/readings.h $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+build/simulator: $(LIBS_CHANGED) tools/simulator/main.cpp $(wildcard tools/mock/*.h) $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -o $@ tools/simulator/main.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
 		$(LGFX_OBJ) $(shell sdl2-config --libs) -lcurl -lpthread

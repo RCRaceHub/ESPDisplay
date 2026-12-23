@@ -5,6 +5,7 @@
 #include <string>
 
 #include "config.h"
+#include "picture.h"
 #include "scheduler.h"
 #include "views.h"
 
@@ -17,17 +18,23 @@ class App {
     std::function<std::string()> address;  // of the settings page
     std::function<std::string()> network;
     std::function<bool(tm&)> localTime;
+    // Opens the first of these files that is on the card. Otherwise says what is wrong with the card, or
+    // nothing when it only has none of them.
+    std::function<std::string(const std::vector<const char*>& names, const std::function<void(const char* name, lgfx::DataWrapper& file)>& use)>
+        readPicture;
     // Both say how it went.
-    std::function<std::string()> saveToCard;
-    std::function<std::string()> loadFromCard;
-    std::function<CardUpdate()> findUpdate;  // on the memory card
-    std::function<void()> installUpdate;
-    std::string version;  // running now
+    std::function<std::string()> saveToCard = {};
+    std::function<std::string()> loadFromCard = {};
+    std::function<CardUpdate()> findUpdate = {};  // on the memory card
+    std::function<void()> installUpdate = {};
+    std::string version = "";  // running now
   };
 
   App(LovyanGFX& lcd, const Hooks& hooks) : lcd_(lcd), band_(&lcd), hooks_(hooks) {}
 
   bool begin();  // false when there isn't enough memory
+  // The start-up picture, with `text` along the bottom. False when there is none that can be shown.
+  bool startPicture(const std::string& text);
   void message(const std::vector<std::string>& lines);
   void welcome(uint32_t now) {
     welcoming_ = true;
@@ -40,6 +47,8 @@ class App {
   void draw(const Snapshot& data, const std::string& status, uint32_t now);
 
  private:
+  bool readPicture(const std::vector<const char*>& names);
+  bool showPicture(const std::string& status, uint32_t now);
   template <class Draw>
   void show(Draw draw);
   Menu menu() const;
@@ -63,6 +72,10 @@ class App {
   std::string outcome_;  // of the last thing chosen from the menu, instead of its title
   bool welcoming_ = false;
   uint32_t welcomeUntil_ = 0;
+  bool pictureUp_ = false;       // on screen now, with pictureStatus_ along the bottom
+  std::string pictureStatus_;
+  std::vector<std::string> noPicture_;  // why the last try failed; empty when it didn't
+  uint32_t pictureTriedAt_ = 0, pictureTookMs_ = 0;
   bool down_ = false;
   bool ignored_ = false;  // this press came too soon after the last tap
   uint32_t tappedAt_ = 0;
