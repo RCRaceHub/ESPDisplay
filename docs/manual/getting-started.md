@@ -9,7 +9,7 @@
 
 ## 1. Put the firmware on the board
 
-Follow [Set up your PC](../developer/local-setup.md), which ends with one command that sends the firmware over USB. You only need to do this again for a new version, and it keeps your settings.
+Follow [Set up your PC](../developer/local-setup.md), which ends with one command that sends the firmware over USB. You only need to do this once: later versions can be [installed from a memory card](updating.md). Both ways keep your settings.
 
 ## 2. Connect it to WiFi
 

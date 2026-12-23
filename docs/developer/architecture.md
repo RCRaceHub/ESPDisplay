@@ -5,9 +5,10 @@ lib/core          reading RC-Results and RCTC, settings, choosing the screen; no
   follower        what to fetch and when, for one profile
   club_list       lists the clubs on RC-Results, for the settings page
   driver_search   finds a racer and their transponders, for the settings page
+  firmware_file   tells this project's firmware files from others, for updates
   rcresults, rctc turn pages and JSON into a Snapshot (model.h)
 lib/ui            drawing (views), the menu's choices (menu) and touch (app), scaled to any screen size
-src               the device: panel, WiFi, fetching, storage, settings page, weather sensor, microSD card
+src               the device: panel, WiFi, fetching, storage, settings page, weather sensor, microSD card, updates
 tools/simulator   the same lib/core and lib/ui in a window
 tools/mock        the mock race day
 tools/preview     draws the pictures in the manual
@@ -19,6 +20,14 @@ A fetching task on one core follows the meeting, so a slow server never holds up
 The Cheap Yellow Display has too little memory for a full-screen buffer, so each frame is drawn in 40-line bands. That is why the drawing code holds no state.
 
 RC-Results is read as web pages. Every parser returns false when a page no longer looks as expected and leaves the last data alone, so a changed site shows a message instead of nonsense.
+
+## Updates and going back
+
+The flash has two halves for the firmware, of 1,966,080 bytes each. An update goes in the half that isn't running. A build that doesn't fit in one can't be installed at all, over USB either, so keep an eye on the size that `python dev.py build` prints.
+
+A new version runs on trial until it calls `update::works()`, 30 seconds after it has joined WiFi. If it restarts before that, for any reason, the ESP32 starts the old version again. So call it before any restart that the user asks for.
+
+`tools/version.py` names each build after its Git commit. A `+` at the end means it had changes that weren't committed.
 
 ## Adding to it
 

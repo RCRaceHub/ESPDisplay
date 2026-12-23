@@ -81,7 +81,24 @@ Menu display(const DisplayOptions& d) {
            link("Back", Page::Settings)}};
 }
 
+Menu card() {
+  return {"Memory card", 1, {link("Update the display", Page::Update), link("Back", Page::Settings)}};
+}
+
 }  // namespace
+
+Menu updateMenu(const CardUpdate& found, const std::string& running) {
+  Menu m{"Update the display", 1, {}};
+  if (found.problem.empty()) {
+    m.items = {{"Install", Action::InstallUpdate}, link("Back", Page::Card)};
+    m.notes = {"On the card: " + found.version, found.version == running ? "The same as now" : "Now: " + running,
+               "Takes about a minute. Settings are kept", "Leave the power on and the card in"};
+  } else {
+    m.items = {link("Look again", Page::Update), link("Back", Page::Card)};
+    m.notes = {found.problem, "Now: " + running};
+  }
+  return m;
+}
 
 Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network) {
   switch (page) {
@@ -89,7 +106,7 @@ Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string&
       Menu m{address + "  on " + network,
              1,
              {link("Profile", Page::Profiles, c.profile().name), link("Screens", Page::Screens),
-              link("Display", Page::Display), {"WiFi setup", Action::SetUpWifi}}};
+              link("Display", Page::Display), {"WiFi setup", Action::SetUpWifi}, link("Memory card", Page::Card)}};
       // For a forgotten one: whoever can touch the display may change it anyway.
       if (!c.display.pin.empty()) m.items.push_back({"Remove the settings page's PIN", Action::RemovePin});
       m.items.push_back(link("Back", Page::Views));
@@ -98,6 +115,7 @@ Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string&
     case Page::Profiles: return profiles(c);
     case Page::Screens: return screens(c.profile());
     case Page::Display: return display(c.display);
+    case Page::Card: return card();
     default: return views(c.profile(), s);
   }
 }

@@ -23,6 +23,8 @@ struct Device {
   uint32_t now = 5000;
   int wifiSetups = 0, saves = 0;
   bool canSave = true;
+  CardUpdate onCard;
+  int looks = 0, installs = 0;
   bool timeKnown = false;
   tm time = {};
   App app{lcd,
@@ -37,7 +39,12 @@ struct Device {
            [] { return std::string("Track WiFi"); }, [this](tm& t) {
              t = time;
              return timeKnown;
-           }}};
+           },
+           [this] {
+             looks++;
+             return onCard;
+           },
+           [this] { installs++; }, "now"}};
 
   Device() {
     lcd.setColorDepth(16);
@@ -86,7 +93,7 @@ struct Device {
 constexpr int kLeft = 80, kRight = 240, kView1 = 54, kView2 = 95, kView3 = 136, kView4 = 177, kView5 = 218;
 constexpr int kRow1 = 58, kRow2 = 109, kRow3 = 160, kRow4 = 211;
 // Middles of the rows of the Settings list, and of the tiles on its Screens page.
-constexpr int kProfile = 54, kScreens = 95, kDisplay = 136, kWifi = 177, kBack = 218;
+constexpr int kProfile = 51, kScreens = 85, kDisplay = 122, kWifi = 156, kCard = 190, kBack = 224;
 constexpr int kTile1 = 49, kTile2 = 83, kTile4 = 151, kTile5 = 185, kTile6 = 219;
 
 static void openSettings(Device& d, int row) {
@@ -453,7 +460,7 @@ static void clockStyles() {
   // The menu can take away the settings page's PIN, and only offers to when there is one.
   d.config.display.pin = "2468";
   d.app.setConfig(d.config, d.now);
-  openSettings(d, 185);
+  openSettings(d, 194);  // of seven rows
   OK(d.config.display.pin.empty());
   d.tap(300, 10);
 
@@ -462,6 +469,35 @@ static void clockStyles() {
   d.tap(kLeft, kView1);
   const std::string live = d.screen();
   OK(choose(kRight) != live);
+}
+
+static void updating() {
+  Device d;
+  const std::string live = d.screen();
+  d.onCard = {"", "No memory card"};
+  openSettings(d, kCard);
+  const std::string card = d.screen();
+  OK(d.looks == 0);
+  d.tap(160, 54);  // Update the display
+  const std::string none = d.screen();
+  OK(d.looks == 1 && none != card);
+  d.onCard = {"newer", ""};
+  d.tap(160, 54);  // Look again, not Install
+  const std::string found = d.screen();
+  OK(d.looks == 2 && d.installs == 0 && found != none);
+  d.now += 1000;
+  OK(d.screen() == found && d.looks == 2);  // the card is read only when asked
+  d.tap(160, 95);  // Back
+  OK(d.screen() == card);
+  d.onCard.version = "now";
+  d.tap(160, 54);
+  OK(d.screen() != found);  // says that it's the same one
+  d.tap(160, 200);  // on the notes: closes
+  OK(d.installs == 0 && d.screen() == live);
+  openSettings(d, kCard);
+  d.tap(160, 54);
+  d.tap(160, 54);  // Install
+  OK(d.installs == 1 && d.saves == 0);
 }
 
 static void clumsyTaps() {
@@ -524,6 +560,7 @@ int main() {
   weather();
   displaySettings();
   clockStyles();
+  updating();
   clumsyTaps();
   welcome();
   printf("%d checks, %d failed\n", checks, failures);

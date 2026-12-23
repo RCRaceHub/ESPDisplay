@@ -126,7 +126,7 @@ int window(bool* open) {
   long loaded = changedAt();
 
   App* appPointer = nullptr;
-  bool setup = false;
+  bool setup = false, update = false;
   App app(lcd, {[&](const Config& chosen) {
                   std::ofstream(settingsPath) << configToJson(chosen, true);
                   loaded = changedAt();
@@ -135,7 +135,8 @@ int window(bool* open) {
                   return true;
                 },
                 [&] { setup = true; }, [] { return settingsAddress; }, [] { return std::string("this computer"); },
-                localTime});
+                localTime, [] { return CardUpdate{"2027-01-16 10:30 1a2b3c4", ""}; },
+                [&] { update = true; }, "simulator"});
   appPointer = &app;
   if (!app.begin()) return 1;
   app.message(connectingLines());
@@ -155,6 +156,15 @@ int window(bool* open) {
       app.message(setupLines("RC-Display-Setup"));
       lgfx::delay(4000);
       app.welcome(now());
+    }
+    if (update) {  // nor anything to update
+      update = false;
+      for (int percent = 0; percent < 100; percent += 2) {
+        app.message(installingLines(percent));
+        lgfx::delay(60);
+      }
+      app.message({"Updated", "Now on 2027-01-16 10:30 1a2b3c4"});
+      lgfx::delay(4000);
     }
     if (changedAt() != loaded) {
       loaded = changedAt();

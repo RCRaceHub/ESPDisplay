@@ -10,6 +10,7 @@
 #include "feed.h"
 #include "sensor.h"
 #include "store.h"
+#include "update.h"
 #include "web.h"
 
 static const char* const kPortalName = "RC-Display-Setup";
@@ -34,11 +35,13 @@ static bool useConfig(const Config& c);
 
 static App app(lcd, {useConfig,
                      [] {
+                       update::works();
                        store::requestSetup();
                        ESP.restart();
                      },
                      address, [] { return std::string(WiFi.SSID().c_str()); },
-                     [](tm& t) { return getLocalTime(&t, 0); }});
+                     [](tm& t) { return getLocalTime(&t, 0); },
+                     update::find, update::request, update::version()});
 
 static bool useConfig(const Config& c) {
   if (!store::save(c)) return false;
@@ -89,6 +92,11 @@ void setup() {
   card::begin(kCard);
   applyDisplaySettings();
   if (!app.begin()) log_e("No memory for the screen buffer");
+  auto updated = update::begin([](int percent) { app.message(installingLines(percent)); });
+  if (!updated.empty()) {
+    app.message(updated);
+    delay(5000);
+  }
   connectWifi();
   app.setConfig(config, millis());
   configTzTime(timeZone(config.display.timeZone).rules, "pool.ntp.org", "time.google.com");
@@ -113,6 +121,8 @@ void loop() {
   web::handle();
   uint32_t now = millis();
   readSensor(now);
+  static const uint32_t startedAt = now;
+  if (now - startedAt > 30000) update::works();
   int32_t x = 0, y = 0;
   bool pressed = lcd.getTouch(&x, &y);
   if (app.touch(pressed, x, y, now) || now - drawnAt >= 250) {

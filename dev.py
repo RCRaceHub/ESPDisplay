@@ -13,6 +13,7 @@ VENV = ROOT / ".venv"
 WINDOWS = os.name == "nt"
 PYTHON = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
 PIO = VENV / ("Scripts/pio.exe" if WINDOWS else "bin/pio")
+CARD_FILE = ROOT / ".pio/build/rc-display.bin"
 PLATFORMIO = "platformio==6.2.0"  # the version the automatic build uses
 
 
@@ -48,6 +49,8 @@ def setup(args):
 
 def build(args):
     pio("run")
+    shutil.copyfile(ROOT / ".pio/build/cyd/firmware.bin", CARD_FILE)
+    print(f"\nTo update a display from a memory card, copy this to the card: {CARD_FILE}")
 
 
 def deploy(args):
@@ -109,7 +112,7 @@ def manual(args):
 
 COMMANDS = [
     (setup, "install the build tools into this folder (once)"),
-    (build, "compile the firmware"),
+    (build, "compile the firmware, also as a file for updating from a memory card"),
     (deploy, "compile, send to the board over USB, then show its messages"),
     (monitor, "show the board's messages"),
     (ports, "list the USB serial ports"),

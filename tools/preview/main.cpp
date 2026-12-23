@@ -225,6 +225,16 @@ static void screens(int w, int h) {
   menu("menu-profiles", page(Page::Profiles));
   menu("menu-screens", page(Page::Screens));
   menu("menu-display", page(Page::Display));
+  menu("menu-card", page(Page::Card));
+  const std::string running = "2026-12-23 14:37 945fdb8", newer = "2027-01-16 10:30 1a2b3c4";
+  menu("update-found", updateMenu({newer, ""}, running));
+  menu("update-same", updateMenu({running, ""}, running));
+  menu("update-no-file", updateMenu({"", "rc-display.bin isn't on the card"}, running));
+  menu("update-wrong-file", updateMenu({"", "That file isn't an update for this display"}, running));
+  message("update-installing", installingLines(45));
+  message("update-done", {"Updated", "Now on " + newer});
+  message("update-undone", {"Update undone", "The new version didn't start properly", "Back on " + running});
+  message("update-failed", {"Not updated", "The file is damaged. Copy it again", "Still on " + running});
   config.display.pin = "1234";
   menu("menu-settings-pin", page(Page::Settings));
   config.profiles[0].name = "Glasgow RC, club championship";

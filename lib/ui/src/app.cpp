@@ -37,6 +37,7 @@ void App::setConfig(const Config& c, uint32_t now) {
 }
 
 Menu App::menu() const {
+  if (page_ == Page::Update) return updateMenu(update_, hooks_.version);
   Menu m = makeMenu(page_, config_, scheduler_, hooks_.address(), hooks_.network());
   if (notSaved_) m.title = "Could not save that change";
   return m;
@@ -46,6 +47,7 @@ void App::open(Page page, uint32_t now) {
   page_ = page;
   openedAt_ = now;
   notSaved_ = false;
+  if (page == Page::Update) update_ = hooks_.findUpdate();
 }
 
 void App::choose(const MenuItem& item, uint32_t now) {
@@ -62,6 +64,7 @@ void App::choose(const MenuItem& item, uint32_t now) {
     case Action::SetUpWifi:
       open(Page::None, now);
       return hooks_.setupWifi();
+    case Action::InstallUpdate: return hooks_.installUpdate();
     default: break;
   }
   // The rest change the settings. The menu stays open to show the new value, except for a new profile.

@@ -10,6 +10,7 @@
 #include "config.h"
 #include "club_list.h"
 #include "driver_search.h"
+#include "firmware_file.h"
 #include "follower.h"
 #include "rcresults.h"
 #include "rctc.h"
@@ -348,6 +349,35 @@ static void config() {
   OK(sameSource(a, b));
   b.venueId++;
   OK(!sameSource(a, b));
+}
+
+static void firmwareFile() {
+  const size_t room = 1966080;
+  std::string head(kFirmwareHead, '\0');
+  head[0] = (char)0xE9;
+  auto put = [&](size_t at, const std::string& s) { head.replace(kFirmwareMarkAt + at, s.size(), s); };
+  EQ(checkFirmware(head, 1700000, "cyd", room).problem, "That file isn't an update for this display");  // another project's
+  put(0, FIRMWARE_MAGIC);
+  put(16, "cyd");
+  put(32, "2026-12-23 14:37 945fdb8");
+  auto check = [&](size_t size = 1700000, const char* board = "cyd") { return checkFirmware(head, size, board, room); };
+  EQ(check().problem, "");
+  EQ(check().version, "2026-12-23 14:37 945fdb8");
+  EQ(check(room).problem, "");
+  EQ(check(room + 1).problem, "That update is too big for this display");
+  EQ(check(1700000, "cy").problem, "That update is for another screen");
+  EQ(check(1700000, "cyd2").problem, "That update is for another screen");
+  put(32, std::string(32, 'v'));  // no end to it
+  EQ(check().version, std::string(32, 'v'));
+  const std::string good = head;
+  head[0] = (char)0xFF;  // the file for a first install over USB
+  OK(!check().problem.empty());
+  for (size_t n : {(size_t)0, (size_t)1, kFirmwareHead - 1}) {
+    head = good.substr(0, n);
+    OK(!check(n).problem.empty());
+  }
+  head = "<!DOCTYPE html>" + std::string(1000, ' ');  // the page instead of the file
+  OK(!check().problem.empty());
 }
 
 // Noon UTC in winter and summer, and either side of the clocks changing at 01:00 UTC.
@@ -1225,6 +1255,7 @@ int main() {
   rctcLists();
   config();
   timeZones();
+  firmwareFile();
   exampleSettings();
   scheduler();
   weatherLog();

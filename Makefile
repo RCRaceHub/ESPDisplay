@@ -17,10 +17,11 @@ CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core
 CORE = $(wildcard lib/core/src/*.cpp)
 
 .PHONY: test
-test: build/test_core build/test_sensor build/test_card
+test: build/test_core build/test_sensor build/test_card build/test_update
 	./build/test_core
 	./build/test_sensor
 	./build/test_card
+	./build/test_update
 	python3 -m unittest discover -s test/mock
 
 build/test_core: $(LIBS_CHANGED) test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
@@ -40,6 +41,12 @@ build/test_card: test/host/test_card.cpp $(wildcard test/host/fake/* src/card.*)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
 		test/host/test_card.cpp src/card.cpp -lpthread
+
+# The device's own update code, with a pretend card and flash.
+build/test_update: $(LIBS_CHANGED) test/host/test_update.cpp $(wildcard test/host/fake/* src/update.*) src/card.h src/store.h $(CORE)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DBOARD_CYD -Itest/host/fake -Isrc -o $@ \
+		test/host/test_update.cpp src/update.cpp $(CORE)
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \

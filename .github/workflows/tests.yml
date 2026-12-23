@@ -80,3 +80,8 @@ jobs:
         with:
           name: firmware
           path: .pio/build/cyd/firmware.factory.bin
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: rc-display
+          path: .pio/build/rc-display.bin
