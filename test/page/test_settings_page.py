@@ -67,7 +67,7 @@ class SettingsPageTest(unittest.TestCase):
         return json.loads(self.file.read_text())
 
     def test_shows_only_the_fields_for_the_chosen_source(self):
-        venue, address = self.page.locator("[data-k=venueId]"), self.page.locator("[data-k=rctcUrl]")
+        venue, address = self.page.locator("#club"), self.page.locator("[data-k=rctcUrl]")
         expect(venue).to_be_visible()
         expect(address).to_be_hidden()
         self.page.select_option("#active", "1")
@@ -176,6 +176,76 @@ class SettingsPageTest(unittest.TestCase):
         self.page.select_option("#active", "1")
         expect(found).to_be_empty()
         expect(self.page.locator("#find")).to_be_hidden()
+
+    def test_chooses_a_club_by_name(self):
+        club, listed = self.page.get_by_label("Club", exact=True), self.page.locator("#clubs button")
+        expect(club).to_have_value("Glasgow RC")  # the name for the number in the settings
+        expect(listed).to_have_count(0)
+        self.page.evaluate("p().name = 'Glasgow RC'; p().meetingId = 5; draw()")
+        club.click()
+        expect(listed).to_have_text(["Glasgow RC", "Lothian RCCC", "Mock RC Club", "Stonehaven & District RCC"])
+        club.press_sequentially("rc stone")  # replaces the name that was there; words in any order
+        expect(listed).to_have_text(["Stonehaven & District RCC"])
+        listed.click()
+        expect(club).to_have_value("Stonehaven & District RCC")
+        expect(listed).to_have_count(0)
+        saved = self.save()["profiles"][0]
+        self.assertEqual((saved["venueId"], saved["meetingId"], saved["name"]), (1134, 0, "Stonehaven & District RCC"))
+        # A profile's own name stays, and Enter takes the only club left.
+        self.page.fill("[data-k=name]", "Home")
+        club.fill("lothian")
+        club.press("Enter")
+        saved = self.save()["profiles"][0]
+        self.assertEqual((saved["venueId"], saved["name"]), (27, "Home"))
+
+    def test_a_club_that_was_not_picked_is_not_kept(self):
+        club, listed = self.page.get_by_label("Club", exact=True), self.page.locator("#clubs button")
+        expect(club).to_have_value("Glasgow RC")
+        club.fill("nowhere")
+        expect(self.page.locator("#clubnote")).to_have_text("No club with that name on RC-Results")
+        club.fill("loth")
+        expect(listed).to_have_count(1)
+        self.assertEqual(self.save()["profiles"][0]["venueId"], 1057)
+        expect(club).to_have_value("Glasgow RC")
+        expect(listed).to_have_count(0)
+        club.focus()
+        expect(listed).to_have_count(4)
+        for _ in range(5):  # past each club and out of the list
+            self.page.keyboard.press("Tab")
+        expect(listed).to_have_count(0)
+
+    def test_a_club_by_number(self):
+        club, number = self.page.get_by_label("Club", exact=True), self.page.locator("[data-k=venueId]")
+        expect(club).to_have_value("Glasgow RC")
+        expect(number).to_be_hidden()
+        self.page.click("#bynumber summary")
+        number.fill("27")
+        number.blur()
+        expect(club).to_have_value("Lothian RCCC")
+        number.fill("999")
+        number.blur()
+        expect(club).to_have_value("Club number 999")
+        expect(self.page.locator("#clubnote")).to_contain_text("not in the list")
+        self.assertEqual(self.save()["profiles"][0]["venueId"], 999)
+
+    def test_without_the_list_of_clubs(self):
+        answer = {"done": True, "problem": "RC-Results not reachable", "clubs": []}
+        asked = []
+
+        def reply(route):
+            asked.append(1)
+            route.fulfill(json=answer)
+        self.page.route("**/api/clubs", reply)
+        self.page.reload()
+        club, note = self.page.get_by_label("Club", exact=True), self.page.locator("#clubnote")
+        expect(note).to_contain_text("RC-Results not reachable")
+        expect(club).to_have_value("Club number 1057")
+        expect(self.page.locator("[data-k=venueId]")).to_be_visible()
+        self.page.fill("[data-k=name]", "Offline")
+        self.assertEqual(self.save()["profiles"][0]["venueId"], 1057)
+        answer.update(problem="", clubs=[{"id": 1057, "name": "Glasgow <b>RC</b>"}])
+        club.click()  # tries again
+        expect(self.page.locator("#clubs button")).to_have_text(["Glasgow <b>RC</b>"])
 
     def test_loads_transponders_written_as_a_number(self):
         self.load({"display": {"transponders": 1234567}, "profiles": [profile()]})

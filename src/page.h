@@ -15,6 +15,8 @@ button{font:inherit;padding:.5rem .9rem;margin:.2rem .3rem .2rem 0}
 small{display:block;opacity:.7}
 .row{display:flex;gap:.5rem;align-items:center;margin:.4rem 0}.row span{flex:1}
 #bar{position:sticky;bottom:0;padding:.8rem 0;background:Canvas}
+#clubs{max-height:40vh;overflow:auto}
+#clubs button{display:block;width:100%;margin:.2rem 0;text-align:left}
 [hidden]{display:none}
 </style></head><body>
 <h1>RC display settings</h1>
@@ -24,7 +26,10 @@ small{display:block;opacity:.7}
 <label>Name<input data-k="name" maxlength="30"></label>
 <label>Race data from<select data-k="source"><option value="rc-results">RC-Results</option><option value="rctc">RCTC</option></select></label>
 <div data-for="rc-results">
-<label>Venue number<input data-k="venueId" type="number" min="0"><small>The number after venueId= in the club's address on rc-results.com</small></label>
+<div id="pick"><label>Club<input id="club" type="search" placeholder="Type part of its name" autocomplete="off"></label>
+<small id="clubnote" role="status"></small><div id="clubs"></div></div>
+<details id="bynumber"><summary>Use a club number instead</summary>
+<label>Club number<input data-k="venueId" type="number" min="0"><small>The number after venueId= in the club's address on rc-results.com</small></label></details>
 <label>Meeting number<input data-k="meetingId" type="number" min="0"><small>0 finds today's meeting</small></label>
 <label>Test address<input data-k="siteUrl" placeholder="Empty for the real site" autocapitalize="off"><small>Only for trying the display with a mock race day</small></label>
 </div>
@@ -86,6 +91,7 @@ const read=i=>i.type=='checkbox'?i.checked:i.type=='number'||i.type=='range'?+i.
 function labels(){
   $('#active').replaceChildren(...c.profiles.map((q,i)=>new Option(q.name,i,false,i==c.active)));
   all('[data-for]').forEach(d=>d.hidden=d.dataset.for!=p().source);
+  closeClubs();
 }
 // Not called after typing in a field: that would replace a button in the lists while it is being clicked.
 function draw(){
@@ -105,6 +111,51 @@ function draw(){
 }
 all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=read(i);i.dataset.k=='source'?draw():labels()});
 all('[data-g]').forEach(i=>i.onchange=()=>c.display[i.dataset.g]=read(i));
+// The display looks things up on RC-Results for the page. It is asked again until it has the answer.
+async function answer(ask){for(let i=0;;i++){
+  const r=await ask();if(!r.ok)throw Error(await r.text());
+  const a=await r.json();if(a.done)return a;
+  if(i>60)throw Error('RC-Results is taking too long. Try again later');
+  await new Promise(f=>setTimeout(f,700))}}
+let clubs=[],loading=false,tried=false,shown='';  // shown: what the Club box says when nobody is typing in it
+const clubName=id=>clubs.find(o=>o.id==id)?.name;
+const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+// Shows the profile's club, dropping whatever was typed to look for another.
+function closeClubs(){
+  const id=p().venueId;$('#clubs').replaceChildren();
+  $('#club').value=shown=clubName(id)??(id>0?'Club number '+id:'');
+  if(clubs.length)$('#clubnote').textContent=id>0&&!clubName(id)?'That number is not in the list on RC-Results':'';
+  if(p().source=='rc-results'&&!tried)loadClubs();
+}
+async function loadClubs(){
+  if(loading)return;
+  loading=tried=true;$('#clubnote').textContent='Getting the list of clubs';
+  try{const a=await answer(()=>fetch('/api/clubs'));if(a.problem)throw Error(a.problem);
+    clubs=a.clubs.sort((a,b)=>a.name.localeCompare(b.name));
+    document.activeElement==$('#club')?listClubs():closeClubs()}
+  catch(e){$('#clubnote').textContent='No list of clubs: '+e.message+'. Tap Club to try again, or use its number';$('#bynumber').open=true}
+  loading=false;
+}
+function listClubs(){
+  if(!clubs.length)return;
+  const words=$('#club').value==shown?[]:plain($('#club').value).split(/\s+/),found=clubs.filter(o=>words.every(w=>plain(o.name).includes(w)));
+  $('#clubnote').textContent=found.length?'Tap your club, then press Save':'No club with that name on RC-Results';
+  $('#clubs').replaceChildren(...found.map(o=>el('button',o.name,()=>pickClub(o))));
+}
+function pickClub(o){
+  const q=p(),old=clubName(q.venueId);
+  // A name nobody has chosen follows the club, and the meeting that was set is another club's.
+  if([PROFILE.name,old,old+' copy'].includes(q.name))q.name=o.name;
+  if(q.venueId!=o.id)q.meetingId=0;
+  q.venueId=o.id;clearFound();draw();
+}
+$('#club').onfocus=()=>{$('#club').select();listClubs()};
+$('#club').onclick=()=>clubs.length||loadClubs();
+$('#club').oninput=()=>listClubs();
+$('#club').onkeydown=e=>{const b=$('#clubs').children;if(e.key=='Enter'&&b.length==1)b[0].click()};
+const leaveClubs=to=>{if($('#clubs').children.length||document.activeElement==$('#club'))$('#pick').contains(to)||closeClubs()};
+document.addEventListener('click',e=>leaveClubs(e.target),true);
+$('#pick').addEventListener('focusout',e=>e.relatedTarget&&leaveClubs(e.relatedTarget));
 // The racer's own numbers, to tick in the heat lists of the club's last meetings.
 const numbers=()=>c.display.transponders.match(/\d+/g)??[];
 // The words of a name in any order, as sameName in lib/core/src/text.cpp has them.
@@ -127,11 +178,7 @@ $('#find').onclick=async()=>{
   const say=t=>$('#found').replaceChildren(el('small',t)),name=c.display.racer.trim(),q=new URLSearchParams({name,venue:p().venueId,meeting:p().meetingId});
   if(!name)return say('Type your name first');
   $('#find').disabled=true;say('Looking through the last heat lists');
-  try{for(let i=0;;i++){
-    const r=await fetch('/api/drivers?'+q);if(!r.ok)throw Error(await r.text());
-    const a=await r.json();if(a.done){a.problem?say(a.problem):choices(a.drivers,a.note);break}
-    if(i>60)throw Error('RC-Results is taking too long. Try again later');
-    await new Promise(f=>setTimeout(f,700))}}
+  try{const a=await answer(()=>fetch('/api/drivers?'+q));a.problem?say(a.problem):choices(a.drivers,a.note)}
   catch(e){say(e.message)}
   $('#find').disabled=false};
 $('#active').onchange=e=>{c.active=+e.target.value;clearFound();draw()};

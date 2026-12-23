@@ -24,7 +24,7 @@ Loading a file replaces the profiles and display settings. The display keeps the
 | **`profiles`** | Glasgow RC, RCTC | | At least one |
 | `name` | New profile | Page | |
 | `source` | rc-results | Page | `rc-results` or `rctc` |
-| `venueId` | 0 | Page | RC-Results: the club's number |
+| `venueId` | 0 | Page | RC-Results: the club's number, which the page shows as its name |
 | `meetingId` | 0 | Page | RC-Results: 0 finds today's meeting |
 | `siteUrl` | empty | Page | RC-Results: only for the mock race day |
 | `rctcUrl` | empty | Page | RCTC: such as `http://192.168.1.50:8080` |

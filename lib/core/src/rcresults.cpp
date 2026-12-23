@@ -20,11 +20,33 @@ namespace rcresults {
 
 const char* const kHost = "https://www.rc-results.com";
 
+std::string clubsPath() { return "/Viewer/"; }
 std::string venuePath(long id) { return "/Viewer/Main/VenueMeetings?venueId=" + std::to_string(id); }
 std::string livePath(long id) { return "/Viewer/Main/LiveRace?meetingId=" + std::to_string(id); }
 std::string meetingPath(long id) { return "/Viewer/Main/MeetingSummary?meetingId=" + std::to_string(id); }
 std::string racePath(long id) { return "/Viewer/Main/RaceResult?raceId=" + std::to_string(id); }
 std::string listingPath(long id) { return "/Viewer/Main/Listing?listingId=" + std::to_string(id); }
+
+bool parseClubs(const std::string& html, std::vector<Club>& out) {
+  const std::string link = "VenueMeetings?venueId=";
+  std::vector<Club> clubs;
+  for (size_t at = 0; (at = html.find(link, at)) != std::string::npos;) {
+    at += link.size();
+    size_t open = html.find('>', at);
+    size_t close = open == std::string::npos ? open : html.find("</a>", open);
+    if (close == std::string::npos) break;
+    Club c{atol(html.c_str() + at), htmlText(html.substr(open + 1, close - open - 1))};
+    at = close;
+    if (c.id <= 0 || c.name.empty()) continue;
+    // The live meetings come before the list of clubs, so the last link with a club's number has its name.
+    auto same = std::find_if(clubs.begin(), clubs.end(), [&](const Club& o) { return o.id == c.id; });
+    if (same == clubs.end()) clubs.push_back(std::move(c));
+    else same->name = c.name;
+  }
+  if (clubs.empty()) return false;
+  out = std::move(clubs);
+  return true;
+}
 
 bool findMeeting(const std::string& html, int day, int month, int year, long& meetingId) {
   static const char* const kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",

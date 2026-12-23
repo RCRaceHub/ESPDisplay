@@ -27,7 +27,7 @@ The board only uses 2.4 GHz WiFi. On an iPhone hotspot, turn on **Maximise Compa
 
 1. On a phone or laptop on the same WiFi, open the address on the screen. `http://rc-display.local` works on most devices too.
 2. Pick a **profile**. *Glasgow RC* follows that club on RC-Results. *RCTC* needs your timing laptop's address.
-3. For another club, set its [venue number](settings.md#rc-results).
+3. For another club, [choose it by name](settings.md#rc-results). This is on the settings page rather than in the WiFi setup, as the display needs internet to list the clubs.
 4. Under **Display**, type **your name** as the race lists show it, or [find yourself in the heat lists](settings.md#find-your-transponders), so [**My races**](screens.md#my-races) can say when you race next.
 5. Press **Save**.
 

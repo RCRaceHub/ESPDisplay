@@ -356,7 +356,7 @@ uint32_t Follower::stepRcResults() {
     meeting_ = p_.meetingId;
   } else {
     if (p_.venueId <= 0) {
-      status = "Set the club's venue number in the settings";
+      status = "Choose your club in the settings";
       return 2000;
     }
     tm now;

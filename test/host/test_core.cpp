@@ -8,6 +8,7 @@
 #include <map>
 
 #include "config.h"
+#include "club_list.h"
 #include "driver_search.h"
 #include "follower.h"
 #include "rcresults.h"
@@ -666,7 +667,7 @@ static void followWithoutAMeeting() {
   EQ(g.status, "Waiting for the time");
   Follower h(Profile(), noTime.outside);
   h.step();
-  EQ(h.status, "Set the club's venue number in the settings");
+  EQ(h.status, "Choose your club in the settings");
   EQ(noTime.asked.size(), 1u);
 }
 
@@ -1077,13 +1078,42 @@ static void findsTransponders() {
   DriverSearch crowded = find(one, "Alex Example");
   OK(crowded.found.size() == 40 && crowded.found[0].name == "Alex Example");
   // What went wrong.
-  EQ(find(Profile(), "Alex").problem, "Set the club's venue number first");
+  EQ(find(Profile(), "Alex").problem, "Choose your club first");
   one.meetingId = 99;
   EQ(find(one, "Alex").problem, "Some lists could not be read. Try again");
   site.pages["MeetingSummary?meetingId=99"] = "<p>Nothing yet</p>";
   EQ(find(one, "Alex").problem, "No heat lists published yet");
   site.pages["venueId=1057"] = "<p>Down</p>";
   EQ(find(clubProfile(), "Alex").problem, "No meetings listed for this club");
+}
+
+static void listsClubs() {
+  std::vector<rcresults::Club> clubs;
+  OK(rcresults::parseClubs(fixture("clubs.html"), clubs));
+  EQ(clubs.size(), 148u);
+  auto name = [&](long id) {
+    for (auto& c : clubs)
+      if (c.id == id) return c.name;
+    return std::string();
+  };
+  EQ(name(1057), "Glasgow RC");
+  EQ(name(1134), "Stonehaven & District RCC");
+  // A live meeting's link to its club doesn't list it twice, or under the meeting's name.
+  std::string link = "<a href=\"/Viewer/Main/VenueMeetings?venueId=5\">";
+  OK(rcresults::parseClubs(link + "Club night</a>" + link + "Five RC</a>" + link + "</a>", clubs));
+  EQ(clubs.size(), 1u);
+  EQ(clubs[0].name, "Five RC");
+  // Anything else leaves the last list alone.
+  OK(!rcresults::parseClubs("<p>Down</p>", clubs) && !rcresults::parseClubs(link + "Cut of", clubs));
+  EQ(clubs.size(), 1u);
+
+  FakeSite site;
+  EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"RC-Results not reachable\",\"clubs\":[]}");
+  EQ(site.asked[0], "https://www.rc-results.com/Viewer/");
+  site.pages["/Viewer/"] = "<p>Down</p>";
+  EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"RC-Results has no list of clubs\",\"clubs\":[]}");
+  site.pages["/Viewer/"] = link + "Five &amp; Dime</a>";
+  EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"\",\"clubs\":[{\"id\":5,\"name\":\"Five & Dime\"}]}");
 }
 
 static void myRacesRctc() {
@@ -1160,6 +1190,7 @@ int main() {
   myRacesDuringPractice();
   myRacesTransponders();
   findsTransponders();
+  listsClubs();
   myRacesSharedName();
   myRacesRctc();
   printf("%d checks, %d failed\n", checks, failures);

@@ -40,6 +40,11 @@ void findDrivers() {
   server.send(200, "application/json",
               feed::findDrivers(server.arg("name").c_str(), server.arg("venue").toInt(), server.arg("meeting").toInt()).c_str());
 }
+
+void findClubs() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", feed::findClubs().c_str());
+}
 }  // namespace
 
 namespace web {
@@ -52,6 +57,7 @@ void begin(const Config& current, std::function<bool(const Config&)> onSave) {
   server.on("/", HTTP_GET, [] { server.send_P(200, "text/html; charset=utf-8", kPage); });
   server.on("/api/config", HTTP_GET, sendConfig);
   server.on("/api/config", HTTP_PUT, putConfig);
+  server.on("/api/clubs", HTTP_GET, findClubs);
   server.on("/api/drivers", HTTP_GET, findDrivers);
   server.onNotFound([] { server.send(404, "text/plain", "Not found"); });
   server.begin();
