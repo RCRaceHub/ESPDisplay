@@ -8,11 +8,19 @@
 namespace rcresults {
 
 extern const char* const kHost;  // "https://www.rc-results.com"
+std::string clubsPath();
 std::string venuePath(long venueId);
 std::string livePath(long meetingId);
 std::string meetingPath(long meetingId);
 std::string racePath(long raceId);
 std::string listingPath(long listingId);
+
+struct Club {
+  long id;  // its venueId
+  std::string name;
+};
+// Every club on the site's front page. False when there are none.
+bool parseClubs(const std::string& html, std::vector<Club>& out);
 
 // The venue's meeting on the given day (1-31, 1-12, e.g. 2026); 0 when there is none.
 // False when the page isn't a venue page.

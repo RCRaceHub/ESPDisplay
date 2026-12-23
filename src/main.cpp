@@ -12,8 +12,6 @@
 #include "web.h"
 
 static const char* const kPortalName = "RC-Display-Setup";
-static const char* const kHostName = "rc-display";
-static const char* const kUkTime = "GMT0BST,M3.5.0/1,M10.5.0";
 
 static Display lcd;
 static Config config;
@@ -24,6 +22,12 @@ static void applyDisplaySettings() {
   lcd.setRotation(config.display.upsideDown ? 3 : 1);  // landscape either way
   lcd.invertDisplay(config.display.invertColours);
   lcd.setBrightness(config.display.brightness * 255 / 100);
+  setenv("TZ", timeZone(config.display.timeZone).rules, 1);
+  tzset();
+}
+static void announce() {
+  MDNS.begin(config.display.hostName.c_str());
+  MDNS.addService("http", "tcp", 80);
 }
 static bool useConfig(const Config& c);
 
@@ -37,17 +41,22 @@ static App app(lcd, {useConfig,
 
 static bool useConfig(const Config& c) {
   if (!store::save(c)) return false;
+  bool renamed = c.display.hostName != config.display.hostName;
   config = c;
   applyDisplaySettings();
   app.setConfig(config, millis());
   feed::setConfig(config);
+  if (renamed) {  // the router hears of it after a restart
+    MDNS.end();
+    announce();
+  }
   return true;
 }
 
 // Joins a saved network, or opens the setup portal until one works.
 static void connectWifi() {
   WiFi.mode(WIFI_STA);
-  WiFi.setHostname(kHostName);
+  WiFi.setHostname(config.display.hostName.c_str());
   bool asked = store::takeSetupRequest();
   if (!asked && !config.networks.empty()) {
     app.message(connectingLines());
@@ -80,9 +89,8 @@ void setup() {
   if (!app.begin()) log_e("No memory for the screen buffer");
   connectWifi();
   app.setConfig(config, millis());
-  configTzTime(kUkTime, "pool.ntp.org", "time.google.com");
-  MDNS.begin(kHostName);
-  MDNS.addService("http", "tcp", 80);
+  configTzTime(timeZone(config.display.timeZone).rules, "pool.ntp.org", "time.google.com");
+  announce();
   web::begin(config, useConfig);
   feed::begin(config);
   app.welcome(millis());

@@ -10,7 +10,7 @@ A small ESP32 screen for an RC car stand. It shows when you race next and what i
 
 It follows a meeting on either of these, and you can switch between saved profiles:
 
-- **[RC-Results](https://www.rc-results.com/Viewer/)**, for clubs that broadcast from RC-Timing. It finds today's meeting from the club's venue number. Needs internet at the track; a phone hotspot will do.
+- **[RC-Results](https://www.rc-results.com/Viewer/)**, for clubs that broadcast from RC-Timing. It finds today's meeting from the club you choose. Needs internet at the track; a phone hotspot will do.
 - **[RCTC](https://github.com/RCRaceHub/RCTimingControl)** (RCTimingControl), straight from the timing laptop on the track's network. Needs no internet.
 
 > **Status:** first version. It is tested on a PC, in a simulator with a mock race day, but has not been run on a real board yet.

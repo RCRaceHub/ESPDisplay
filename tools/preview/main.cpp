@@ -225,6 +225,8 @@ static void screens(int w, int h) {
   menu("menu-profiles", page(Page::Profiles));
   menu("menu-screens", page(Page::Screens));
   menu("menu-display", page(Page::Display));
+  config.display.pin = "1234";
+  menu("menu-settings-pin", page(Page::Settings));
   config.profiles[0].name = "Glasgow RC, club championship";
   for (const char* name : {"Phone hotspot", "Bury Metro", "Test"}) {
     config.profiles.push_back(config.profiles[0]);

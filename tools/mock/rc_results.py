@@ -91,6 +91,12 @@ def listing(day, listing_id):
                             for r in day.programme(listing_id == FINAL_LIST)])
 
 
+def clubs():
+    """What the display answers when its settings page asks for the clubs (lib/core/src/club_list.cpp)."""
+    names = {VENUE: "Mock RC Club", 1057: "Glasgow RC", 27: "Lothian RCCC", 1134: "Stonehaven & District RCC"}
+    return {"done": True, "problem": "", "clubs": [{"id": i, "name": n} for i, n in names.items()]}
+
+
 def drivers(name):
     """What the display answers when its settings page looks for a racer (lib/core/src/driver_search.cpp)."""
     asked = {w for w in name.lower().split() if len(w) > 1}

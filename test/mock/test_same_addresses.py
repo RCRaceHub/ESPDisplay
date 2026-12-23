@@ -13,7 +13,8 @@ class SameAddressesTest(unittest.TestCase):
         page = (ROOT / "src/page.h").read_text("utf-8")
         asked = {(url, (re.search(r"method:'(\w+)'", rest) or [None, "GET"])[1])
                  for url, rest in re.findall(r"fetch\('([^'?]+)[?]?'([^\n]*)", page)}
-        self.assertEqual(asked, {("/api/config", "GET"), ("/api/config", "PUT"), ("/api/drivers", "GET")})
+        self.assertEqual(asked, {("/api/config", "GET"), ("/api/config", "PUT"), ("/api/drivers", "GET"),
+                                 ("/api/clubs", "GET")})
         self.assertLessEqual(asked | {("/", "GET")}, device)
 
 

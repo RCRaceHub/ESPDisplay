@@ -44,7 +44,7 @@ class SettingsPageTest(unittest.TestCase):
         self.file.write_text(json.dumps({
             "version": 2, "active": 0,
             "display": {"racer": "", "transponders": "", "brightness": 80, "upsideDown": False, "invertColours": False, "analogueClock": False,
-                        "twelveHour": False},
+                        "twelveHour": False, "timeZone": "Europe/London", "hostName": "rc-display"},
             "networks": [{"ssid": "Track", "password": "secret"}],
             "profiles": [profile(), profile(name="<b>RCTC</b>", source="rctc", rctcUrl="http://10.0.0.2:8080")]}))
         web = server.serve(0, RaceDay(), self.file, "127.0.0.1")
@@ -67,7 +67,7 @@ class SettingsPageTest(unittest.TestCase):
         return json.loads(self.file.read_text())
 
     def test_shows_only_the_fields_for_the_chosen_source(self):
-        venue, address = self.page.locator("[data-k=venueId]"), self.page.locator("[data-k=rctcUrl]")
+        venue, address = self.page.locator("#club"), self.page.locator("[data-k=rctcUrl]")
         expect(venue).to_be_visible()
         expect(address).to_be_hidden()
         self.page.select_option("#active", "1")
@@ -177,6 +177,165 @@ class SettingsPageTest(unittest.TestCase):
         expect(found).to_be_empty()
         expect(self.page.locator("#find")).to_be_hidden()
 
+    def test_chooses_a_club_by_name(self):
+        club, listed = self.page.get_by_label("Club", exact=True), self.page.locator("#clubs button")
+        expect(club).to_have_value("Glasgow RC")  # the name for the number in the settings
+        expect(listed).to_have_count(0)
+        self.page.evaluate("p().name = 'Glasgow RC'; p().meetingId = 5; draw()")
+        club.click()
+        expect(listed).to_have_text(["Glasgow RC", "Lothian RCCC", "Mock RC Club", "Stonehaven & District RCC"])
+        club.press_sequentially("rc stone")  # replaces the name that was there; words in any order
+        expect(listed).to_have_text(["Stonehaven & District RCC"])
+        listed.click()
+        expect(club).to_have_value("Stonehaven & District RCC")
+        expect(listed).to_have_count(0)
+        saved = self.save()["profiles"][0]
+        self.assertEqual((saved["venueId"], saved["meetingId"], saved["name"]), (1134, 0, "Stonehaven & District RCC"))
+        # A profile's own name stays, and Enter takes the only club left.
+        self.page.fill("[data-k=name]", "Home")
+        club.fill("lothian")
+        club.press("Enter")
+        saved = self.save()["profiles"][0]
+        self.assertEqual((saved["venueId"], saved["name"]), (27, "Home"))
+        # A wrong choice can be put right while the box still has the focus.
+        club.click()
+        club.fill("mock")
+        club.press("Enter")
+        expect(club).to_be_focused()
+        expect(listed).to_have_count(0)
+        club.click()
+        expect(listed).to_have_count(4)
+        self.page.click("h1")
+        expect(club).to_have_value("Mock RC Club")
+
+    def test_a_club_that_was_not_picked_is_not_kept(self):
+        club, listed = self.page.get_by_label("Club", exact=True), self.page.locator("#clubs button")
+        expect(club).to_have_value("Glasgow RC")
+        club.fill("nowhere")
+        expect(self.page.locator("#clubnote")).to_have_text("No club with that name on RC-Results")
+        club.fill("loth")
+        expect(listed).to_have_count(1)
+        self.assertEqual(self.save()["profiles"][0]["venueId"], 1057)
+        expect(club).to_have_value("Glasgow RC")
+        expect(listed).to_have_count(0)
+        club.focus()
+        expect(listed).to_have_count(4)
+        club.press("Enter")  # too many to choose for them
+        expect(listed).to_have_count(4)
+        for _ in range(5):  # past each club and out of the list
+            self.page.keyboard.press("Tab")
+        expect(listed).to_have_count(0)
+
+    def test_a_club_by_number(self):
+        club, number = self.page.get_by_label("Club", exact=True), self.page.locator("[data-k=venueId]")
+        expect(club).to_have_value("Glasgow RC")
+        expect(number).to_be_hidden()
+        self.page.locator("summary:visible").click()
+        number.fill("27")
+        number.blur()
+        expect(club).to_have_value("Lothian RCCC")
+        number.fill("999")
+        number.blur()
+        expect(club).to_have_value("Club number 999")
+        expect(self.page.locator("#clubnote")).to_contain_text("not in the list")
+        self.assertEqual(self.save()["profiles"][0]["venueId"], 999)
+
+    def test_without_the_list_of_clubs(self):
+        answer = {"done": True, "problem": "RC-Results not reachable", "clubs": []}
+        asked = []
+
+        def reply(route):
+            asked.append(1)
+            route.fulfill(json=answer)
+        self.page.route("**/api/clubs", reply)
+        self.page.reload()
+        club, note = self.page.get_by_label("Club", exact=True), self.page.locator("#clubnote")
+        expect(note).to_contain_text("RC-Results not reachable")
+        expect(club).to_have_value("Club number 1057")
+        expect(self.page.locator("[data-k=venueId]")).to_be_visible()
+        self.page.fill("[data-k=name]", "Offline")
+        self.assertEqual(self.save()["profiles"][0]["venueId"], 1057)
+        answer.update(problem="", clubs=[{"id": 1057, "name": "Glasgow <b>RC</b>"}])
+        club.click()  # tries again
+        expect(self.page.locator("#clubs button")).to_have_text(["Glasgow <b>RC</b>"])
+
+    def test_time_zone_and_name(self):
+        self.page.get_by_label("Time zone").select_option(label="Germany, France, Spain, Italy and the rest of Central Europe")
+        self.page.get_by_label("The display's name").fill("daves-stand")
+        self.page.click("#save")
+        expect(self.page.locator("#msg")).to_have_text("Saved. This page is now at http://daves-stand.local")
+        expect(self.page.locator("#host")).to_have_text("daves-stand")
+        display = json.loads(self.file.read_text())["display"]
+        self.assertEqual((display["timeZone"], display["hostName"]), ("Europe/Berlin", "daves-stand"))
+        self.save()  # no more about the name
+        ids = re.findall(r'\{"(Europe/\w+)"', (ROOT / "lib/core/src/config.cpp").read_text())
+        self.assertEqual(self.page.evaluate("Object.keys(ZONES)"), ids)
+
+    def test_a_loaded_file_leaves_what_is_this_displays_own(self):
+        zone, name = self.page.get_by_label("Time zone"), self.page.get_by_label("The display's name")
+        zone.select_option("Europe/Berlin")
+        name.fill("stand-2")
+        self.page.get_by_label("PIN for changing settings").fill("2468")
+        self.page.get_by_label("Your name").click()
+        expect(self.page.locator("#pinnote")).to_contain_text("Press Save to use it")
+        self.load({"display": {"hostName": "stand-1", "timeZone": "Europe/Helsinki"}, "profiles": [profile()]})
+        expect(name).to_have_value("stand-2")
+        expect(zone).to_have_value("Europe/Helsinki")
+        self.load({"profiles": [profile()]})  # from before there were time zones
+        expect(zone).to_have_value("Europe/Helsinki")
+        self.page.click("#save")
+        expect(self.page.locator("#msg")).to_contain_text("Saved")
+        display = json.loads(self.file.read_text())["display"]
+        self.assertEqual((display["hostName"], display["timeZone"], display["pin"]), ("stand-2", "Europe/Helsinki", "2468"))
+
+    def test_pin(self):
+        field, asked, msg = self.page.get_by_label("PIN for changing settings"), self.page.locator("#given"), self.page.locator("#msg")
+        stored = lambda: json.loads(self.file.read_text())["display"].get("pin")
+        field.fill("12")
+        self.page.click("#save")
+        expect(msg).to_contain_text("4 to 8 digits")
+        field.fill("2468")
+        self.save()
+        self.assertEqual(stored(), "2468")
+        expect(field).to_have_value("")
+        self.page.fill("[data-k=name]", "Mine")
+        self.save()  # whoever set it isn't asked for it
+        # Somebody else is.
+        self.page.reload()
+        expect(self.page.locator("#pinnote")).to_contain_text("There is one")
+        self.assertNotIn("2468", self.page.evaluate("JSON.stringify(c)"))
+        self.page.fill("[data-k=name]", "Theirs")
+        expect(asked).to_be_hidden()
+        self.page.click("#save")
+        expect(msg).to_contain_text("Type the PIN")
+        asked.fill("1111")
+        self.page.click("#save")
+        expect(msg).to_contain_text("wrong")
+        self.assertEqual(json.loads(self.file.read_text())["profiles"][0]["name"], "Mine")
+        asked.fill("2468")
+        self.save()
+        expect(asked).to_be_hidden()
+        self.assertEqual(stored(), "2468")
+        # A download doesn't have it, and a file doesn't change it.
+        with self.page.expect_download() as download:
+            self.page.click("#export")
+        self.assertNotIn("pin", Path(download.value.path()).read_text().lower())
+        self.load({"display": {"pin": "9999"}, "profiles": [profile()]})
+        self.save()
+        self.assertEqual(stored(), "2468")
+        self.page.click("#nopin")
+        self.save()
+        self.assertEqual(stored(), "")
+        self.page.reload()
+        self.page.fill("[data-k=name]", "Anyone")
+        self.save()
+
+    def test_advanced_settings_in_use_are_not_hidden(self):
+        meeting = self.page.locator("[data-k=meetingId]")
+        expect(meeting).to_be_hidden()
+        self.load({"profiles": [profile(meetingId=5)]})
+        expect(meeting).to_be_visible()
+
     def test_loads_transponders_written_as_a_number(self):
         self.load({"display": {"transponders": 1234567}, "profiles": [profile()]})
         self.assertEqual(self.save()["display"]["transponders"], "1234567")
@@ -253,7 +412,7 @@ class SettingsPageTest(unittest.TestCase):
         expect(self.page.locator("[data-g=brightness]")).to_have_value("45")
         saved = self.save()
         self.assertEqual(saved["display"], {"racer": "", "transponders": "", "brightness": 45, "upsideDown": False, "invertColours": True,
-                                            "analogueClock": False, "twelveHour": False})
+                                            "analogueClock": False, "twelveHour": False, "timeZone": "Europe/London", "hostName": "rc-display"})
         self.assertEqual(saved["profiles"][1], profile(name="B"))
 
     def test_loads_a_file_with_gaps_and_a_new_password(self):

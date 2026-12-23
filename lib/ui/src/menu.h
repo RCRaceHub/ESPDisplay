@@ -25,6 +25,8 @@ enum class Action {
   ToggleInvert,
   ToggleAnalogue,
   ToggleTwelveHour,
+  NextTimeZone,
+  RemovePin,
 };
 
 struct MenuItem {

@@ -42,7 +42,7 @@ bool DriverSearch::step() {
   if (done_) return true;
   std::string body;
   if (!venueRead_) {
-    if (p_.venueId <= 0) return finish("Set the club's venue number first");
+    if (p_.venueId <= 0) return finish("Choose your club first");
     if (!out_.get(site_ + venuePath(p_.venueId), body, "</tbody>")) return finish("RC-Results not reachable");
     meetings_ = newestMeetings(body, kMaxMeetings);
     venueRead_ = true;

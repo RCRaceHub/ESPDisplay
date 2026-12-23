@@ -7,7 +7,9 @@
 #include <sys/time.h>
 
 #include <mutex>
+#include <utility>
 
+#include "club_list.h"
 #include "driver_search.h"
 #include "follower.h"
 #include "text.h"
@@ -30,6 +32,10 @@ struct Search {
   std::string answer;   // empty until there is one
   uint32_t askedAt = 0;
 } search;               // guarded by lock
+
+bool clubsWanted = false;  // guarded by lock
+std::string clubs;         // guarded by lock; the answer, empty until there is one
+uint32_t clubsAt = 0;      // guarded by lock
 
 // Collects a response body. HTTPClient hands it over with any chunked encoding already removed.
 class Body : public Stream {
@@ -120,6 +126,22 @@ void searchStep() {
   running = nullptr;
 }
 
+// Reads the clubs when the settings page has asked for them.
+void clubsStep() {
+  {
+    std::lock_guard<std::mutex> hold(lock);
+    // The page that asked has gone. Another one gets a new answer, and the memory is needed.
+    if (!clubs.empty() && millis() - clubsAt > 10000) std::string().swap(clubs);
+    if (!clubsWanted) return;
+  }
+  std::string answer = clubList(outside);
+  Serial.printf("Clubs read. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+  std::lock_guard<std::mutex> hold(lock);
+  clubsWanted = false;
+  clubs.swap(answer);
+  clubsAt = millis();
+}
+
 void run(void*) {
   Follower* follower = nullptr;
   uint32_t seen = 0, waitFrom = 0, wait = 0;
@@ -159,6 +181,7 @@ void run(void*) {
       wait = 0;
       continue;
     }
+    clubsStep();
     searchStep();
     if (millis() - waitFrom < wait) continue;
     wait = follower->step();
@@ -222,6 +245,13 @@ std::string findDrivers(const std::string& name, long venueId, long meetingId) {
     search.answer.clear();
     search.number++;
   }
+  return "{\"done\":false}";
+}
+
+std::string findClubs() {
+  std::lock_guard<std::mutex> hold(lock);
+  if (!clubs.empty()) return std::exchange(clubs, "");  // not kept, to save memory
+  clubsWanted = true;
   return "{\"done\":false}";
 }
 

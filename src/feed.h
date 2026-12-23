@@ -12,5 +12,7 @@ void need(Views views);  // the views that can come up
 // Looks for a racer in the club's heat lists, see DriverSearch. Asked again with the same words until the answer, which
 // is JSON, says it is done. Never waits.
 std::string findDrivers(const std::string& name, long venueId, long meetingId);
+// The clubs on RC-Results, see clubList. Asked again in the same way.
+std::string findClubs();
 void get(Snapshot& data, std::string& status);
 }  // namespace feed

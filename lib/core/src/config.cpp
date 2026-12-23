@@ -39,6 +39,34 @@ std::vector<View> Profile::shownViews() const {
   return shown;
 }
 
+const std::vector<TimeZone> kTimeZones = {{"Europe/London", "UK", "GMT0BST,M3.5.0/1,M10.5.0"},
+                                          {"Europe/Berlin", "Central", "CET-1CEST,M3.5.0,M10.5.0/3"},
+                                          {"Europe/Helsinki", "Eastern", "EET-2EEST,M3.5.0/3,M10.5.0/4"}};
+
+const TimeZone& timeZone(const std::string& id) {
+  for (const TimeZone& z : kTimeZones)
+    if (id == z.id) return z;
+  return kTimeZones[0];
+}
+
+// What a network name may have: small letters, digits, and single dashes between them.
+static std::string cleanHostName(const std::string& name) {
+  std::string out;
+  for (char c : toAscii(name)) {
+    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    bool plain = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+    if (plain) out += c;
+    else if (!out.empty() && out.back() != '-') out += '-';
+  }
+  out = out.substr(0, 24);
+  while (!out.empty() && out.back() == '-') out.pop_back();
+  return out.empty() ? DisplayOptions().hostName : out;
+}
+
+static bool validPin(const std::string& pin) {
+  return pin.empty() || (pin.size() >= 4 && pin.size() <= 8 && pin.find_first_not_of("0123456789") == std::string::npos);
+}
+
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 Config defaultConfig() {
@@ -122,6 +150,10 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
   c.display.invertColours = display["invertColours"] | (doc["invertColours"] | false);
   c.display.analogueClock = display["analogueClock"] | false;
   c.display.twelveHour = display["twelveHour"] | false;
+  c.display.timeZone = timeZone(display["timeZone"] | "").id;
+  c.display.hostName = cleanHostName(display["hostName"] | "");
+  std::string pin = display["pin"].is<const char*>() ? display["pin"] | "" : previous.display.pin;
+  c.display.pin = validPin(pin) ? pin : previous.display.pin;
   out = c;
   return true;
 }
@@ -137,6 +169,10 @@ std::string configToJson(const Config& c, bool withPasswords) {
   display["invertColours"] = c.display.invertColours;
   display["analogueClock"] = c.display.analogueClock;
   display["twelveHour"] = c.display.twelveHour;
+  display["timeZone"] = c.display.timeZone;
+  display["hostName"] = c.display.hostName;
+  if (withPasswords) display["pin"] = c.display.pin;
+  else if (!c.display.pin.empty()) display["pinSet"] = true;
   JsonArray nets = doc["networks"].to<JsonArray>();
   for (auto& n : c.networks) {
     JsonObject o = nets.add<JsonObject>();

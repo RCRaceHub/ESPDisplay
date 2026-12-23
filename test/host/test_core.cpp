@@ -8,6 +8,7 @@
 #include <map>
 
 #include "config.h"
+#include "club_list.h"
 #include "driver_search.h"
 #include "follower.h"
 #include "rcresults.h"
@@ -290,6 +291,29 @@ static void config() {
   OK(back.profile().views == c.profile().views);
   OK(configFromJson(configToJson(c, true), Config(), back));
   EQ(back.networks[0].password, "secret");
+  // The PIN is kept like a password, and only a new one that can be typed replaces it.
+  OK(configToJson(c, false).find("pin") == std::string::npos);
+  c.display.pin = "2468";
+  shown = configToJson(c, false);
+  OK(shown.find("2468") == std::string::npos && shown.find("\"pinSet\":true") != std::string::npos);
+  auto pinFrom = [&](const std::string& display) {
+    OK(configFromJson("{\"display\":{" + display + "},\"profiles\":[{}]}", c, back));
+    return back.display.pin;
+  };
+  EQ(pinFrom(""), "2468");
+  for (const char* bad : {"\"123\"", "\"123456789\"", "\"12a4\"", "1357", "null"}) EQ(pinFrom("\"pin\":" + std::string(bad)), "2468");
+  EQ(pinFrom("\"pin\":\"13579\""), "13579");
+  EQ(pinFrom("\"pin\":\"\""), "");
+  OK(configFromJson(configToJson(c, true), Config(), back) && back.display.pin == "2468");
+  c.display.pin.clear();
+  auto hostFrom = [&](const std::string& name) {
+    OK(configFromJson("{\"display\":{\"hostName\":\"" + name + "\"},\"profiles\":[{}]}", Config(), back));
+    return back.display.hostName;
+  };
+  EQ(hostFrom("Dave's  Stand 2!"), "dave-s-stand-2");
+  EQ(hostFrom("-"), "rc-display");
+  EQ(hostFrom("abcdefghijklmnopqrstuvw-xyz"), "abcdefghijklmnopqrstuvw");
+  OK(configFromJson("{\"display\":{\"timeZone\":\"Mars\"},\"profiles\":[{}]}", c, back) && back.display.timeZone == "Europe/London");
   c.display.twelveHour = false;
   c.display.analogueClock = true;
   OK(configFromJson(configToJson(c, false), c, back));
@@ -324,6 +348,33 @@ static void config() {
   OK(sameSource(a, b));
   b.venueId++;
   OK(!sameSource(a, b));
+}
+
+// Noon UTC in winter and summer, and either side of the clocks changing at 01:00 UTC.
+static void timeZones() {
+  auto at = [](const char* id, time_t utc) {
+    setenv("TZ", timeZone(id).rules, 1);
+    tzset();
+    tm t = {};
+    localtime_r(&utc, &t);
+    char s[8];
+    strftime(s, sizeof s, "%H:%M", &t);
+    return std::string(s);
+  };
+  const time_t winter = 1798027200, summer = 1784116800, spring = 1774746000, autumn = 1792890000;
+  const char* zones[] = {"Europe/London", "Europe/Berlin", "Europe/Helsinki"};
+  EQ(kTimeZones.size(), 3u);
+  for (int i = 0; i < 3; i++) {
+    auto hour = [&](int h) { return (h + i < 10 ? "0" : "") + std::to_string(h + i); };
+    EQ(at(zones[i], winter), hour(12) + ":00");
+    EQ(at(zones[i], summer), hour(13) + ":00");
+    EQ(at(zones[i], spring - 60), hour(0) + ":59");
+    EQ(at(zones[i], spring), hour(2) + ":00");
+    EQ(at(zones[i], autumn - 60), hour(1) + ":59");
+    EQ(at(zones[i], autumn), hour(1) + ":00");
+  }
+  unsetenv("TZ");
+  tzset();
 }
 
 // The example in the docs has every setting, in the order the display writes them.
@@ -666,7 +717,7 @@ static void followWithoutAMeeting() {
   EQ(g.status, "Waiting for the time");
   Follower h(Profile(), noTime.outside);
   h.step();
-  EQ(h.status, "Set the club's venue number in the settings");
+  EQ(h.status, "Choose your club in the settings");
   EQ(noTime.asked.size(), 1u);
 }
 
@@ -1077,13 +1128,42 @@ static void findsTransponders() {
   DriverSearch crowded = find(one, "Alex Example");
   OK(crowded.found.size() == 40 && crowded.found[0].name == "Alex Example");
   // What went wrong.
-  EQ(find(Profile(), "Alex").problem, "Set the club's venue number first");
+  EQ(find(Profile(), "Alex").problem, "Choose your club first");
   one.meetingId = 99;
   EQ(find(one, "Alex").problem, "Some lists could not be read. Try again");
   site.pages["MeetingSummary?meetingId=99"] = "<p>Nothing yet</p>";
   EQ(find(one, "Alex").problem, "No heat lists published yet");
   site.pages["venueId=1057"] = "<p>Down</p>";
   EQ(find(clubProfile(), "Alex").problem, "No meetings listed for this club");
+}
+
+static void listsClubs() {
+  std::vector<rcresults::Club> clubs;
+  OK(rcresults::parseClubs(fixture("clubs.html"), clubs));
+  EQ(clubs.size(), 148u);
+  auto name = [&](long id) {
+    for (auto& c : clubs)
+      if (c.id == id) return c.name;
+    return std::string();
+  };
+  EQ(name(1057), "Glasgow RC");
+  EQ(name(1134), "Stonehaven & District RCC");
+  // A live meeting's link to its club doesn't list it twice, or under the meeting's name.
+  std::string link = "<a href=\"/Viewer/Main/VenueMeetings?venueId=5\">";
+  OK(rcresults::parseClubs(link + "Club night</a>" + link + "Five RC</a>" + link + "</a>", clubs));
+  EQ(clubs.size(), 1u);
+  EQ(clubs[0].name, "Five RC");
+  // Anything else leaves the last list alone.
+  OK(!rcresults::parseClubs("<p>Down</p>", clubs) && !rcresults::parseClubs(link + "Cut of", clubs));
+  EQ(clubs.size(), 1u);
+
+  FakeSite site;
+  EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"RC-Results not reachable\",\"clubs\":[]}");
+  EQ(site.asked[0], "https://www.rc-results.com/Viewer/");
+  site.pages["/Viewer/"] = "<p>Down</p>";
+  EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"RC-Results has no list of clubs\",\"clubs\":[]}");
+  site.pages["/Viewer/"] = link + "Five &amp; Dime</a>";
+  EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"\",\"clubs\":[{\"id\":5,\"name\":\"Five & Dime\"}]}");
 }
 
 static void myRacesRctc() {
@@ -1144,6 +1224,7 @@ int main() {
   rctcBoards();
   rctcLists();
   config();
+  timeZones();
   exampleSettings();
   scheduler();
   weatherLog();
@@ -1160,6 +1241,7 @@ int main() {
   myRacesDuringPractice();
   myRacesTransponders();
   findsTransponders();
+  listsClubs();
   myRacesSharedName();
   myRacesRctc();
   printf("%d checks, %d failed\n", checks, failures);

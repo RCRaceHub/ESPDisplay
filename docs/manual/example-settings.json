@@ -7,7 +7,9 @@
     "upsideDown": false,
     "invertColours": false,
     "analogueClock": false,
-    "twelveHour": false
+    "twelveHour": false,
+    "timeZone": "Europe/London",
+    "hostName": "rc-display"
   },
   "networks": [
     { "ssid": "Track WiFi" },
