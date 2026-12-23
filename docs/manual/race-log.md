@@ -1,0 +1,39 @@
+# Race log
+
+With a microSD card in the display, each race you finish is added to a file you can open in a spreadsheet. Everything else works without a card.
+
+!!! warning "Not tried at a real meeting yet"
+    It has been tested on a PC, with saved RC-Results pages and a mock race day.
+
+## Setting it up
+
+1. Put in a microSD card of 32GB or less, formatted as FAT32.
+2. Set **Your name** on the [settings page](settings.md), exactly as the race lists show it. Only races with that name in them are logged.
+
+The settings page says how many races it has added since it was switched on, or what went wrong. It doesn't matter which screen is showing.
+
+To read the log, switch the display off, move the card to a computer and open `race-log.csv`. It goes on from one meeting to the next. Delete or rename the file to start a new one.
+
+## What is in it
+
+One row for each race:
+
+| | RC-Results | RCTC |
+|---|---|---|
+| Date, event, round, race, class and car number | Yes | Yes |
+| Position, number of drivers, laps, total time and best lap | Yes | Yes |
+| Every lap time, from the **Lap 1** column on | Yes | Yes |
+| Time | When the result came out | When the race finished |
+| Temperature, with a [weather sensor](sensor.md) | Yes | Yes |
+| Whether you didn't start or finish | No | Yes |
+
+Times are in seconds.
+
+## Good to know
+
+- Races are read between races, not during them, so a row can take a few minutes to appear.
+- **RC-Results:** switched on late, it fills in the races you have already had that day. Those have no time or temperature.
+- **RCTC:** it only sees the last race to finish, so one that ends while the display is off or has no WiFi may be missed.
+- The result is saved as it was when first read. If the referee changes it later, the log keeps the old one.
+- If two drivers in a race have your name, the row says so and has no result, so you never get somebody else's.
+- In a country where spreadsheets use a decimal comma, choose **English** as the language when you import the file.

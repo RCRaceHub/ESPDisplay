@@ -51,17 +51,24 @@ std::string RaceLog::header() {
   return s + "\r\n";
 }
 
+std::string RaceLog::summary() const {
+  if (racer_.empty()) return "Add your name to log your races on the memory card";
+  if (!problem.empty()) return problem;
+  return added == 0 ? "No new races for the log yet" : added == 1 ? "1 race added to the log" : std::to_string(added) + " races added to the log";
+}
+
 void RaceLog::step(const Follower& f) {
   if (!f.finishedKnown) return;
   if (!watching_) before_ = f.finished;
   watching_ = true;
-  if (f.racer.empty()) return;
   if (racer_ != f.racer) {
     racer_ = f.racer;
     handled_.clear();
     failures_ = 0;
     waiting_ = false;
+    problem.clear();
   }
+  if (racer_.empty()) return;
   // The live race goes first. Between races there is time to catch up.
   if (f.data.phase == Phase::Racing || (waiting_ && out_.millis() - waitFrom_ < kRetryMs)) return;
   auto next = std::find_if(f.finished.begin(), f.finished.end(), [&](long id) { return !has(handled_, id); });

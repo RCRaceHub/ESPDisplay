@@ -28,6 +28,8 @@ class RaceLog {
   int added = 0;                           // races, since it started
   std::string problem;                     // why the last race isn't in the file, empty for none
 
+  std::string summary() const;             // for the settings page
+
   static std::string header();
 
  private:

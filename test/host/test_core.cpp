@@ -1296,6 +1296,7 @@ static void logRcResults() {
   };
   step();
   EQ(card.asked, 0);  // nobody's name is set
+  EQ(log.summary(), "Add your name to log your races on the memory card");
   f.racer = "example alex";
   card.in = false;
   int asked = site.count("");
@@ -1320,6 +1321,7 @@ static void logRcResults() {
   step();
   EQ(log.problem, "");
   EQ(log.added, 1);
+  EQ(log.summary(), "1 race added to the log");
   EQ(card.rows().size(), 2u);
   EQ(card.text.substr(0, 27), "Date,Time,Event,Round,Race,");
   const std::string row = "2026-12-13,14:05,MicroB Championship,Finals - Round 2,Race 3,MicroB - B Final,Alex Example,2,1,6,27,311.550,10.720,"

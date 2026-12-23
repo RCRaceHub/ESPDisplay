@@ -46,6 +46,7 @@ small{display:block;opacity:.7}
 <h2>Display</h2>
 <label>Your name<input data-g="racer" maxlength="40" autocomplete="off"><small>Your full name, as the race lists show it. My races uses it to find when you race next</small></label>
 <label>Your transponder numbers<input data-g="transponders" maxlength="80" autocomplete="off"><small>With a comma between them. My races warns you if the race lists have another one for you. RC-Results only</small></label>
+<p><small id="log" role="status"></small></p>
 <div data-for="rc-results"><button id="find">Find me in the heat lists</button><div id="found" role="status"></div></div>
 <label>Brightness<input data-g="brightness" type="range" min="5" max="100"></label>
 <label><input data-g="invertColours" type="checkbox">Invert the colours<small>Tick this if the screen looks like a photo negative</small></label>
@@ -233,6 +234,8 @@ $('#save').onclick=async()=>{const old=JSON.parse(seen??'{}').display?.hostName;
   $('#given').value='';$('#ask').hidden=true;const name=c.display.hostName;
   $('#msg').textContent=name==old?'Saved':'Saved. This page is now at http://'+name+'.local'}
   catch(e){$('#msg').textContent='Not saved: '+e.message}};
+const showLog=()=>fetch('/api/race-log').then(async r=>{if(r.ok)$('#log').textContent=await r.text()}).catch(()=>{});
+showLog();setInterval(showLog,30000);
 current().then(use).catch(()=>$('#msg').textContent='The display did not answer');
 </script></body></html>
 )html";

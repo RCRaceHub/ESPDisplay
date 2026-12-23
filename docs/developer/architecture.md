@@ -5,6 +5,7 @@ lib/core          reading RC-Results and RCTC, settings, choosing the screen; no
   follower        what to fetch and when, for one profile
   club_list       lists the clubs on RC-Results, for the settings page
   driver_search   finds a racer and their transponders, for the settings page
+  race_log        writes the racer's finished races, with their laps, for a spreadsheet
   rcresults, rctc turn pages and JSON into a Snapshot (model.h)
 lib/ui            drawing (views), the menu's choices (menu) and touch (app), scaled to any screen size
 src               the device: panel, WiFi, fetching, storage, settings page, weather sensor, microSD card

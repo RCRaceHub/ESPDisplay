@@ -9,9 +9,11 @@
 #include <mutex>
 #include <utility>
 
+#include "card.h"
 #include "club_list.h"
 #include "driver_search.h"
 #include "follower.h"
+#include "race_log.h"
 #include "text.h"
 
 namespace {
@@ -36,6 +38,9 @@ struct Search {
 bool clubsWanted = false;  // guarded by lock
 std::string clubs;         // guarded by lock; the answer, empty until there is one
 uint32_t clubsAt = 0;      // guarded by lock
+
+std::shared_ptr<const Weather> weather;  // guarded by lock
+std::string logged;                      // guarded by lock; how the race log is doing
 
 // Collects a response body. HTTPClient hands it over with any chunked encoding already removed.
 class Body : public Stream {
@@ -66,11 +71,36 @@ class Body : public Stream {
   bool done_ = false;
 };
 
+// Passes a response body on as it arrives, for one that may be too big to hold.
+class Pieces : public Stream {
+ public:
+  explicit Pieces(const std::function<void(const char*, size_t)>& use) : use_(use) {}
+  size_t write(uint8_t c) override { return write(&c, 1); }
+  size_t write(const uint8_t* p, size_t n) override {
+    use_((const char*)p, n);
+    return n;
+  }
+  int available() override { return 0; }
+  int read() override { return -1; }
+  int peek() override { return -1; }
+
+ private:
+  const std::function<void(const char*, size_t)>& use_;
+};
+
 class Fetcher {
  public:
   Fetcher() { tls_.useBuiltinCACertBundle(); }
 
   bool get(const std::string& url, std::string& out, const char* stopAt) {
+    Body body(stopAt);
+    bool ok = read(url, body) && !body.tooBig;
+    if (body.tooBig) log_w("%s is too big", url.c_str());
+    out.swap(body.page.text);
+    return ok;
+  }
+
+  bool read(const std::string& url, Stream& to) {
     static const char* kHeaders[] = {"Date"};
     NetworkClient& client = url.rfind("https:", 0) == 0 ? tls_ : plain_;
     http_.setReuse(true);
@@ -80,12 +110,10 @@ class Fetcher {
     if (!http_.begin(client, url.c_str())) return false;
     http_.collectHeaders(kHeaders, 1);
     int code = http_.GET();
-    Body body(stopAt);
-    bool ok = code == HTTP_CODE_OK && http_.writeToStream(&body) >= 0 && !body.tooBig;
+    bool ok = code == HTTP_CODE_OK && http_.writeToStream(&to) >= 0;
     if (ok) setTimeFrom(http_.header("Date").c_str());
     else log_w("GET %s: %d", url.c_str(), code);
     http_.end();
-    out.swap(body.page.text);
     return ok;
   }
 
@@ -142,7 +170,55 @@ void clubsStep() {
   clubsAt = millis();
 }
 
+const char* const kLogFile = "/race-log.csv";
+
+// Looks for the text in the race log, in pieces, as it grows all season.
+bool lookInLog(const std::string& what, bool& found, bool& empty) {
+  card::Mounted sd;
+  if (!sd) return false;
+  found = false;
+  empty = !sd.files().exists(kLogFile);
+  if (empty) return true;
+  File f = sd.files().open(kLogFile, "r");
+  if (!f) return false;
+  const size_t size = f.size();
+  empty = size == 0;
+  std::string text;
+  char piece[512];
+  size_t done = 0;
+  while (!found && done < size) {
+    size_t n = f.read((uint8_t*)piece, sizeof piece);
+    if (n == 0 || n > sizeof piece) break;
+    done += n;
+    text.append(piece, n);
+    found = text.find(what) != std::string::npos;
+    if (text.size() > what.size()) text.erase(0, text.size() - what.size());
+  }
+  f.close();
+  return found || done == size;
+}
+
+const RaceLog::File logFile{card::present, lookInLog, [](const std::string& lines) {
+                              card::Mounted sd;
+                              return sd.append(kLogFile, lines);
+                            }};
+
+void logStep(RaceLog& log, const Follower& follower) {
+  {
+    std::lock_guard<std::mutex> hold(lock);
+    log.weather = weather;
+  }
+  const int before = log.added;
+  log.step(follower);
+  if (log.added > before)
+    Serial.printf("Race logged. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+  std::string now = log.summary();
+  std::lock_guard<std::mutex> hold(lock);
+  logged.swap(now);
+}
+
 void run(void*) {
+  RaceLog* log = nullptr;
   Follower* follower = nullptr;
   uint32_t seen = 0, waitFrom = 0, wait = 0;
   for (;;) {
@@ -163,6 +239,8 @@ void run(void*) {
     if (changed) {
       delete follower;
       follower = new Follower(c.profile(), outside);
+      delete log;
+      log = new RaceLog(outside, logFile);
       wait = 0;
     }
     if ((need & ~follower->need).any()) wait = 0;  // one more to read for, such as from the menu
@@ -186,10 +264,13 @@ void run(void*) {
     if (millis() - waitFrom < wait) continue;
     wait = follower->step();
     waitFrom = millis();
-    std::lock_guard<std::mutex> hold(lock);
-    if (version != seen) continue;  // the profile changed while this was being fetched
-    shared = follower->data;
-    status = follower->status;
+    {
+      std::lock_guard<std::mutex> hold(lock);
+      if (version != seen) continue;  // the profile changed while this was being fetched
+      shared = follower->data;
+      status = follower->status;
+    }
+    logStep(*log, *follower);
   }
 }
 
@@ -205,6 +286,10 @@ void begin(const Config& c) {
   };
   outside.millis = [] { return (uint32_t)millis(); };
   outside.localTime = [](tm& now) { return getLocalTime(&now, 0); };
+  outside.read = [](const std::string& url, const std::function<void(const char*, size_t)>& use) {
+    Pieces pieces(use);
+    return fetcher->read(url, pieces);
+  };
   xTaskCreatePinnedToCore(run, "feed", 12 * 1024, nullptr, 1, nullptr, 0);
 }
 
@@ -259,6 +344,16 @@ void get(Snapshot& data, std::string& text) {
   std::lock_guard<std::mutex> hold(lock);
   data = shared;
   text = status;
+}
+
+void setWeather(const std::shared_ptr<const Weather>& now) {
+  std::lock_guard<std::mutex> hold(lock);
+  weather = now;
+}
+
+std::string raceLog() {
+  std::lock_guard<std::mutex> hold(lock);
+  return logged;
 }
 
 }  // namespace feed

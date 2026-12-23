@@ -2,6 +2,7 @@
 
 #include <WebServer.h>
 
+#include "card.h"
 #include "feed.h"
 #include "page.h"
 
@@ -68,6 +69,11 @@ void findClubs() {
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", feed::findClubs().c_str());
 }
+
+void raceLog() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "text/plain", card::present() ? feed::raceLog().c_str() : "Put a memory card in the display to log your races");
+}
 }  // namespace
 
 namespace web {
@@ -81,6 +87,7 @@ void begin(const Config& current, std::function<bool(const Config&)> onSave) {
   server.on("/api/config", HTTP_GET, sendConfig);
   server.on("/api/config", HTTP_PUT, putConfig);
   server.on("/api/clubs", HTTP_GET, findClubs);
+  server.on("/api/race-log", HTTP_GET, raceLog);
   server.on("/api/drivers", HTTP_GET, findDrivers);
   server.onNotFound([] { server.send(404, "text/plain", "Not found"); });
   server.begin();

@@ -1,4 +1,5 @@
 #pragma once
+#include <memory>
 #include <string>
 
 #include "config.h"
@@ -15,4 +16,6 @@ std::string findDrivers(const std::string& name, long venueId, long meetingId);
 // The clubs on RC-Results, see clubList. Asked again in the same way.
 std::string findClubs();
 void get(Snapshot& data, std::string& status);
+void setWeather(const std::shared_ptr<const Weather>& now);  // at the stand, for the race log
+std::string raceLog();  // how it is doing, for the settings page
 }  // namespace feed

@@ -73,6 +73,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(self.shown_settings())
             if self.settings and url.path == "/api/clubs":
                 return self.send(rc_results.clubs())
+            if self.settings and url.path == "/api/race-log":
+                return self.send("2 races added to the log", "text/plain")
             if self.settings and url.path == "/api/drivers":
                 return self.send(rc_results.drivers(query.get("name", "")))
             if day.offline():

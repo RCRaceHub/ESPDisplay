@@ -120,6 +120,7 @@ void loop() {
     feed::need(app.needed());
     feed::get(data, status);
     data.weather = weather.latest(now);
+    feed::setWeather(data.weather);
     app.draw(data, status, millis());  // later than `now` when a tap has just saved a setting
   }
   delay(5);
