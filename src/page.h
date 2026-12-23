@@ -41,6 +41,8 @@ small{display:block;opacity:.7}
 <label>Brightness<input data-g="brightness" type="range" min="5" max="100"></label>
 <label><input data-g="invertColours" type="checkbox">Invert the colours<small>Tick this if the screen looks like a photo negative</small></label>
 <label><input data-g="upsideDown" type="checkbox">Turn the picture upside down</label>
+<label><input data-g="analogueClock" type="checkbox">Analogue clock<small>The Clock screen shows a dial</small></label>
+<label><input data-g="twelveHour" type="checkbox">12-hour time<small>Such as 8:41 pm, on every screen</small></label>
 <h2>WiFi networks</h2><div id="nets"></div>
 <div class="row"><input id="ssid" placeholder="Network name" autocapitalize="off"><input id="pass" type="password" placeholder="Password"><button id="addnet">Add</button></div>
 <h2>Backup</h2>
@@ -67,8 +69,8 @@ let c,seen;
 function complete(n){
   if(!Array.isArray(n?.profiles)||!n.profiles.length)throw Error('no profiles');
   const active=n.profiles[n.active]?n.active:0;
-  const {brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours}=n.display??{};
-  return {version:2,display:{brightness,upsideDown,invertColours},networks:n.networks??[],active,
+  const {brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours,analogueClock=false,twelveHour=false}=n.display??{};
+  return {version:2,display:{brightness,upsideDown,invertColours,analogueClock,twelveHour},networks:n.networks??[],active,
     profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;
       if(!SHOWS[r.source])r.source=PROFILE.source;
       r.views=Array.isArray(r.views)?r.views.filter(v=>NAMES[v]):[];if(!r.views.length)r.views=[...PROFILE.views];return r})};

@@ -1,6 +1,7 @@
 #include "views.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -20,6 +21,14 @@ class Canvas {
 
   void box(int x, int y, int bw, int bh, uint32_t colour, int radius = 0) {
     if (bw > 0 && bh > 0) g.fillRoundRect(x, y - top_, bw, bh, radius, g.color888(colour >> 16, colour >> 8, colour));
+  }
+
+  // From x0, y0 to x1, y1, with round ends.
+  void stroke(int x0, int y0, int x1, int y1, float thick, uint32_t colour) {
+    float r = thick * u / 2;
+    // Skipped in bands it doesn't reach, as smooth lines are slow to draw.
+    if (std::max(y0, y1) + r + 1 < top_ || std::min(y0, y1) - r - 1 > top_ + g.height()) return;
+    g.drawWideLine(x0, y0 - top_, x1, y1 - top_, r, g.color888(colour >> 16, colour >> 8, colour));
   }
 
   void ring(int x, int y, int r, uint32_t colour) {
@@ -112,7 +121,7 @@ int header(Canvas& c, const Frame& f) {
   int hh = c.px(26);
   c.box(0, 0, c.w, hh, kPanel);
   c.box(0, 0, c.px(5), hh, phaseColour(f.data->phase));
-  int tw = f.time.empty() ? 0 : c.text(f.time, c.w - c.px(8), hh / 2, 13, kText, middle_right);
+  int tw = f.time.empty() ? 0 : c.text(f.half.empty() ? f.time : f.time + " " + f.half, c.w - c.px(8), hh / 2, 13, kText, middle_right);
   c.text(f.data->event, c.px(13), hh / 2, 11, kDim, middle_left, c.w - tw - c.px(30));
   return hh;
 }
@@ -157,11 +166,53 @@ void emptyView(Canvas& c, const char* text, int top, int bottom) {
   c.text(text, c.w / 2, (top + bottom) / 2, 14, kDim, middle_center);
 }
 
+std::string timePart(const tm& t, const char* format) {
+  char b[32];
+  strftime(b, sizeof b, format, &t);
+  return b;
+}
+
+// A dial, with the date beside it.
+void analogueClock(Canvas& c, const Frame& f, int top, int bottom) {
+  const int r = (bottom - top) / 2 - c.px(8), x = r + c.px(12), y = (top + bottom) / 2;
+  // `turn` is a part of the way round from 12, and `from` and `to` are parts of the radius.
+  auto hand = [&](float turn, float from, float to, float thick, uint32_t colour) {
+    float a = turn * 2 * (float)M_PI, dx = sinf(a) * r, dy = -cosf(a) * r;
+    c.stroke(x + lroundf(dx * from), y + lroundf(dy * from), x + lroundf(dx * to), y + lroundf(dy * to), thick, colour);
+  };
+  for (int i = 0; i < 60; i++)
+    if (i % 5 == 0) hand(i / 60.f, i % 15 ? 0.9f : 0.84f, 1, i % 15 ? 3 : 5, kText);
+    else hand(i / 60.f, 0.97f, 1, 1.5f, kDim);
+  const float minute = f.local.tm_min + f.local.tm_sec / 60.f;
+  hand((f.local.tm_hour % 12 + minute / 60) / 12, 0, 0.52f, 8, kText);
+  hand(minute / 60, 0, 0.8f, 5, kText);
+  hand(f.local.tm_sec / 60.f, -0.15f, 0.88f, 2, kAmber);
+  hand(0, 0, 0, 10, kAmber);
+
+  const int left = x + r + c.px(8), room = c.w - left - c.px(8), mid = left + room / 2;
+  const std::string day = timePart(f.local, "%A"), month = timePart(f.local, "%B");
+  // One size for every day and month, so they don't change size from one to the next.
+  const float size = c.fit("Wednesday", 16, room - c.px(6));  // it can come out a little wider than asked
+  c.text(day, mid, y - c.px(44), size, kDim, middle_center);
+  c.text(std::to_string(f.local.tm_mday), mid, y, 40, kText, middle_center);
+  c.text(month, mid, y + c.px(44), size, kDim, middle_center);
+}
+
 void clockView(Canvas& c, const Frame& f, int top, int bottom) {
-  int mid = (top + bottom) / 2;
+  if (f.analogue && !f.time.empty()) return analogueClock(c, f, top, bottom);
+  int mid = (top + bottom) / 2 - c.px(12);
   std::string t = f.time.empty() ? "--:--" : f.time;
-  c.text(t, c.w / 2, mid - c.px(12), c.fit("00:00", 90, c.w - c.px(40)), kText, middle_center);
-  c.text(f.date, c.w / 2, bottom - c.px(24), 16, kDim, middle_center);
+  if (f.half.empty()) {
+    c.text(t, c.w / 2, mid, c.fit("00:00", 90, c.w - c.px(40)), kText, middle_center);
+  } else {
+    // The size leaves room for the widest time, so it stays the same all day.
+    int gap = c.px(8), halfW = c.width(f.half, 24);
+    float size = c.fit("00:00", 90, c.w - c.px(24) - gap - halfW);
+    int tw = c.width(t, size), x = (c.w - tw - gap - halfW) / 2;
+    c.text(t, x, mid, size, kText, middle_left);
+    c.text(f.half, x + tw + gap, mid + c.px(size / 2 - 14), 24, kDim, middle_left);
+  }
+  if (!f.time.empty()) c.text(timePart(f.local, "%A %e %B"), c.w / 2, bottom - c.px(24), 16, kDim, middle_center);
 }
 
 void raceBlock(Canvas& c, const RaceLabel& r, int y, float size) {
@@ -318,12 +369,15 @@ std::string number(float v, int decimals) {
 }
 
 // "17:41" at 20:41.
-std::string hoursBefore(const std::string& time, int hours) {
-  int h, m;
-  if (sscanf(time.c_str(), "%d:%d", &h, &m) != 2) return std::to_string(hours) + " hours ago";
-  char b[16];
-  snprintf(b, sizeof b, "%02d:%02d", (h + 24 - hours) % 24, m);
-  return b;
+std::string hoursBefore(const Frame& f, int hours) {
+  if (f.time.empty()) return std::to_string(hours) + " hours ago";
+  Frame then;
+  tm t = f.local;
+  t.tm_hour = (t.tm_hour + 24 - hours) % 24;
+  DisplayOptions options;
+  options.twelveHour = !f.half.empty();
+  then.setTime(t, options);
+  return then.half.empty() ? then.time : then.time + " " + then.half;
 }
 
 void temperatureGraph(Canvas& c, const Frame& f, int top, int bottom) {
@@ -354,7 +408,7 @@ void temperatureGraph(Canvas& c, const Frame& f, int top, int bottom) {
   }
   int dot = c.px(6);
   c.box(xOf(points.back()) - dot / 2, yOf(points.back().celsius) - dot / 2, dot, dot, kText, dot / 2);
-  c.text(hoursBefore(f.time, 3), left, bottom - c.px(11), 9, kDim);
+  c.text(hoursBefore(f, 3), left, bottom - c.px(11), 9, kDim);
   c.text("Now", right, bottom - c.px(11), 9, kDim, middle_right);
 }
 
@@ -393,6 +447,16 @@ int menuRowHeight(int h, const Menu& m) {
 }
 
 }  // namespace
+
+void Frame::setTime(const tm& t, const DisplayOptions& d) {
+  local = t;
+  analogue = d.analogueClock;
+  int hour = d.twelveHour ? (t.tm_hour + 11) % 12 + 1 : t.tm_hour;
+  char b[24];
+  snprintf(b, sizeof b, d.twelveHour ? "%d:%02d" : "%02d:%02d", hour, t.tm_min);
+  time = b;
+  half = !d.twelveHour ? "" : t.tm_hour < 12 ? "am" : "pm";
+}
 
 void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
   Canvas c(g, w, h, top);

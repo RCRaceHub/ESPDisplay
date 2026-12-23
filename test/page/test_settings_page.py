@@ -43,7 +43,8 @@ class SettingsPageTest(unittest.TestCase):
         self.file = Path(folder.name) / "settings.json"
         self.file.write_text(json.dumps({
             "version": 2, "active": 0,
-            "display": {"brightness": 80, "upsideDown": False, "invertColours": False},
+            "display": {"brightness": 80, "upsideDown": False, "invertColours": False, "analogueClock": False,
+                        "twelveHour": False},
             "networks": [{"ssid": "Track", "password": "secret"}],
             "profiles": [profile(), profile(name="<b>RCTC</b>", source="rctc", rctcUrl="http://10.0.0.2:8080")]}))
         web = server.serve(0, RaceDay(), self.file, "127.0.0.1")
@@ -76,14 +77,22 @@ class SettingsPageTest(unittest.TestCase):
     def test_saves_changes(self):
         self.page.fill("[data-k=name]", "Glasgow")
         self.page.check("[data-g=invertColours]")
+        self.page.check("[data-g=twelveHour]")
         self.page.fill("#ssid", "Phone")
         self.page.fill("#pass", "hotspot")
         self.page.click("#addnet")
         saved = self.save()
         self.assertEqual(saved["profiles"][0]["name"], "Glasgow")
         self.assertTrue(saved["display"]["invertColours"])
+        self.assertTrue(saved["display"]["twelveHour"])
+        self.assertFalse(saved["display"]["analogueClock"])
         self.assertEqual(saved["networks"][1], {"ssid": "Phone", "password": "hotspot"})
         self.assertNotIn("password", saved["networks"][0])  # the page is never told saved passwords
+        self.page.uncheck("[data-g=twelveHour]")
+        self.page.check("[data-g=analogueClock]")
+        display = self.save()["display"]
+        self.assertTrue(display["analogueClock"])
+        self.assertFalse(display["twelveHour"])
 
     def test_a_button_clicked_straight_after_typing_works(self):
         self.page.fill("[data-k=dwellSec]", "20")
@@ -173,7 +182,8 @@ class SettingsPageTest(unittest.TestCase):
         self.load({"active": 1, "invertColours": True, "profiles": [profile(brightness=20), profile(name="B", brightness=45)]})
         expect(self.page.locator("[data-g=brightness]")).to_have_value("45")
         saved = self.save()
-        self.assertEqual(saved["display"], {"brightness": 45, "upsideDown": False, "invertColours": True})
+        self.assertEqual(saved["display"], {"brightness": 45, "upsideDown": False, "invertColours": True,
+                                            "analogueClock": False, "twelveHour": False})
         self.assertEqual(saved["profiles"][1], profile(name="B"))
 
     def test_loads_a_file_with_gaps_and_a_new_password(self):

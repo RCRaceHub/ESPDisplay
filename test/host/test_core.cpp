@@ -270,6 +270,7 @@ static void config() {
   c.networks = {{"track", "secret"}};
   c.display.invertColours = true;
   c.display.brightness = 30;
+  c.display.twelveHour = true;
   std::string shown = configToJson(c, false);
   EQ(shown.find("secret"), std::string::npos);
   Config back;
@@ -277,10 +278,15 @@ static void config() {
   EQ(back.networks[0].password, "secret");
   EQ(back.profile().venueId, 1057);
   OK(back.display.invertColours && !back.display.upsideDown);
+  OK(back.display.twelveHour && !back.display.analogueClock);
   EQ(back.display.brightness, 30);
   OK(back.profile().views == c.profile().views);
   OK(configFromJson(configToJson(c, true), Config(), back));
   EQ(back.networks[0].password, "secret");
+  c.display.twelveHour = false;
+  c.display.analogueClock = true;
+  OK(configFromJson(configToJson(c, false), c, back));
+  OK(back.display.analogueClock && !back.display.twelveHour);
   OK(configFromJson("{\"active\":9,\"profiles\":[{\"rctcUrl\":\" 10.0.0.2:8080/ \",\"views\":[\"nope\"],\"dwellSec\":0}]}", c, back));
   EQ(back.active, 0u);
   EQ(back.profile().rctcUrl, "http://10.0.0.2:8080");
@@ -296,6 +302,7 @@ static void config() {
                     Config(), back));
   EQ(back.display.brightness, 45);
   OK(back.display.invertColours && back.display.upsideDown);
+  OK(!back.display.twelveHour && !back.display.analogueClock);
   EQ(back.profile().venueId, 7);
   EQ(back.networks[0].password, "old");
   // The new place wins, and is kept in range.

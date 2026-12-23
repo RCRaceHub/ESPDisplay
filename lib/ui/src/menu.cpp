@@ -74,6 +74,8 @@ Menu display(const DisplayOptions& d) {
            {"Brighter", Action::Brighter},
            {"Upside down", Action::ToggleUpsideDown, 0, onOff(d.upsideDown)},
            {"Invert colours", Action::ToggleInvert, 0, onOff(d.invertColours)},
+           {"Analogue clock", Action::ToggleAnalogue, 0, onOff(d.analogueClock)},
+           {"12-hour time", Action::ToggleTwelveHour, 0, onOff(d.twelveHour)},
            link("Back", Page::Settings)}};
 }
 
@@ -124,6 +126,8 @@ bool applyChange(Config& c, const MenuItem& item) {
     }
     case Action::ToggleUpsideDown: c.display.upsideDown = !c.display.upsideDown; return true;
     case Action::ToggleInvert: c.display.invertColours = !c.display.invertColours; return true;
+    case Action::ToggleAnalogue: c.display.analogueClock = !c.display.analogueClock; return true;
+    case Action::ToggleTwelveHour: c.display.twelveHour = !c.display.twelveHour; return true;
     default: return false;
   }
 }
