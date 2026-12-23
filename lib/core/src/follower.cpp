@@ -16,6 +16,18 @@ bool Follower::due(uint32_t& last, uint32_t every) {
   return true;
 }
 
+uint32_t Follower::step() {
+  reached = false;
+  // The races as marked for somebody else, or no longer kept up to date, are never to be shown or saved as the racer's.
+  const std::string markFor = racer + "\n" + transponders;
+  if (!need[(size_t)View::MyRaces] || markFor != markedFor_) {
+    data.coming.reset();
+    listsRead = false;
+    markedFor_ = markFor;
+  }
+  return p_.source == Source::Rctc ? stepRctc() : stepRcResults();
+}
+
 // Whether the number is one of those in the settings, such as "1234567, 7654321".
 static bool isOneOf(uint32_t transponder, const std::string& numbers) {
   for (const char* p = numbers.c_str(); *p;) {
@@ -104,25 +116,33 @@ uint32_t Follower::stepRctc() {
       data.drivers.clear();
       driversOf_ = ids_.nextId;
       driversAt_ = 0;
-      driversOpen_ = false;
+      driversOpen_ = driversRead_ = false;
     }
     data.driversRace = data.next;
     if (ids_.nextId > 0 && due(driversAt_, (data.drivers.empty() || driversOpen_ ? 5 : 30) * kSecond) && out_.get(base + "/ticker" + event, body, nullptr))
-      rctc::parseTicker(body, data, driversOpen_);
+      driversRead_ |= rctc::parseTicker(body, data, driversOpen_);
   }
   if (myRaces) {
     if (ids_.eventId != listedOf_ || ids_.nextId != listedNext_) {
-      if (ids_.eventId != listedOf_) listed_.clear();
+      if (ids_.eventId != listedOf_) {
+        listed_.clear();
+        listedRead_ = false;
+        listedFailures_ = 0;
+      }
       listedOf_ = ids_.eventId;
       listedNext_ = ids_.nextId;
       listedAt_ = 0;
     }
     // Most clubs won't have it switched on, and then only this race and the next are known.
-    if (ids_.eventId > 0 && due(listedAt_, kMinute)) {
+    if (ids_.eventId > 0 && due(listedAt_, listedFailures_ > 0 && listedFailures_ < 3 ? 10 * kSecond : kMinute)) {
       std::string url = p_.rctcUrl + "/api/v1/public/events/" + std::to_string(ids_.eventId) + "/races";
-      if (out_.get(url, body, nullptr)) rctc::parseRaces(body, listed_);
+      if (out_.get(url, body, nullptr) && rctc::parseRaces(body, listed_)) listedRead_ = true;
+      else if (!listedRead_) listedFailures_++;
     }
     listRctcRaces();
+    // Switched off and not reachable look the same, so it takes a few tries. No races at all is only believed from
+    // the list, as there can be none for a moment between two.
+    listsRead = (ids_.nextId == 0 || driversRead_) && (listedRead_ || (listedFailures_ >= 3 && !data.coming->empty()));
   }
   return data.phase == Phase::Racing ? 1500 : 3000;
 }
@@ -220,7 +240,11 @@ const std::vector<Follower::Heat>& Follower::racesIn(const std::string& part, co
   if (due(list.readAt, list.races.empty() ? kMinute / 2 : 5 * kMinute)) {
     std::string body;
     std::vector<Table> tables;
-    if (out_.get(site + rcresults::listingPath(list.id), body, "<footer") && rcresults::parseListing(body, tables)) {
+    bool got = out_.get(site + rcresults::listingPath(list.id), body, "<footer");
+    bool whole = got && body.find("<footer") != std::string::npos;
+    list.failed |= list.races.empty();
+    if (got && rcresults::parseListing(body, tables)) {
+      list.failed = !whole;
       std::string().swap(body);
       list.races.clear();
       for (Table& t : tables) {
@@ -289,6 +313,7 @@ const Follower::Driver* Follower::canMoveUpTo(const Heat& race, const std::vecto
 void Follower::listRaces(const std::string& site) {
   rcresults::Place next;
   data.coming.reset();
+  listsRead = false;
   data.racerFound = false;
   data.listedAs.clear();
   if (!nextPlace(next, site)) return;
@@ -352,6 +377,7 @@ void Follower::listRaces(const std::string& site) {
   else if (!missing.empty() && (data.racerFound || coming.empty())) data.notComing = missing + " not listed yet";
   else data.notComing = data.racerFound || coming.empty() ? "No more races listed" : "Not in the races listed";
   data.coming = std::make_shared<const std::vector<ComingRace>>(std::move(coming));
+  listsRead = meetingRead_ && std::none_of(std::begin(lists_), std::end(lists_), [](const RaceList& l) { return l.failed; });
 }
 
 uint32_t Follower::stepRcResults() {
@@ -377,6 +403,7 @@ uint32_t Follower::stepRcResults() {
       meeting_ = 0;
       venueAt_ = 0;
       data = Snapshot();
+      listsRead = false;
       listings_ = Listings();
       meetingRead_ = false;
       finished.clear();
@@ -397,9 +424,11 @@ uint32_t Follower::stepRcResults() {
       }
       if (found == 0) {
         status = "No meeting on RC-Results today";
+        listsRead = true;  // there are none
         return 2000;
       }
       meeting_ = found;
+      listsRead = false;
     }
   }
 

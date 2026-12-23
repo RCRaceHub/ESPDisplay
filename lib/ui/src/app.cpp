@@ -109,15 +109,25 @@ void App::setConfig(const Config& c, uint32_t now) {
 }
 
 Menu App::menu() const {
+  if (page_ == Page::Update) return updateMenu(update_, hooks_.version);
   Menu m = makeMenu(page_, config_, scheduler_, hooks_.address(), hooks_.network());
-  if (notSaved_) m.title = "Could not save that change";
+  if (!outcome_.empty()) m.title = outcome_;
   return m;
 }
 
 void App::open(Page page, uint32_t now) {
   page_ = page;
   openedAt_ = now;
-  notSaved_ = false;
+  outcome_.clear();
+  if (page != Page::Update) return;
+  update_ = hooks_.findUpdate();
+  waited_ = true;
+}
+
+// Counts the menu's times from when it could be seen again.
+void App::afterWait(uint32_t now) {
+  if (waited_) openedAt_ = tappedAt_ = now;
+  waited_ = false;
 }
 
 void App::choose(const MenuItem& item, uint32_t now) {
@@ -136,18 +146,30 @@ void App::choose(const MenuItem& item, uint32_t now) {
     case Action::SetUpWifi:
       open(Page::None, now);
       return hooks_.setupWifi();
+    case Action::InstallUpdate: return hooks_.installUpdate();
+    case Action::SaveSettings:
+    case Action::LoadSettings: {
+      const bool saving = item.action == Action::SaveSettings;
+      message({saving ? "Saving" : "Loading"});
+      std::string outcome = saving ? hooks_.saveToCard() : hooks_.loadFromCard();
+      open(Page::Card, now);
+      outcome_ = outcome;
+      waited_ = true;
+      return;
+    }
     default: break;
   }
   // The rest change the settings. The menu stays open to show the new value, except for a new profile.
   open(page_, now);
   Config c = config_;
-  if (applyChange(c, item) && !hooks_.useConfig(c)) notSaved_ = true;
+  if (applyChange(c, item) && !hooks_.useConfig(c)) outcome_ = "Could not save that change";
   else if (item.action == Action::UseProfile) open(Page::None, now);
 }
 
 // A tap opens the menu, or chooses from it.
 bool App::touch(bool pressed, int x, int y, uint32_t now) {
   int w = lcd_.width(), h = lcd_.height();
+  afterWait(now);
   if (pressed) {
     if (!down_) ignored_ = now - tappedAt_ < kSettleMs;
     down_ = true;
@@ -177,6 +199,7 @@ bool App::touch(bool pressed, int x, int y, uint32_t now) {
 void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
   int w = lcd_.width(), h = lcd_.height();
   data_ = data;
+  afterWait(now);
   if (now - openedAt_ > kMenuTimeoutMs) page_ = Page::None;
   if (page_ != Page::None) {
     Menu m = menu();

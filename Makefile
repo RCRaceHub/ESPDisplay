@@ -17,10 +17,11 @@ CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core
 CORE = $(wildcard lib/core/src/*.cpp)
 
 .PHONY: test
-test: build/test_core build/test_sensor build/test_card
+test: build/test_core build/test_sensor build/test_card build/test_update
 	./build/test_core
 	./build/test_sensor
 	./build/test_card
+	./build/test_update
 	python3 -m unittest discover -s test/mock
 
 build/test_core: $(LIBS_CHANGED) test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
@@ -35,11 +36,17 @@ build/test_sensor: $(LIBS_CHANGED) test/host/test_sensor.cpp $(wildcard test/hos
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -Itest/host/fake -Isrc -isystem $(BME280) -o $@ \
 		test/host/test_sensor.cpp src/sensor.cpp build/bme280.o
 
-# The device's own card code, with a pretend card that is a folder in build.
-build/test_card: test/host/test_card.cpp $(wildcard test/host/fake/* src/card.*)
+# The device's own card code, with a pretend card that is a folder in build, and the settings saved on it.
+build/test_card: $(LIBS_CHANGED) test/host/test_card.cpp $(wildcard test/host/fake/* src/card.* src/backup.* lib/core/src/*.h) $(CORE)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
-		-Wl,--wrap=rename,--wrap=fsync test/host/test_card.cpp src/card.cpp -lpthread
+		-Wl,--wrap=rename,--wrap=fsync test/host/test_card.cpp src/card.cpp src/backup.cpp $(CORE) -lpthread
+
+# The device's own update code, with a pretend card and flash.
+build/test_update: $(LIBS_CHANGED) test/host/test_update.cpp $(wildcard test/host/fake/* src/card_update.*) src/card.h src/store.h $(CORE)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DBOARD_CYD -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
+		test/host/test_update.cpp src/card_update.cpp $(CORE)
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \

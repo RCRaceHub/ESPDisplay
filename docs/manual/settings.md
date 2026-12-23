@@ -16,7 +16,34 @@ Tap the screen, then **Settings**. Each tap is saved straight away.
 | **Screens** | What [**Automatic**](using.md#automatic) steps through, for the profile in use. Tap a screen to add or remove it; the number is its turn. The other tiles step through their choices |
 | **Display** | Brightness, turning the picture or its colours round, how the clock looks and the time zone |
 | **WiFi setup** | Restarts the display, ready to [join another network](getting-started.md#2-connect-it-to-wifi) |
+| **Memory card** | [Saves the settings to a microSD card](#on-a-memory-card), loads them from one, or [installs a new version](updating.md) |
 | **Remove the settings page's PIN** | Only there when [a PIN](#name-and-pin) is set |
+
+## On a memory card
+
+The display can save its settings to a microSD card in its slot, and load them again. Tap the screen, then **Settings**, then **Memory card**.
+
+| Memory card | Save | Load |
+|---|---|---|
+| ![Memory card menu](../images/menu-card.png) | ![Asking before saving](../images/menu-card-save.png) | ![Asking before loading](../images/menu-card-load.png) |
+
+- **Save settings to the card** writes everything to a file called `rc-display.json`, replacing one saved there before.
+- **Load settings from the card** replaces the display's settings, its name and PIN included. The file's WiFi networks are added to those the display has. The password of the network it is on stays as it is.
+
+The card must be formatted as **FAT32**. Cards of 32 GB or less usually are. Larger ones usually come as exFAT, which the display can't read.
+
+!!! warning "The file has your WiFi passwords in it"
+    They can be read on any computer, and so can the PIN. Before you lend the card to anyone, delete every file on it whose name starts with `rc-display.json`. Anyone who can touch the display can save its settings to a card of their own, as the touch menu never asks for the PIN.
+
+### Set up another display the same way
+
+1. Save the settings to the card on the first display.
+2. Switch the new one off, put the card in and switch it on. A new display loads the settings by itself, and says so.
+3. If both will be on the same WiFi, give the new one [a name of its own](#name-and-pin).
+
+This happens only on a display that has never been set up. If it can't join any of the card's networks, it opens the [WiFi setup](getting-started.md#2-connect-it-to-wifi) as usual.
+
+A file from **Download settings** works on a card too. It has no WiFi passwords, so a new display still needs the WiFi setup, and it brings the name of the display it came from.
 
 ## On a phone or laptop
 

@@ -19,6 +19,7 @@ struct Frame {
   std::string half;     // "am" or "pm", empty for 24-hour time
   tm local = {};        // the same time, for the Clock screen
   bool analogue = false;  // the Clock screen as a dial
+  bool twelveHour = false;
   std::string status;   // a problem or hint shown along the bottom; empty for none
   std::vector<std::string> noPicture;  // why there is none, for the Picture screen; a heading and advice
   std::string racer;    // whose stand it is; empty for nobody
@@ -48,5 +49,6 @@ void drawMenu(LovyanGFX& g, int w, int h, int top, const Menu& menu);
 std::vector<std::string> connectingLines();
 std::vector<std::string> setupLines(const std::string& portalName);
 std::vector<std::string> connectedLines(const std::string& address);
+std::vector<std::string> installingLines(int percent);
 // The menu item at x, y, or -1 for the title bar, which closes the menu, and empty space.
 int menuItemAt(int w, int h, const Menu& menu, int x, int y);

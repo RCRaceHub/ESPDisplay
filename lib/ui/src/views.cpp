@@ -372,17 +372,27 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
 
   // When the racer is up, in the largest type: it is read from a step or two away.
   int y = top;
+  std::string saved;
+  if (s.isSaved()) {
+    Frame at;
+    DisplayOptions options;
+    options.twelveHour = f.twelveHour;
+    at.setTime(s.savedAt, options);
+    saved = "SAVED " + timePart(s.savedAt, "%a %e %b") + ", " + at.time + at.half;
+    for (char& ch : saved) ch = toupper((unsigned char)ch);
+  }
   if (f.racer.empty()) {
-    c.text("RACES TO COME", left, y + c.px(13), 11, kBlue);
+    c.text(saved.empty() ? "RACES TO COME" : saved, left, y + c.px(13), 11, saved.empty() ? kBlue : kAmber);
     c.text("Add your name in the settings to find yours", left, y + c.px(31), 10, kDim, middle_left, right - left);
     y += c.px(44);
   } else {
     const NextRace up = nextRace(s);
     // A warning is worth more of the line than the name.
-    int name = up.check.empty() ? c.w / 2 : right - left - c.width(up.check, 10) - c.px(8);
+    const std::string label = !up.check.empty() ? up.check : !saved.empty() ? saved : "YOUR NEXT RACE";
+    const bool warn = !up.check.empty() || !saved.empty();
+    int name = !warn ? c.w / 2 : right - left - c.width(label, 10) - c.px(8);
     name = name < c.px(24) ? 0 : c.text(f.racer, right, y + c.px(12), 10, kDim, middle_right, name);
-    c.text(up.check.empty() ? "YOUR NEXT RACE" : up.check, left, y + c.px(12), 10, up.check.empty() ? kBlue : kAmber,
-           middle_left, right - left - name - c.px(8));
+    c.text(label, left, y + c.px(12), 10, warn ? kAmber : kBlue, middle_left, right - left - name - c.px(8));
     c.text(up.big, left, y + c.px(34), c.fit(up.big, 20, right - left), up.colour);
     c.text(up.small, left, y + c.px(57), 11, kDim, middle_left, right - left);
     y += c.px(69);
@@ -390,7 +400,8 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
 
   // The race on now and the next one stay; the rest take turns below them.
   const int rowH = c.px(24), lines = std::max(3, (bottom - y) / rowH);
-  const int fixed = std::min(n, races[0].onTrack ? 2 : 1), turning = lines - fixed;
+  // In saved ones they have been and gone.
+  const int fixed = s.isSaved() ? 0 : std::min(n, races[0].onTrack ? 2 : 1), turning = lines - fixed;
   const int pages = std::max(1, (n - fixed + turning - 1) / turning), page = f.shownMs / kPageMs % pages;
   for (int line = 0; line < lines; line++) {
     int i = line < fixed ? line : page * turning + line;
@@ -399,12 +410,12 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
     int mid = y + rowH / 2;
     if (r.mine || r.maybe) c.box(0, y, c.w, rowH, r.mine ? kBlue : kDarkBlue);
     else if (line % 2 == 0) c.box(0, y, c.w, rowH, kPanel);
-    const char* when = r.onTrack ? "NOW" : i == (races[0].onTrack ? 1 : 0) ? "NEXT" : "";
+    const char* when = s.isSaved() ? "" : r.onTrack ? "NOW" : i == (races[0].onTrack ? 1 : 0) ? "NEXT" : "";
     c.text(when, left, mid, 10, r.mine ? kText : r.onTrack ? kGreen : kAmber);
     int x = c.px(56);
     x += std::max(c.text(r.title, x, mid, 12, kText), c.px(58)) + c.px(8);
     // The race on now has its clock where the others have their round.
-    bool clock = (r.onTrack || (i == 0 && s.clock.direction < 0)) && s.clock.known;
+    bool clock = !s.isSaved() && (r.onTrack || (i == 0 && s.clock.direction < 0)) && s.clock.known;
     int end = clock ? c.text(formatClock(s.clock.at(f.now)), right, mid, 13, kText, middle_right)
                     : c.text(r.round, right, mid, 11, r.mine ? kText : kDim, middle_right);
     c.text(r.className, x, mid, 12, kText, middle_left, right - end - c.px(8) - x);
@@ -508,6 +519,7 @@ int menuRowHeight(int h, const Menu& m) {
 NextRace nextRace(const Snapshot& s) {
   if (!s.coming) return {"", "", kDim, ""};
   int before = 0;
+  NextRace ran;
   for (const ComingRace& r : *s.coming) {
     if (!r.mine && (!r.maybe || r.onTrack)) {  // who moved up is driving, not reading this
       if (!r.onTrack) before++;
@@ -519,12 +531,23 @@ NextRace nextRace(const Snapshot& s) {
         r.namesake           ? "Two drivers have this name"
         : r.otherTransponder ? "Is this you? Transponder " + std::to_string(r.otherTransponder)
                              : "";
+    // There is no telling how many of them have been run since.
+    if (s.isSaved()) {
+      const std::string about = r.maybe ? "If you move up" : r.onTrack ? "On track when saved" : "Your next when saved";
+      NextRace n{r.title + "  " + r.round, check.empty() ? about + (r.car.empty() ? "" : "  Car " + r.car) +
+                                                               (r.className.empty() ? "" : "  " + r.className)
+                                                         : check, kText, ""};
+      if (!r.onTrack) return n;
+      ran = n;  // it will be over by now, so one after it is of more use
+      continue;
+    }
     const std::string wait = before == 1 ? "1 race" : std::to_string(before) + " races";
     if (r.maybe) return {before == 0 ? "Next, if you move up" : wait + ", if you move up", where, before == 0 ? kAmber : kText, check};
     if (r.onTrack) return {"You're racing now", where, kGreen, check};
     if (before > 0) return {wait + " before you", where, kText, check};
     return {s.phase == Phase::Grid ? "On the grid now" : "You're next", where, kAmber, check};
   }
+  if (!ran.big.empty()) return ran;
   std::string help = s.racerFound            ? ""
                      : !s.listedAs.empty() ? "Your transponder is listed for " + s.listedAs
                                            : "Is your full name as in the race lists?";
@@ -534,6 +557,7 @@ NextRace nextRace(const Snapshot& s) {
 void Frame::setTime(const tm& t, const DisplayOptions& d) {
   local = t;
   analogue = d.analogueClock;
+  twelveHour = d.twelveHour;
   int hour = d.twelveHour ? (t.tm_hour + 11) % 12 + 1 : t.tm_hour;
   char b[24];
   snprintf(b, sizeof b, d.twelveHour ? "%d:%02d" : "%02d:%02d", hour, t.tm_min);
@@ -592,6 +616,11 @@ void drawMenu(LovyanGFX& g, int w, int h, int top, const Menu& menu) {
     }
     c.text(item.text, x + c.px(10), mid, std::max(10.f, c.fit(item.text, 13, room * 19 / 20)), kText, middle_left, room);
   }
+  int y = menuTop(h) + rowH * menu.items.size() + c.px(22);
+  for (const std::string& note : menu.notes) {
+    c.text(note, c.px(10), y, c.fit(note, 11, w - c.px(20)), kDim, middle_left);
+    y += c.px(22);
+  }
 }
 
 std::vector<std::string> connectingLines() { return {"Connecting", "Looking for a saved WiFi network"}; }
@@ -602,6 +631,10 @@ std::vector<std::string> setupLines(const std::string& portalName) {
 
 std::vector<std::string> connectedLines(const std::string& address) {
   return {"Connected", "Change the settings at", address, "Tap the screen for the menu"};
+}
+
+std::vector<std::string> installingLines(int percent) {
+  return {"Updating " + std::to_string(percent) + "%", "Leave the power on and the card in", "It restarts when it's done"};
 }
 
 int menuItemAt(int w, int h, const Menu& menu, int x, int y) {

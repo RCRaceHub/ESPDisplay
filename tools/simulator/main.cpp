@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -20,6 +21,7 @@
 #include "mock/card.h"
 #include "mock/readings.h"
 #include "race_log.h"
+#include "saved_day.h"
 #include "text.h"
 
 #define LGFX_USE_V1
@@ -28,6 +30,7 @@
 namespace {
 
 std::string settingsPath, settingsAddress;
+const char* const kCardFile = "build/card.json";  // stands in for the memory card
 std::mutex lock;
 Config config;     // guarded by lock
 int version = 0;   // guarded by lock
@@ -93,6 +96,16 @@ RaceLog::File logFile(std::string& text) {
           }};
 }
 
+// Beside the settings, as on the device.
+const SavedDay::Storage storage{[] {
+                                  std::ifstream f(settingsPath + ".day");
+                                  return std::string(std::istreambuf_iterator<char>(f), {});
+                                },
+                                [](const std::string& text) {
+                                  if (text.empty()) return remove((settingsPath + ".day").c_str()) == 0 || errno == ENOENT;
+                                  return (bool)(std::ofstream(settingsPath + ".day") << text);
+                                }};
+
 long changedAt() {
   struct stat s;
   return stat(settingsPath.c_str(), &s) == 0 ? s.st_mtim.tv_sec * 1000L + s.st_mtim.tv_nsec / 1000000 : 0;
@@ -107,6 +120,10 @@ bool readSettings(Config& c) {
 void useConfig(const Config& c) {
   std::lock_guard<std::mutex> hold(lock);
   bool same = !config.profiles.empty() && sameSource(config.profile(), c.profile());
+  if (c.display.racer != config.display.racer || c.display.transponders != config.display.transponders) {
+    shared.coming.reset();
+    shared.savedAt = {};
+  }
   config = c;
   if (same) return;
   version++;
@@ -116,6 +133,7 @@ void useConfig(const Config& c) {
 
 void followMeeting(const std::atomic<bool>& running) {
   Follower* follower = nullptr;
+  SavedDay savedDay(storage, outside);
   int seen = -1;
   uint32_t from = 0, wait = 0;
   while (running) {
@@ -126,6 +144,7 @@ void followMeeting(const std::atomic<bool>& running) {
         seen = version;
         delete follower;
         follower = new Follower(config.profile(), outside);
+        savedDay.load(config.profile(), config.display);
         wait = 0;
       }
     }
@@ -140,9 +159,11 @@ void followMeeting(const std::atomic<bool>& running) {
     if (now() - from < wait) continue;
     wait = follower->step();
     from = now();
+    Snapshot data = savedDay.shown(*follower);
+    savedDay.keep(*follower);
     std::lock_guard<std::mutex> hold(lock);
-    if (version != seen) continue;
-    shared = follower->data;
+    if (version != seen || follower->racer != config.display.racer || follower->transponders != config.display.transponders) continue;
+    shared = std::move(data);
     status = follower->status;
   }
   delete follower;
@@ -156,16 +177,36 @@ int window(bool* open) {
   long loaded = changedAt();
 
   App* appPointer = nullptr;
-  bool setup = false;
-  App app(lcd, {[&](const Config& chosen) {
-                  std::ofstream(settingsPath) << configToJson(chosen, true);
-                  loaded = changedAt();
-                  useConfig(chosen);
-                  appPointer->setConfig(chosen, now());
-                  return true;
-                },
+  bool setup = false, update = false;
+  auto change = [&](const Config& chosen) {
+    std::ofstream(settingsPath) << configToJson(chosen, true);
+    loaded = changedAt();
+    useConfig(chosen);
+    appPointer->setConfig(chosen, now());
+    return true;
+  };
+  App app(lcd, {change,
                 [&] { setup = true; }, [] { return settingsAddress; }, [] { return std::string("this computer"); },
-                localTime, mock::Card{{{"/logo.jpg", "tools/mock/card/logo.jpg"}, {"/picture.jpg", "tools/mock/card/picture.jpg"}}}.reader()});
+                localTime, mock::Card{{{"/logo.jpg", "tools/mock/card/logo.jpg"}, {"/picture.jpg", "tools/mock/card/picture.jpg"}}}.reader(),
+                [&] {
+                  std::lock_guard<std::mutex> hold(lock);
+                  std::ofstream f(kCardFile);
+                  f << configToJson(config, true) << std::flush;
+                  return std::string(f ? "Settings saved to the card" : "Could not write to the card");
+                },
+                [&] {
+                  std::ifstream f(kCardFile);
+                  std::string json((std::istreambuf_iterator<char>(f)), {});
+                  if (json.empty()) return std::string("No rc-display.json on the card");
+                  Config current, chosen;
+                  {
+                    std::lock_guard<std::mutex> hold(lock);
+                    current = config;
+                  }
+                  if (!configFromBackup(json, current, "", chosen)) return std::string("rc-display.json isn't a settings file");
+                  return std::string(change(chosen) ? "Settings loaded from the card" : "Could not save the settings");
+                },
+                [] { return CardUpdate{"2027-01-16 10:30 1a2b3c4", ""}; }, [&] { update = true; }, "simulator"});
   appPointer = &app;
   if (!app.begin()) return 1;
   if (!app.startPicture(connectingLines()[1])) app.message(connectingLines());
@@ -185,6 +226,15 @@ int window(bool* open) {
       app.message(setupLines("RC-Display-Setup"));
       lgfx::delay(4000);
       app.welcome(now());
+    }
+    if (update) {  // nor anything to update
+      update = false;
+      for (int percent = 0; percent < 100; percent += 2) {
+        app.message(installingLines(percent));
+        lgfx::delay(60);
+      }
+      app.message({"Updated", "Now on 2027-01-16 10:30 1a2b3c4"});
+      lgfx::delay(4000);
     }
     if (changedAt() != loaded) {
       loaded = changedAt();

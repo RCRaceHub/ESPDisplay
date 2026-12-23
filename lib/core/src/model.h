@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <ctime>
 #include <memory>
 #include <string>
 #include <vector>
@@ -81,6 +82,8 @@ struct Snapshot {
   std::shared_ptr<const std::vector<ComingRace>> coming;  // in running order; null until known
   std::string notComing;   // what to say when the racer is in none of them
   bool racerFound = false;  // in any list, so the name is right
+  tm savedAt = {};          // when `coming` was read, if it is from before a restart; tm_mday 0 = it is up to date
+  bool isSaved() const { return savedAt.tm_mday > 0; }
   std::string listedAs;     // who has the racer's transponder in the lists, when the racer isn't in them
   std::shared_ptr<const Weather> weather;  // from the stand, whichever the source; null with no sensor
   bool picture = false;  // whether there may be one to show; App keeps it

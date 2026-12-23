@@ -6,8 +6,10 @@
 #include <WiFiMulti.h>
 
 #include "app.h"
+#include "backup.h"
 #include "board.h"
 #include "card.h"
+#include "card_update.h"
 #include "feed.h"
 #include "sensor.h"
 #include "store.h"
@@ -19,7 +21,9 @@ static Display lcd;
 static Config config;
 static WeatherLog weather;
 
-static std::string address() { return std::string("http://") + WiFi.localIP().toString().c_str(); }
+static std::string address() {
+  return WiFi.status() == WL_CONNECTED ? std::string("http://") + WiFi.localIP().toString().c_str() : "";
+}
 static void applyDisplaySettings() {
   lcd.setRotation(config.display.upsideDown ? 3 : 1);  // landscape either way
   lcd.invertDisplay(config.display.invertColours);
@@ -32,6 +36,7 @@ static void announce() {
   MDNS.addService("http", "tcp", 80);
 }
 static bool useConfig(const Config& c);
+static std::string loadFromCard();
 
 static std::string readPicture(const std::vector<const char*>& names,
                                const std::function<void(const char*, lgfx::DataWrapper&)>& use) {
@@ -51,11 +56,14 @@ static std::string readPicture(const std::vector<const char*>& names,
 
 static App app(lcd, {useConfig,
                      [] {
+                       update::works();
                        store::requestSetup();
                        ESP.restart();
                      },
                      address, [] { return std::string(WiFi.SSID().c_str()); },
-                     [](tm& t) { return getLocalTime(&t, 0); }, readPicture});
+                     [](tm& t) { return getLocalTime(&t, 0); }, readPicture,
+                     [] { return backup::save(config); }, loadFromCard,
+                     update::find, update::request, update::version()});
 
 static bool useConfig(const Config& c) {
   if (!store::save(c)) return false;
@@ -71,9 +79,35 @@ static bool useConfig(const Config& c) {
   return true;
 }
 
+static std::string loadFromCard() {
+  Config c;
+  std::string message;
+  if (backup::load(config, WiFi.SSID().c_str(), c, message) != backup::Result::Loaded) return message;
+  return useConfig(c) ? "Settings loaded from the card" : "Could not save the settings";
+}
+
+// A new display takes the settings from a card by itself: its menu can't be used until it has been on WiFi.
+static void setUpFromCard() {
+  if (!store::isNew()) return;
+  Config c;
+  std::string message;
+  backup::Result result = backup::load(config, "", c, message);
+  if (result == backup::Result::Nothing) return;
+  if (result == backup::Result::Loaded) {
+    config = c;
+    applyDisplaySettings();
+    if (!config.networks.empty()) store::save(config);  // otherwise the WiFi setup does, when it's done
+    app.message({"Settings loaded", "from the memory card"});
+  } else {
+    app.message({"Settings not loaded", message});
+  }
+  delay(3000);
+}
+
 static uint32_t logoSince = 0;  // when the start-up picture came up; 0 for none
 
-// Joins a saved network, or opens the setup portal until one works.
+// Joins a saved network, or opens the setup portal until one works. With races saved from before a restart it doesn't
+// wait for that: the display shows them, and keeps trying.
 static void connectWifi() {
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(config.display.hostName.c_str());
@@ -85,10 +119,19 @@ static void connectWifi() {
     for (auto& n : config.networks) multi.addAP(n.ssid.c_str(), n.password.c_str());
     for (uint32_t start = millis(); millis() - start < 20000;)
       if (multi.run(10000) == WL_CONNECTED) return;
+    if (feed::hasSavedDay(config)) return;
   }
   app.message(setupLines(kPortalName));
   WiFiManager portal;
   portal.setTitle("RC display");
+  // It can also install firmware, any at all, for whoever joins its open network. These get there first.
+  portal.setWebServerCallback([&portal] {
+    auto refuse = [&portal] { portal.server->send(404, "text/plain", "Not found"); };
+    portal.server->on("/update", refuse);
+    portal.server->on("/u", HTTP_POST, refuse, [] {});
+  });
+  std::vector<const char*> pages = {"wifi", "info", "exit"};
+  portal.setMenu(pages);
   // With networks saved, try them again after a while: the router may just have been slow to start.
   if (!config.networks.empty()) portal.setConfigPortalTimeout(180);
   if (!portal.startConfigPortal(kPortalName)) ESP.restart();
@@ -109,6 +152,12 @@ void setup() {
   card::begin(kCard);
   applyDisplaySettings();
   if (!app.begin()) log_e("No memory for the screen buffer");
+  auto updated = update::begin([](int percent) { app.message(installingLines(percent)); });
+  if (!updated.empty()) {
+    app.message(updated);
+    delay(5000);
+  }
+  setUpFromCard();
   connectWifi();
   app.setConfig(config, millis());
   configTzTime(timeZone(config.display.timeZone).rules, "pool.ntp.org", "time.google.com");
@@ -117,7 +166,7 @@ void setup() {
   feed::begin(config);
   // Long enough to see the logo, however fast the WiFi is.
   while (logoSince && millis() - logoSince < 3000) web::handle(), delay(5);
-  app.welcome(millis());
+  if (WiFi.status() == WL_CONNECTED) app.welcome(millis());
 }
 
 static void readSensor(uint32_t now) {
@@ -135,6 +184,8 @@ void loop() {
   web::handle();
   uint32_t now = millis();
   readSensor(now);
+  static const uint32_t startedAt = now;
+  if (now - startedAt > 30000) update::works();
   int32_t x = 0, y = 0;
   bool pressed = lcd.getTouch(&x, &y);
   if (app.touch(pressed, x, y, now) || now - drawnAt >= 250) {

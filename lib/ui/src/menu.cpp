@@ -82,15 +82,34 @@ Menu display(const DisplayOptions& d) {
            link("Back", Page::Settings)}};
 }
 
+Menu card() {
+  return {"Memory card", 1, {link("Save settings to the card", Page::SaveToCard), link("Load settings from the card", Page::LoadFromCard),
+                             link("Update the display", Page::Update), link("Back", Page::Settings)}};
+}
+
 }  // namespace
+
+Menu updateMenu(const CardUpdate& found, const std::string& running) {
+  Menu m{"Update the display", 1, {}};
+  if (found.problem.empty()) {
+    // Back is first, so that a second tap on Look again can't install.
+    m.items = {link("Back", Page::Card), {"Install", Action::InstallUpdate}};
+    m.notes = {"On the card: " + found.version, found.version == running ? "The same as now" : "Now: " + running,
+               "Takes about a minute. Settings are kept", "Leave the power on and the card in"};
+  } else {
+    m.items = {link("Look again", Page::Update), link("Back", Page::Card)};
+    m.notes = {found.problem, "Now: " + running};
+  }
+  return m;
+}
 
 Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network) {
   switch (page) {
     case Page::Settings: {
-      Menu m{address + "  on " + network,
+      Menu m{address.empty() ? "No WiFi" : address + "  on " + network,
              1,
              {link("Profile", Page::Profiles, c.profile().name), link("Screens", Page::Screens),
-              link("Display", Page::Display), {"WiFi setup", Action::SetUpWifi}}};
+              link("Display", Page::Display), {"WiFi setup", Action::SetUpWifi}, link("Memory card", Page::Card)}};
       // For a forgotten one: whoever can touch the display may change it anyway.
       if (!c.display.pin.empty()) m.items.push_back({"Remove the settings page's PIN", Action::RemovePin});
       m.items.push_back(link("Back", Page::Views));
@@ -99,6 +118,14 @@ Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string&
     case Page::Profiles: return profiles(c);
     case Page::Screens: return screens(c.profile());
     case Page::Display: return display(c.display);
+    case Page::Card: return card();
+    // Back comes first, so that tapping on in the same place saves or loads nothing.
+    case Page::SaveToCard:
+      return {"Save settings to the card?", 1, {link("Back", Page::Card), {"Save", Action::SaveSettings}},
+              {"Replaces any settings saved on it before", "The file has your WiFi passwords in it,", "so keep the card safe"}};
+    case Page::LoadFromCard:
+      return {"Load settings from the card?", 1, {link("Back", Page::Card), {"Load", Action::LoadSettings}},
+              {"Replaces the settings on this display", "WiFi networks are added to those it has"}};
     default: return views(c.profile(), s);
   }
 }

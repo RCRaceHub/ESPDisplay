@@ -5,12 +5,15 @@
 | Nothing at all | A different cable, USB-A at the power end. If the computer sees the board but the screen stays dark, run `python dev.py monitor`, press the board's reset button and [open an issue](https://github.com/RCRaceHub/ESPDisplay/issues) with the line that starts "Screen:" |
 | Colours like a photo negative | Tap the screen, then **Settings**, **Display**, **Invert colours** |
 | Touches land in the wrong place | Please open an issue with the board's exact name and which corner you touched |
+| "No WiFi yet" along the bottom | It is showing saved races and still trying your saved networks. For a new network, tap the screen, then **Settings**, **WiFi setup** |
 | WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
 | `rc-display.local` doesn't open | Tap the screen, then **Settings**, and use the address at the top |
 | No meeting on RC-Results today | The club has nothing listed under today's date yet. It checks every 2 minutes |
 | RC-Results not reachable | The WiFi has no internet, or the site is down |
 | Can't read the RC-Results page | The site has changed, and the firmware needs updating |
 | RCTC not reachable | Check the address, that the display is on the same network as the laptop, and that the laptop's firewall allows port 8080. Some venue WiFi stops devices talking to each other |
+| No memory card | Push the card in until it stays, with the display off. Try another card |
+| Can't read the card | Format it as FAT32 on a computer, which erases it. Larger cards usually come as exFAT |
 | No sensor found | See [Weather sensor](sensor.md#if-it-isnt-found) |
 | No picture, or can't show one | See [Logo and pictures](pictures.md#if-it-doesnt-show) |
 | No clock | The time comes from the internet, or from the race data if there is none |
