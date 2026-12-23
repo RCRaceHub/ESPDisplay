@@ -3,6 +3,7 @@
 ```
 lib/core          reading RC-Results and RCTC, settings, choosing the screen; no hardware
   follower        what to fetch and when, for one profile
+  saved_day       keeps the races to come in storage, for a restart with no connection
   picture         says what is wrong with a JPG the display can't draw
   club_list       lists the clubs on RC-Results, for the settings page
   driver_search   finds a racer and their transponders, for the settings page

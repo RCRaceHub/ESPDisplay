@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -18,6 +19,7 @@
 #include "follower.h"
 #include "mock/card.h"
 #include "mock/readings.h"
+#include "saved_day.h"
 #include "text.h"
 
 #define LGFX_USE_V1
@@ -65,6 +67,16 @@ bool get(const std::string& url, std::string& body, const char*) {
 
 const Outside outside{get, now, localTime};
 
+// Beside the settings, as on the device.
+const SavedDay::Storage storage{[] {
+                                  std::ifstream f(settingsPath + ".day");
+                                  return std::string(std::istreambuf_iterator<char>(f), {});
+                                },
+                                [](const std::string& text) {
+                                  if (text.empty()) return remove((settingsPath + ".day").c_str()) == 0 || errno == ENOENT;
+                                  return (bool)(std::ofstream(settingsPath + ".day") << text);
+                                }};
+
 long changedAt() {
   struct stat s;
   return stat(settingsPath.c_str(), &s) == 0 ? s.st_mtim.tv_sec * 1000L + s.st_mtim.tv_nsec / 1000000 : 0;
@@ -79,6 +91,10 @@ bool readSettings(Config& c) {
 void useConfig(const Config& c) {
   std::lock_guard<std::mutex> hold(lock);
   bool same = !config.profiles.empty() && sameSource(config.profile(), c.profile());
+  if (c.display.racer != config.display.racer || c.display.transponders != config.display.transponders) {
+    shared.coming.reset();
+    shared.savedAt = {};
+  }
   config = c;
   if (same) return;
   version++;
@@ -88,6 +104,7 @@ void useConfig(const Config& c) {
 
 void followMeeting(const std::atomic<bool>& running) {
   Follower* follower = nullptr;
+  SavedDay savedDay(storage, outside);
   int seen = -1;
   uint32_t from = 0, wait = 0;
   while (running) {
@@ -98,6 +115,7 @@ void followMeeting(const std::atomic<bool>& running) {
         seen = version;
         delete follower;
         follower = new Follower(config.profile(), outside);
+        savedDay.load(config.profile(), config.display);
         wait = 0;
       }
     }
@@ -112,9 +130,11 @@ void followMeeting(const std::atomic<bool>& running) {
     if (now() - from < wait) continue;
     wait = follower->step();
     from = now();
+    Snapshot data = savedDay.shown(*follower);
+    savedDay.keep(*follower);
     std::lock_guard<std::mutex> hold(lock);
-    if (version != seen) continue;
-    shared = follower->data;
+    if (version != seen || follower->racer != config.display.racer || follower->transponders != config.display.transponders) continue;
+    shared = std::move(data);
     status = follower->status;
   }
   delete follower;

@@ -7,6 +7,8 @@
 // Fetches race data in its own task, so a slow server never holds up the screen or the touch.
 namespace feed {
 void begin(const Config& c);
+// Whether My races has something to show without a connection, kept from before a restart. Call before begin.
+bool hasSavedDay(const Config& c);
 void setConfig(const Config& c);  // switches to the active profile and drops the old data
 void need(Views views);  // the views that can come up
 // Looks for a racer in the club's heat lists, see DriverSearch. Asked again with the same words until the answer, which

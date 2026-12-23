@@ -154,6 +154,7 @@ static void screens(int w, int h) {
   noLaps.live.clear();
 
   std::string racer;
+  bool timeKnown = true;
   DisplayOptions options;
   tm local = {};  // Monday 21 December, 20:41:20
   local.tm_hour = 20;
@@ -166,7 +167,7 @@ static void screens(int w, int h) {
     Frame f;
     f.view = v;
     f.data = &s;
-    f.setTime(local, options);
+    if (timeKnown) f.setTime(local, options);
     f.status = status;
     f.racer = racer;
     save(name, w, h, [&](LovyanGFX& g, int top) { drawFrame(g, w, h, top, f); });
@@ -196,6 +197,20 @@ static void screens(int w, int h) {
   races("my-races-other-name", "Alec Example", countdown, false, "7654321");
   races("my-races-rctc", "Hal Fixture", "");
   races("my-races-rctc-list", "Lee Trial", "", true);
+  // As after a restart with no WiFi: the time isn't known either.
+  auto savedRaces = [&](const char* name, const char* who, const std::string& page, const char* transponders = "") {
+    Snapshot s = myRaces(who, page, false, transponders);
+    s.savedAt = local;
+    s.phase = Phase::None;
+    s.clock = RaceClock();
+    racer = who;
+    timeKnown = false;
+    view(name, View::MyRaces, s, "No WiFi yet. To set it up, tap for Settings");
+    timeKnown = true;
+    racer = "";
+  };
+  savedRaces("my-races-saved", "Gus Example", countdown);
+  savedRaces("my-races-saved-other-transponder", "Alex Example", countdown, "1234567");
   view("my-races-none", View::MyRaces, nothing);
   view("live-racing", View::Live, racing);
   view("live-grid", View::Live, grid);
@@ -276,6 +291,7 @@ static void screens(int w, int h) {
   menu("menu-profiles", page(Page::Profiles));
   menu("menu-screens", page(Page::Screens));
   menu("menu-display", page(Page::Display));
+  menu("menu-settings-no-wifi", makeMenu(Page::Settings, config, scheduler, "", ""));
   menu("menu-card", page(Page::Card));
   const std::string running = "2026-12-23 14:37 945fdb8", newer = "2027-01-16 10:30 1a2b3c4";
   menu("update-found", updateMenu({newer, ""}, running));

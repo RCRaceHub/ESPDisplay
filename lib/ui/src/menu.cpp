@@ -106,7 +106,7 @@ Menu updateMenu(const CardUpdate& found, const std::string& running) {
 Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network) {
   switch (page) {
     case Page::Settings: {
-      Menu m{address + "  on " + network,
+      Menu m{address.empty() ? "No WiFi" : address + "  on " + network,
              1,
              {link("Profile", Page::Profiles, c.profile().name), link("Screens", Page::Screens),
               link("Display", Page::Display), {"WiFi setup", Action::SetUpWifi}, link("Memory card", Page::Card)}};

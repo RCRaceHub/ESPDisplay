@@ -21,3 +21,5 @@ The strip at the top left shows what's happening: **green** racing, **amber** on
 ## If the connection drops
 
 The last data stays on screen, with the problem along the bottom, and it keeps trying. A running clock carries on counting, so treat it as a guide until the message goes.
+
+If it is switched off and on again with no WiFi, [My races](screens.md#after-a-restart-with-no-connection) shows the races it last saved, with the date and time they were saved.
