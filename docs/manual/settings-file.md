@@ -14,6 +14,8 @@ Loading a file replaces the profiles and display settings. The display keeps the
 | `brightness` | 80 | Menu, page | 5 to 100 |
 | `upsideDown` | false | Menu, page | For a stand that holds the board the other way up |
 | `invertColours` | false | Menu, page | For a board that looks like a photo negative |
+| `analogueClock` | false | Menu, page | The **Clock** screen as a dial instead of figures |
+| `twelveHour` | false | Menu, page | The time as 8:41 pm instead of 20:41, on every screen |
 | **`networks`** | none | | WiFi networks. It joins one it can find |
 | `ssid` | | WiFi setup, page | The network's name |
 | `password` | | WiFi setup, page | Left out of downloads. A network without one is ignored when the file is loaded |

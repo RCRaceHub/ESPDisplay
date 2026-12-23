@@ -23,6 +23,8 @@ struct Device {
   uint32_t now = 5000;
   int wifiSetups = 0, saves = 0;
   bool canSave = true;
+  bool timeKnown = false;
+  tm time = {};
   App app{lcd,
           {[this](const Config& c) {
              if (!canSave) return false;
@@ -32,7 +34,10 @@ struct Device {
              return true;
            },
            [this] { wifiSetups++; }, [] { return std::string("http://192.168.1.77"); },
-           [] { return std::string("Track WiFi"); }, [](tm&) { return false; }}};
+           [] { return std::string("Track WiFi"); }, [this](tm& t) {
+             t = time;
+             return timeKnown;
+           }}};
 
   Device() {
     lcd.setColorDepth(16);
@@ -77,9 +82,9 @@ struct Device {
   }
 };
 
-// Middles of the tiles: on the menu, which has five rows, and on the Display page, which has three.
+// Middles of the tiles: on the menu, which has five rows, and on the Display page, which has four.
 constexpr int kLeft = 80, kRight = 240, kView1 = 54, kView2 = 95, kView3 = 136, kView4 = 177, kView5 = 218;
-constexpr int kRow1 = 66, kRow2 = 134;
+constexpr int kRow1 = 58, kRow2 = 109, kRow3 = 160;
 // Middles of the rows of the Settings list, and of the tiles on its Screens page.
 constexpr int kProfile = 54, kScreens = 95, kDisplay = 136, kWifi = 177, kBack = 218;
 constexpr int kTile1 = 49, kTile2 = 83, kTile4 = 151, kTile5 = 185, kTile6 = 219;
@@ -199,7 +204,7 @@ static void screensPerSource() {
   OK(names(Page::Views) == "Live race |Now and next |Clock |Automatic |Settings |");
   OK(names(Page::Screens).find("Live race Off|Now and next 1|Clock 2|Go to live") == 0);
   d.tap(160, 120);
-  d.tap(kLeft, kRow2);  // the third tile is now the clock
+  d.tap(kLeft, 134);  // of three rows; the third tile is now the clock
   const std::string clock = d.screen();
   Config c = d.config;
   OK(applyChange(c, {"", Action::ToggleView, (int)View::Clock}));
@@ -386,6 +391,58 @@ static void displaySettings() {
   OK(d.screen() == shown);
 }
 
+static void clockStyles() {
+  auto at = [](int hour, int minute, bool twelveHour) {
+    tm t = {};
+    t.tm_hour = hour;
+    t.tm_min = minute;
+    DisplayOptions d;
+    d.twelveHour = twelveHour;
+    Frame f;
+    f.setTime(t, d);
+    return f.time + f.half;
+  };
+  OK(at(0, 5, false) == "00:05" && at(0, 5, true) == "12:05am");
+  OK(at(9, 30, false) == "09:30" && at(9, 30, true) == "9:30am");
+  OK(at(12, 0, false) == "12:00" && at(12, 0, true) == "12:00pm");
+  OK(at(20, 41, false) == "20:41" && at(20, 41, true) == "8:41pm");
+
+  Device d;
+  auto choose = [&](int x) {
+    openSettings(d, kDisplay);
+    d.tap(x, kRow3);
+    d.tap(300, 10);  // Close
+    return d.screen();
+  };
+  d.tap(160, 120);
+  d.tap(kLeft, kView4);  // the clock
+  const std::string unknown = d.screen();
+  OK(choose(kLeft) == unknown);  // no hands until the time is known
+  OK(d.config.display.analogueClock);
+  d.timeKnown = true;
+  d.time.tm_hour = 20;
+  d.time.tm_mday = 21;
+  const std::string dial = d.screen();
+  d.time.tm_sec = 1;
+  OK(d.screen() != dial);  // the second hand
+  d.time.tm_sec = 0;
+  d.time.tm_hour = 8;
+  OK(d.screen() != dial);  // 08:00 in the corner
+  d.time.tm_hour = 20;
+  const std::string dial12 = choose(kRight);
+  OK(d.config.display.twelveHour && dial12 != dial);
+  const std::string figures12 = choose(kLeft), figures = choose(kRight);
+  OK(!d.config.display.twelveHour && !d.config.display.analogueClock);
+  OK(figures12 != dial12 && figures != figures12 && figures != dial);
+  OK(choose(kLeft) == dial);
+
+  // The choice of 12 or 24 hours shows in the corner of a race screen too.
+  d.tap(160, 120);
+  d.tap(kLeft, kView1);
+  const std::string live = d.screen();
+  OK(choose(kRight) != live);
+}
+
 static void clumsyTaps() {
   Device d;
   constexpr int kBoth = kView5;  // on Settings in the menu, and on Back in Settings
@@ -445,6 +502,7 @@ int main() {
   myRaces();
   weather();
   displaySettings();
+  clockStyles();
   clumsyTaps();
   welcome();
   printf("%d checks, %d failed\n", checks, failures);

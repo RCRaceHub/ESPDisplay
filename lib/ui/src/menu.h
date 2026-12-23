@@ -23,6 +23,8 @@ enum class Action {
   Brighter,
   ToggleUpsideDown,
   ToggleInvert,
+  ToggleAnalogue,
+  ToggleTwelveHour,
 };
 
 struct MenuItem {

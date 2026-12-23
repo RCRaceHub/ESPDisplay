@@ -14,7 +14,7 @@ Tap the screen, then **Settings**. Each tap is saved straight away.
 |---|---|
 | **Profile** | Switches between your saved profiles |
 | **Screens** | What [**Automatic**](using.md#automatic) steps through, for the profile in use. Tap a screen to add or remove it; the number is its turn. The other tiles step through their choices |
-| **Display** | Brightness, and turning the picture or its colours round |
+| **Display** | Brightness, turning the picture or its colours round, and how the clock looks |
 | **WiFi setup** | Restarts the display, ready to [join another network](getting-started.md#2-connect-it-to-wifi) |
 
 ## On a phone or laptop
@@ -61,6 +61,8 @@ The first three are for [**Automatic**](using.md#automatic).
 | Brightness | 5 to 100% |
 | Invert the colours | Tick if the screen looks like a photo negative |
 | Turn the picture upside down | For a stand that holds the board the other way up |
+| Analogue clock | Tick for a dial on the **Clock** screen instead of figures |
+| 12-hour time | Tick for 8:41 pm instead of 20:41, on the **Clock** screen and in the corner of the others |
 | WiFi networks | Add as many as you like. It joins one it can find |
 
 ### Backup

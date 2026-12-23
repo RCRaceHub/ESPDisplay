@@ -112,12 +112,19 @@ static void screens(int w, int h) {
   noLaps.live.clear();
 
   std::string racer;
+  DisplayOptions options;
+  tm local = {};  // Monday 21 December, 20:41:20
+  local.tm_hour = 20;
+  local.tm_min = 41;
+  local.tm_sec = 20;
+  local.tm_mday = 21;
+  local.tm_mon = 11;
+  local.tm_wday = 1;
   auto view = [&](const char* name, View v, const Snapshot& s, const char* status = "") {
     Frame f;
     f.view = v;
     f.data = &s;
-    f.time = "20:41";
-    f.date = "Monday 21 December";
+    f.setTime(local, options);
     f.status = status;
     f.racer = racer;
     save(name, w, h, [&](LovyanGFX& g, int top) { drawFrame(g, w, h, top, f); });
@@ -155,6 +162,19 @@ static void screens(int w, int h) {
   view("now-next-waiting", View::NowNext, waiting);
   view("last-result", View::LastResult, racing);
   view("clock", View::Clock, waiting);
+  options.twelveHour = true;
+  view("clock-12-hour", View::Clock, waiting);
+  view("now-next-12-hour", View::NowNext, waiting);
+  options = {};
+  options.analogueClock = true;
+  view("clock-analogue", View::Clock, waiting);
+  const tm monday = local;
+  local.tm_wday = 3;  // the longest names, with the least room
+  local.tm_mday = 28;
+  local.tm_mon = 8;
+  view("clock-analogue-problem", View::Clock, waiting, "RC-Results not reachable");
+  local = monday;
+  options = {};
   view("live-finished", View::Live, rcResults("live-finished.html"));
   view("live-none", View::Live, nothing);
   view("now-next-none", View::NowNext, nothing);
@@ -170,6 +190,9 @@ static void screens(int w, int h) {
   evening.weather = mockWeather(WeatherLog::kHistoryMs, 0).latest(0);
   justOn.weather = mockWeather(WeatherLog::kHistoryMs / 4, 0).latest(0);
   view("weather", View::Weather, evening);
+  options.twelveHour = true;
+  view("weather-12-hour", View::Weather, evening);
+  options = {};
   view("weather-start", View::Weather, justOn);
   view("weather-none", View::Weather, racing);
 

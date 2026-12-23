@@ -41,6 +41,8 @@ struct DisplayOptions {
   int brightness = 80;         // percent
   bool upsideDown = false;     // for a stand that holds the board the other way up
   bool invertColours = false;  // some versions of the board show a negative without it
+  bool analogueClock = false;  // the Clock screen as a dial
+  bool twelveHour = false;     // the time as 8:41 pm, on every screen
 };
 
 struct Config {

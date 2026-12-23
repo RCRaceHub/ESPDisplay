@@ -127,12 +127,6 @@ void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
   f.rows = config_.profile().rows;
   f.now = now;
   tm t;
-  if (hooks_.localTime(t)) {
-    char b[32];
-    strftime(b, sizeof b, "%H:%M", &t);
-    f.time = b;
-    strftime(b, sizeof b, "%A %e %B", &t);
-    f.date = b;
-  }
+  if (hooks_.localTime(t)) f.setTime(t, config_.display);
   show([&](LovyanGFX& g, int top) { drawFrame(g, w, h, top, f); });
 }

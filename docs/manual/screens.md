@@ -38,9 +38,9 @@ When you race next, for the name in the [settings](settings.md#the-whole-display
 |---|---|---|
 | ![On the grid](../images/live-grid.png) | ![Now and next, racing](../images/now-next-racing.png) | ![Now and next, waiting](../images/now-next-waiting.png) |
 
-| Before the first lap | Last result | Clock |
-|---|---|---|
-| ![Before the first lap](../images/live-no-laps.png) | ![Last result](../images/last-result.png) | ![Clock](../images/clock.png) |
+| Before the first lap | Last result |
+|---|---|
+| ![Before the first lap](../images/live-no-laps.png) | ![Last result](../images/last-result.png) |
 
 | Qualifying, RC-Results | Qualifying by best run, RC-Results | Qualifying, RCTC |
 |---|---|---|
@@ -49,6 +49,16 @@ When you race next, for the name in the [settings](settings.md#the-whole-display
 | Next drivers, RC-Results | Next drivers, RCTC |
 |---|---|
 | ![Next drivers, RC-Results](../images/next-drivers.png) | ![Next drivers, RCTC](../images/next-drivers-rctc.png) |
+
+| Clock | Clock, 12-hour | Clock, analogue |
+|---|---|---|
+| ![Clock](../images/clock.png) | ![Clock, 12-hour](../images/clock-12-hour.png) | ![Clock, analogue](../images/clock-analogue.png) |
+
+Choose how the clock looks under [**Settings**, **Display**](settings.md). 12-hour time also changes the times on the other screens:
+
+| Now and next, with 12-hour time | Weather, with 12-hour time | Analogue clock, with a problem |
+|---|---|---|
+| ![Now and next, with 12-hour time](../images/now-next-12-hour.png) | ![Weather, with 12-hour time](../images/weather-12-hour.png) | ![Analogue clock, with a problem](../images/clock-analogue-problem.png) |
 
 **Qualifying** shows the class on track or up next, or each class in turn when it can't tell which that is. Long lists turn a page every 5 seconds, and in Automatic they carry on from where they stopped.
 
