@@ -158,26 +158,31 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
   return true;
 }
 
-bool configFromBackup(const std::string& json, const Config& current, Config& out) {
-  JsonDocument doc;
-  if (deserializeJson(doc, json) || doc["profiles"].size() == 0) return false;
-  // One it has no password for would only be tried in vain.
-  auto known = [&](const std::string& ssid) {
-    return std::any_of(current.networks.begin(), current.networks.end(), [&](const WifiNetwork& n) { return n.ssid == ssid; });
+bool configFromBackup(const std::string& json, const Config& current, const std::string& joined, Config& out) {
+  constexpr size_t kMost = 20;  // of each, as more could take all the memory at every start
+  std::vector<WifiNetwork> nets;
+  auto has = [&](const std::string& ssid) {
+    return std::any_of(nets.begin(), nets.end(), [&](const WifiNetwork& n) { return n.ssid == ssid; });
   };
-  std::vector<std::string> useless;
-  for (JsonObjectConst n : doc["networks"].as<JsonArrayConst>())
-    if (!n["password"].is<const char*>() && !known(n["ssid"] | "")) useless.push_back(n["ssid"] | "");
-  doc.clear();
-  Config c;
-  if (!configFromJson(json, current, c)) return false;
-  auto& nets = c.networks;
-  nets.erase(std::remove_if(nets.begin(), nets.end(), [&](const WifiNetwork& n) {
-    return std::find(useless.begin(), useless.end(), n.ssid) != useless.end();
-  }), nets.end());
+  {
+    JsonDocument doc;
+    if (deserializeJson(doc, json)) return false;
+    JsonArrayConst profiles = doc["profiles"], networks = doc["networks"];
+    if (profiles.size() == 0 || profiles.size() > kMost || networks.size() > kMost) return false;
+    for (JsonVariantConst p : profiles)
+      if (!p.is<JsonObjectConst>()) return false;
+    for (const WifiNetwork& mine : current.networks)
+      if (mine.ssid == joined) nets.push_back(mine);
+    // One with no password in the file is either known here or of no use.
+    for (JsonObjectConst n : networks) {
+      const std::string ssid = n["ssid"] | "";
+      if (!ssid.empty() && n["password"].is<const char*>() && !has(ssid)) nets.push_back({ssid, n["password"] | ""});
+    }
+  }  // before it is read again
   for (const WifiNetwork& mine : current.networks)
-    if (std::none_of(nets.begin(), nets.end(), [&](const WifiNetwork& n) { return n.ssid == mine.ssid; })) nets.push_back(mine);
-  out = c;
+    if (!has(mine.ssid)) nets.push_back(mine);
+  if (!configFromJson(json, current, out)) return false;
+  out.networks = nets;
   return true;
 }
 
@@ -220,6 +225,7 @@ std::string configToJson(const Config& c, bool withPasswords) {
     o["rows"] = p.rows;
   }
   std::string out;
+  if (doc.overflowed()) return out;
   serializeJson(doc, out);
   return out;
 }

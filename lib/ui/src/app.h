@@ -40,6 +40,7 @@ class App {
   template <class Draw>
   void show(Draw draw);
   Menu menu() const;
+  void afterWait(uint32_t now);
   void open(Page page, uint32_t now);
   void choose(const MenuItem& item, uint32_t now);
 
@@ -54,6 +55,7 @@ class App {
   uint32_t shownMs_[Views().size()] = {};  // each view, before this time; whole pages, so the next one follows on
   Page page_ = Page::None;
   uint32_t openedAt_ = 0;
+  bool waited_ = false;  // the last choice may have taken a while
   std::string outcome_;  // of the last thing chosen from the menu, instead of its title
   bool welcoming_ = false;
   uint32_t welcomeUntil_ = 0;

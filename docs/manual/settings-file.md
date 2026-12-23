@@ -24,7 +24,7 @@ Loading a file on the settings page replaces the profiles and display settings. 
 | `pin` | empty | Page | 4 to 8 digits, needed to save on the settings page. Left out of downloads, and ignored when a file is loaded there |
 | **`networks`** | none | | WiFi networks. It joins one it can find |
 | `ssid` | | WiFi setup, page | The network's name |
-| `password` | | WiFi setup, page | Left out of downloads. A network without one is ignored when the file is loaded |
+| `password` | | WiFi setup, page | Left out of downloads. A network without one is ignored when the file is loaded, unless the display knows it already |
 | **`active`** | 0 | Menu, page | The profile in use, counting from 0 |
 | **`profiles`** | Glasgow RC, RCTC | | At least one |
 | `name` | New profile | Page | |

@@ -13,7 +13,7 @@ Follow [Set up your PC](../developer/local-setup.md), which ends with one comman
 
 ## 2. Connect it to WiFi
 
-Setting up a second display? [Copy the settings on a memory card](settings.md#on-a-memory-card) instead.
+Setting up a second display? [Copy the settings on a memory card](settings.md#on-a-memory-card) instead, saved from the first one's own menu.
 
 ![WiFi setup screen](../images/wifi-setup.png)
 

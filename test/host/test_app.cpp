@@ -24,6 +24,7 @@ struct Device {
   int wifiSetups = 0, saves = 0;
   bool canSave = true;
   bool timeKnown = false;
+  uint32_t cardMs = 0;
   std::string cardUses, cardOutcome = "Loaded";
   tm time = {};
   App app{lcd,
@@ -39,7 +40,7 @@ struct Device {
              t = time;
              return timeKnown;
            },
-           [this] { cardUses += "save "; return std::string("Saved"); }, [this] { cardUses += "load "; return cardOutcome; }}};
+           [this] { cardUses += "save "; now += cardMs; return std::string("Saved"); }, [this] { cardUses += "load "; return cardOutcome; }}};
 
   Device() {
     lcd.setColorDepth(16);
@@ -468,7 +469,7 @@ static void clockStyles() {
 
 static void memoryCard() {
   Device d;
-  constexpr int kSave = 54, kLoad = 95, kCardBack = 136, kYes = 54, kNo = 95;
+  constexpr int kSave = 54, kLoad = 95, kCardBack = 136, kYes = 95, kNo = 54;
   openSettings(d, kCard);
   const std::string card = d.screen();
   // Both ask first, as each replaces something.
@@ -495,6 +496,20 @@ static void memoryCard() {
   d.tap(160, kCard);
   OK(d.screen() == card);  // the message has gone
   OK(d.saves == 0);
+
+  // A slow card: a tap right after it is still ignored, and there is time to read how it went.
+  d.tap(160, kSave);
+  d.cardMs = 25000;
+  d.tap(160, kYes);
+  const std::string slow = d.screen();
+  OK(slow == saved);
+  OK(!d.press(160, kSave) && d.screen() == saved);
+  d.now += 15000;
+  OK(d.screen() == saved);
+  // Tapping on and on in one place never saves or loads.
+  d.cardUses.clear();
+  for (int i = 0; i < 6; i++) d.tap(160, kSave);
+  OK(d.cardUses.empty());
 }
 
 static void clumsyTaps() {

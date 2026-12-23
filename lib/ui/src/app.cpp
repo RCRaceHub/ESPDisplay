@@ -48,6 +48,12 @@ void App::open(Page page, uint32_t now) {
   outcome_.clear();
 }
 
+// Counts the menu's times from when it could be seen again.
+void App::afterWait(uint32_t now) {
+  if (waited_) openedAt_ = tappedAt_ = now;
+  waited_ = false;
+}
+
 void App::choose(const MenuItem& item, uint32_t now) {
   switch (item.action) {
     case Action::Open: return open((Page)item.arg, now);
@@ -64,9 +70,12 @@ void App::choose(const MenuItem& item, uint32_t now) {
       return hooks_.setupWifi();
     case Action::SaveSettings:
     case Action::LoadSettings: {
-      std::string outcome = item.action == Action::SaveSettings ? hooks_.saveToCard() : hooks_.loadFromCard();
+      const bool saving = item.action == Action::SaveSettings;
+      message({saving ? "Saving" : "Loading"});
+      std::string outcome = saving ? hooks_.saveToCard() : hooks_.loadFromCard();
       open(Page::Card, now);
       outcome_ = outcome;
+      waited_ = true;
       return;
     }
     default: break;
@@ -81,6 +90,7 @@ void App::choose(const MenuItem& item, uint32_t now) {
 // A tap opens the menu, or chooses from it.
 bool App::touch(bool pressed, int x, int y, uint32_t now) {
   int w = lcd_.width(), h = lcd_.height();
+  afterWait(now);
   if (pressed) {
     if (!down_) ignored_ = now - tappedAt_ < kSettleMs;
     down_ = true;
@@ -110,6 +120,7 @@ bool App::touch(bool pressed, int x, int y, uint32_t now) {
 void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
   int w = lcd_.width(), h = lcd_.height();
   data_ = data;
+  afterWait(now);
   if (now - openedAt_ > kMenuTimeoutMs) page_ = Page::None;
   if (page_ != Page::None) {
     Menu m = menu();

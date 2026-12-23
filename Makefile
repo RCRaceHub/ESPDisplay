@@ -36,7 +36,7 @@ build/test_sensor: $(LIBS_CHANGED) test/host/test_sensor.cpp $(wildcard test/hos
 		test/host/test_sensor.cpp src/sensor.cpp build/bme280.o
 
 # The device's own card code, with a pretend card that is a folder in build, and the settings saved on it.
-build/test_card: test/host/test_card.cpp $(wildcard test/host/fake/* src/card.* src/backup.*) $(CORE)
+build/test_card: $(LIBS_CHANGED) test/host/test_card.cpp $(wildcard test/host/fake/* src/card.* src/backup.* lib/core/src/*.h) $(CORE)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
 		-Wl,--wrap=rename,--wrap=fsync test/host/test_card.cpp src/card.cpp src/backup.cpp $(CORE) -lpthread

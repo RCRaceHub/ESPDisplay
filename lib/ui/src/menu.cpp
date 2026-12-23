@@ -104,12 +104,13 @@ Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string&
     case Page::Screens: return screens(c.profile());
     case Page::Display: return display(c.display);
     case Page::Card: return card();
+    // Back comes first, so that tapping on in the same place saves or loads nothing.
     case Page::SaveToCard:
-      return {"Save settings to the card?", 1, {{"Save", Action::SaveSettings}, link("Back", Page::Card)},
+      return {"Save settings to the card?", 1, {link("Back", Page::Card), {"Save", Action::SaveSettings}},
               {"Replaces any settings saved on it before", "The file has your WiFi passwords in it,", "so keep the card safe"}};
     case Page::LoadFromCard:
-      return {"Load settings from the card?", 1, {{"Load", Action::LoadSettings}, link("Back", Page::Card)},
-              {"Replaces the settings on this display", "WiFi networks it already knows are kept"}};
+      return {"Load settings from the card?", 1, {link("Back", Page::Card), {"Load", Action::LoadSettings}},
+              {"Replaces the settings on this display", "WiFi networks are added to those it has"}};
     default: return views(c.profile(), s);
   }
 }

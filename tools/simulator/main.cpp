@@ -153,7 +153,7 @@ int window(bool* open) {
                     std::lock_guard<std::mutex> hold(lock);
                     current = config;
                   }
-                  if (!configFromBackup(json, current, chosen)) return std::string("rc-display.json is damaged");
+                  if (!configFromBackup(json, current, "", chosen)) return std::string("rc-display.json isn't a settings file");
                   return std::string(change(chosen) ? "Settings loaded from the card" : "Could not save the settings");
                 }});
   appPointer = &app;

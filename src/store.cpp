@@ -12,6 +12,8 @@ void begin() {
   if (!LittleFS.begin(true)) log_e("Could not mount the settings storage");
 }
 
+bool isNew() { return !LittleFS.exists(kFile); }
+
 Config load() {
   Config c = defaultConfig();
   if (!LittleFS.exists(kFile)) return c;
@@ -24,6 +26,7 @@ Config load() {
 // Written beside the old file and then swapped, so losing power half way keeps the old settings.
 bool save(const Config& c) {
   std::string json = configToJson(c, true);
+  if (json.empty()) return false;
   File f = LittleFS.open(kTemp, "w");
   if (!f) return false;
   size_t n = f.write((const uint8_t*)json.data(), json.size());
