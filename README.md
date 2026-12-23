@@ -32,7 +32,7 @@ Then follow the screen to set up WiFi. No board yet? `python dev.py simulate` ru
 
 **[Read the manual](https://rcracehub.github.io/ESPDisplay/)**, or its pages here:
 
-- User manual: [getting started](docs/manual/getting-started.md), [using it](docs/manual/using.md), [every screen](docs/manual/screens.md), [settings](docs/manual/settings.md), [the settings file](docs/manual/settings-file.md), [weather sensor](docs/manual/sensor.md), [fixing problems](docs/manual/troubleshooting.md)
+- User manual: [getting started](docs/manual/getting-started.md), [using it](docs/manual/using.md), [every screen](docs/manual/screens.md), [settings](docs/manual/settings.md), [logo and pictures](docs/manual/pictures.md), [the settings file](docs/manual/settings-file.md), [weather sensor](docs/manual/sensor.md), [fixing problems](docs/manual/troubleshooting.md)
 - Developer guide: [set up your PC](docs/developer/local-setup.md), [simulator and mock race day](docs/developer/simulator.md), [making a change](docs/developer/making-changes.md), [automated tests](docs/developer/testing.md), [how it fits together](docs/developer/architecture.md)
 
 ## Licence
