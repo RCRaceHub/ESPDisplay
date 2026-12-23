@@ -26,6 +26,9 @@ void wait(uint32_t us, void*) { delay(us / 1000 + 1); }
 // Set up afresh each time, so a sensor that was unplugged or lost power needs nothing special.
 // It sleeps between readings, which keeps it from warming itself.
 bool readAt(uint8_t address, Reading& out) {
+  // Only this empty message goes unanswered quietly. The others log an error each time.
+  Wire.beginTransmission(address);
+  if (Wire.endTransmission() != 0) return false;
   bme280_dev dev = {};
   dev.intf = BME280_I2C_INTF;
   dev.intf_ptr = &address;

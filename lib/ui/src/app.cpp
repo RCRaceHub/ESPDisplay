@@ -17,6 +17,7 @@ void App::show(Draw draw) {
   for (int top = 0; top < lcd_.height(); top += kBandHeight) {
     draw(band_, top);
     band_.pushSprite(0, top);
+    lcd_.waitDMA();  // the board is still sending the band when pushSprite returns, and it's drawn over next
   }
   lcd_.endWrite();
 }

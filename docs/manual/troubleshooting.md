@@ -2,7 +2,7 @@
 
 | What you see | Try |
 |---|---|
-| Nothing at all | A different cable, USB-A at the power end. If the computer sees the board but the screen stays dark, run `python dev.py monitor`, press the board's reset button and look for "Screen not recognised" |
+| Nothing at all | A different cable, USB-A at the power end. If the computer sees the board but the screen stays dark, run `python dev.py monitor`, press the board's reset button and [open an issue](https://github.com/RCRaceHub/ESPDisplay/issues) with the line that starts "Screen:" |
 | Colours like a photo negative | Tap the screen, then **Settings**, **Display**, **Invert colours** |
 | Touches land in the wrong place | Please open an issue with the board's exact name and which corner you touched |
 | WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
