@@ -235,6 +235,11 @@ static void screens(int w, int h) {
   message("update-done", {"Updated", "Now on " + newer});
   message("update-undone", {"Update undone", "It stopped early or found no WiFi", "Back on " + running});
   message("update-failed", {"Not updated", "The file is damaged. Copy it again", "Still on " + running});
+  menu("menu-card-save", page(Page::SaveToCard));
+  menu("menu-card-load", page(Page::LoadFromCard));
+  Menu saved = page(Page::Card);
+  saved.title = "Settings saved to the card";
+  menu("menu-card-saved", saved);
   config.display.pin = "1234";
   menu("menu-settings-pin", page(Page::Settings));
   config.profiles[0].name = "Glasgow RC, club championship";

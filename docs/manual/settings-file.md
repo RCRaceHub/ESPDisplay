@@ -4,7 +4,9 @@ Everything you can change is in one JSON file, kept on the display. The touch me
 
 To write or edit one on a computer, start from the example or from **Download settings**, then use **Load settings** and **Save** on the settings page. It needs at least one profile. Any other setting you leave out gets its default below (a new display starts with `my-races` and `live`, and `followRace` off), and numbers out of range are moved into range.
 
-Loading a file replaces the profiles and display settings. The display keeps its own name and PIN and the WiFi networks it already has, and adds the file's only if they have a password.
+The display can also [save it to a microSD card](settings.md#on-a-memory-card), as `rc-display.json`. That copy is complete: it has the WiFi passwords, name and PIN, and loading it brings them back.
+
+Loading a file on the settings page replaces the profiles and display settings. The display keeps its own name and PIN and the WiFi networks it already has, and adds the file's only if they have a password.
 
 | | Default | Where it can be changed | |
 |---|---|---|---|
@@ -22,7 +24,7 @@ Loading a file replaces the profiles and display settings. The display keeps its
 | `pin` | empty | Page | 4 to 8 digits, needed to save on the settings page. Left out of downloads, and ignored when a file is loaded there |
 | **`networks`** | none | | WiFi networks. It joins one it can find |
 | `ssid` | | WiFi setup, page | The network's name |
-| `password` | | WiFi setup, page | Left out of downloads. A network without one is ignored when the file is loaded |
+| `password` | | WiFi setup, page | Left out of downloads. A network without one is ignored when the file is loaded, unless the display knows it already |
 | **`active`** | 0 | Menu, page | The profile in use, counting from 0 |
 | **`profiles`** | Glasgow RC, RCTC | | At least one |
 | `name` | New profile | Page | |

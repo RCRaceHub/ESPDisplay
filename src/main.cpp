@@ -5,6 +5,7 @@
 #include <WiFiMulti.h>
 
 #include "app.h"
+#include "backup.h"
 #include "board.h"
 #include "card.h"
 #include "card_update.h"
@@ -32,6 +33,7 @@ static void announce() {
   MDNS.addService("http", "tcp", 80);
 }
 static bool useConfig(const Config& c);
+static std::string loadFromCard();
 
 static App app(lcd, {useConfig,
                      [] {
@@ -41,6 +43,7 @@ static App app(lcd, {useConfig,
                      },
                      address, [] { return std::string(WiFi.SSID().c_str()); },
                      [](tm& t) { return getLocalTime(&t, 0); },
+                     [] { return backup::save(config); }, loadFromCard,
                      update::find, update::request, update::version()});
 
 static bool useConfig(const Config& c) {
@@ -55,6 +58,31 @@ static bool useConfig(const Config& c) {
     announce();
   }
   return true;
+}
+
+static std::string loadFromCard() {
+  Config c;
+  std::string message;
+  if (backup::load(config, WiFi.SSID().c_str(), c, message) != backup::Result::Loaded) return message;
+  return useConfig(c) ? "Settings loaded from the card" : "Could not save the settings";
+}
+
+// A new display takes the settings from a card by itself: its menu can't be used until it has been on WiFi.
+static void setUpFromCard() {
+  if (!store::isNew()) return;
+  Config c;
+  std::string message;
+  backup::Result result = backup::load(config, "", c, message);
+  if (result == backup::Result::Nothing) return;
+  if (result == backup::Result::Loaded) {
+    config = c;
+    applyDisplaySettings();
+    if (!config.networks.empty()) store::save(config);  // otherwise the WiFi setup does, when it's done
+    app.message({"Settings loaded", "from the memory card"});
+  } else {
+    app.message({"Settings not loaded", message});
+  }
+  delay(3000);
 }
 
 // Joins a saved network, or opens the setup portal until one works.
@@ -105,6 +133,7 @@ void setup() {
     app.message(updated);
     delay(5000);
   }
+  setUpFromCard();
   connectWifi();
   app.setConfig(config, millis());
   configTzTime(timeZone(config.display.timeZone).rules, "pool.ntp.org", "time.google.com");

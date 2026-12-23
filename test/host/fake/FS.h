@@ -3,10 +3,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <map>
 #include <string>
 
-// The parts of Arduino's file system that the device's code uses, with the files in memory.
+// The parts of Arduino's file system that the device's code uses.
 namespace fs {
 
 class File {
@@ -35,6 +36,8 @@ class File {
 
 class FS {
  public:
+  bool exists(const char* path) { return std::filesystem::exists(std::string(CARD_ROOT) + path); }
+  // These files are in memory, for test_update.cpp.
   File open(const char* path) {
     auto f = contents.find(path);
     return f == contents.end() ? File() : File(&f->second, failsAt);
@@ -42,6 +45,5 @@ class FS {
   std::map<std::string, std::string> contents;
   size_t failsAt = SIZE_MAX;  // the card is pulled out there
 };
-
 }  // namespace fs
 using fs::File;

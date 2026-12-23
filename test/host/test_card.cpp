@@ -1,4 +1,5 @@
 // Runs src/card.cpp against a pretend card. Run with: make test
+#include "backup.h"
 #include "card.h"
 
 #include <SD.h>
@@ -184,11 +185,41 @@ static void reading() {
   OK(!std::filesystem::exists(root / "a.json.old"));
 }
 
+static void backups() {
+  Config mine = defaultConfig(), got;
+  mine.networks = {{"Track", "secret"}};
+  mine.display.racer = "Alex Example";
+  std::string why;
+  using backup::Result;
+  auto load = [&](const Config& current) { return backup::load(current, "", got, why); };
+  fit();
+  SPI.fitted = false;
+  OK(backup::save(mine) == card::problem(State::Missing));
+  OK(load(mine) != Result::Loaded && why == card::problem(State::Missing));
+  OK(load(mine) == Result::Nothing);
+  SPI.fitted = true;
+  OK(load(mine) != Result::Loaded && why == "No rc-display.json on the card");
+  OK(backup::save(mine) == "Settings saved to the card");
+  OK(load(defaultConfig()) == Result::Loaded && got.display.racer == "Alex Example" && got.networks[0].password == "secret");
+  failSync = true;
+  OK(backup::save(defaultConfig()) == "Could not write to the card");
+  failSync = false;
+  OK(load(defaultConfig()) == Result::Loaded && got.display.racer == "Alex Example");  // still the last good one
+  std::ofstream(root / "rc-display.json") << "{\"profiles\":[{\"na";
+  OK(load(mine) != Result::Loaded && why == "rc-display.json isn't a settings file");
+  std::ofstream(root / "rc-display.json") << std::string(20000, ' ');
+  OK(load(mine) == Result::Failed && why == "Can't read rc-display.json");
+  SD.fat32 = false;
+  OK(load(mine) == Result::Failed && why == card::problem(State::Unreadable));
+  OK(SD.mounts == SD.unmounts);
+}
+
 int main() {
   finding();
   sharing();
   writing();
   reading();
+  backups();
   std::filesystem::remove_all(root);
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;

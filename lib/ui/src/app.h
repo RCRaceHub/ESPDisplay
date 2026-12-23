@@ -17,6 +17,9 @@ class App {
     std::function<std::string()> address;  // of the settings page
     std::function<std::string()> network;
     std::function<bool(tm&)> localTime;
+    // Both say how it went.
+    std::function<std::string()> saveToCard;
+    std::function<std::string()> loadFromCard;
     std::function<CardUpdate()> findUpdate;  // on the memory card
     std::function<void()> installUpdate;
     std::string version;  // running now
@@ -40,6 +43,7 @@ class App {
   template <class Draw>
   void show(Draw draw);
   Menu menu() const;
+  void afterWait(uint32_t now);
   void open(Page page, uint32_t now);
   void choose(const MenuItem& item, uint32_t now);
 
@@ -55,7 +59,8 @@ class App {
   Page page_ = Page::None;
   uint32_t openedAt_ = 0;
   CardUpdate update_;  // found when its page was opened
-  bool notSaved_ = false;  // the last change made from the menu
+  bool waited_ = false;  // the last choice may have taken a while
+  std::string outcome_;  // of the last thing chosen from the menu, instead of its title
   bool welcoming_ = false;
   uint32_t welcomeUntil_ = 0;
   bool down_ = false;

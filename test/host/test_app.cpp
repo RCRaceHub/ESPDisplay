@@ -26,6 +26,8 @@ struct Device {
   CardUpdate onCard;
   int looks = 0, installs = 0;
   bool timeKnown = false;
+  uint32_t cardMs = 0;
+  std::string cardUses, cardOutcome = "Loaded";
   tm time = {};
   App app{lcd,
           {[this](const Config& c) {
@@ -40,8 +42,10 @@ struct Device {
              t = time;
              return timeKnown;
            },
+           [this] { cardUses += "save "; now += cardMs; return std::string("Saved"); }, [this] { cardUses += "load "; return cardOutcome; },
            [this] {
              looks++;
+             now += cardMs;
              return onCard;
            },
            [this] { installs++; }, "now"}};
@@ -93,7 +97,7 @@ struct Device {
 constexpr int kLeft = 80, kRight = 240, kView1 = 54, kView2 = 95, kView3 = 136, kView4 = 177, kView5 = 218;
 constexpr int kRow1 = 58, kRow2 = 109, kRow3 = 160, kRow4 = 211;
 // Middles of the rows of the Settings list, and of the tiles on its Screens page.
-constexpr int kProfile = 51, kScreens = 85, kDisplay = 122, kWifi = 156, kCard = 190, kBack = 224;
+constexpr int kProfile = 49, kScreens = 83, kDisplay = 117, kWifi = 151, kCard = 185, kBack = 219;
 constexpr int kTile1 = 49, kTile2 = 83, kTile4 = 151, kTile5 = 185, kTile6 = 219;
 
 static void openSettings(Device& d, int row) {
@@ -460,7 +464,7 @@ static void clockStyles() {
   // The menu can take away the settings page's PIN, and only offers to when there is one.
   d.config.display.pin = "2468";
   d.app.setConfig(d.config, d.now);
-  openSettings(d, 194);  // of seven rows
+  openSettings(d, 48 + 29 * 5);
   OK(d.config.display.pin.empty());
   d.tap(300, 10);
 
@@ -473,12 +477,13 @@ static void clockStyles() {
 
 static void updating() {
   Device d;
+  constexpr int kUpdate = 137;
   const std::string live = d.screen();
   d.onCard = {"", "No memory card"};
   openSettings(d, kCard);
   const std::string card = d.screen();
   OK(d.looks == 0);
-  d.tap(160, 54);  // Update the display
+  d.tap(160, kUpdate);
   const std::string none = d.screen();
   OK(d.looks == 1 && none != card);
   d.onCard = {"newer", ""};
@@ -490,14 +495,69 @@ static void updating() {
   d.tap(160, 54);  // Back
   OK(d.screen() == card && d.installs == 0);
   d.onCard.version = "now";
-  d.tap(160, 54);
+  d.tap(160, kUpdate);
   OK(d.screen() != found);  // says that it's the same one
   d.tap(160, 200);  // on the notes: closes
   OK(d.installs == 0 && d.screen() == live);
   openSettings(d, kCard);
-  d.tap(160, 54);
+  d.tap(160, kUpdate);
+  d.screen();
   d.tap(160, 95);  // Install
   OK(d.installs == 1 && d.saves == 0);
+
+  // Reading a slow card doesn't use up the time in which a second tap is ignored.
+  Device slow;
+  openSettings(slow, kCard);
+  slow.cardMs = 25000;
+  slow.onCard = {"newer", ""};
+  slow.tap(160, kUpdate);
+  const std::string page = slow.screen();
+  OK(!slow.press(160, 95) && slow.installs == 0 && slow.screen() == page);
+}
+
+static void memoryCard() {
+  Device d;
+  constexpr int kSave = 54, kLoad = 95, kCardBack = 179, kYes = 95, kNo = 54;
+  openSettings(d, kCard);
+  const std::string card = d.screen();
+  // Both ask first, as each replaces something.
+  d.tap(160, kSave);
+  const std::string sure = d.screen();
+  OK(sure != card && d.cardUses.empty());
+  d.tap(160, kNo);
+  OK(d.screen() == card && d.cardUses.empty());
+  d.tap(160, kSave);
+  d.tap(160, kYes);
+  OK(d.cardUses == "save ");
+  const std::string saved = d.screen();
+  OK(saved != card);  // says how it went
+  d.tap(160, kLoad);
+  OK(d.screen() != sure && d.cardUses == "save ");
+  d.tap(160, kYes);
+  OK(d.cardUses == "save load " && d.screen() != saved);
+  const std::string loaded = d.screen();
+  d.cardOutcome = "No memory card";
+  d.tap(160, kLoad);
+  d.tap(160, kYes);
+  OK(d.screen() != loaded && d.screen() != card);
+  d.tap(160, kCardBack);
+  d.tap(160, kCard);
+  OK(d.screen() == card);  // the message has gone
+  OK(d.saves == 0);
+
+  // A slow card: a tap right after it is still ignored, and there is time to read how it went.
+  d.tap(160, kSave);
+  d.cardMs = 25000;
+  d.tap(160, kYes);
+  const std::string slow = d.screen();
+  OK(slow == saved);
+  OK(!d.press(160, kSave) && d.screen() == saved);
+  d.now += 15000;
+  OK(d.screen() == saved);
+  // Tapping on and on in one place never saves or loads.
+  d.cardUses.clear();
+  for (int i = 0; i < 6; i++) d.tap(160, kSave);
+  OK(d.cardUses.empty());
 }
 
 static void clumsyTaps() {
@@ -561,6 +621,7 @@ int main() {
   displaySettings();
   clockStyles();
   updating();
+  memoryCard();
   clumsyTaps();
   welcome();
   printf("%d checks, %d failed\n", checks, failures);

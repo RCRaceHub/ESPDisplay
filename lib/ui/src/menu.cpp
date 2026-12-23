@@ -82,7 +82,8 @@ Menu display(const DisplayOptions& d) {
 }
 
 Menu card() {
-  return {"Memory card", 1, {link("Update the display", Page::Update), link("Back", Page::Settings)}};
+  return {"Memory card", 1, {link("Save settings to the card", Page::SaveToCard), link("Load settings from the card", Page::LoadFromCard),
+                             link("Update the display", Page::Update), link("Back", Page::Settings)}};
 }
 
 }  // namespace
@@ -117,6 +118,13 @@ Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string&
     case Page::Screens: return screens(c.profile());
     case Page::Display: return display(c.display);
     case Page::Card: return card();
+    // Back comes first, so that tapping on in the same place saves or loads nothing.
+    case Page::SaveToCard:
+      return {"Save settings to the card?", 1, {link("Back", Page::Card), {"Save", Action::SaveSettings}},
+              {"Replaces any settings saved on it before", "The file has your WiFi passwords in it,", "so keep the card safe"}};
+    case Page::LoadFromCard:
+      return {"Load settings from the card?", 1, {link("Back", Page::Card), {"Load", Action::LoadSettings}},
+              {"Replaces the settings on this display", "WiFi networks are added to those it has"}};
     default: return views(c.profile(), s);
   }
 }

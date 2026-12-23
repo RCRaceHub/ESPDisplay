@@ -7,13 +7,15 @@
 #include "scheduler.h"
 
 // What the touch menu offers, and what each choice does to the settings.
-enum class Page { None, Views, Settings, Profiles, Screens, Display, Card, Update };
+enum class Page { None, Views, Settings, Profiles, Screens, Display, Card, SaveToCard, LoadFromCard, Update };
 
 enum class Action {
   Open,       // arg: a Page
   ShowView,   // arg: a View
   Automatic,
   SetUpWifi,
+  SaveSettings,
+  LoadSettings,
   InstallUpdate,
   // These change the settings; see applyChange.
   UseProfile,  // arg: its index

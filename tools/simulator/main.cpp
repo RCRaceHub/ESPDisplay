@@ -25,6 +25,7 @@
 namespace {
 
 std::string settingsPath, settingsAddress;
+const char* const kCardFile = "build/card.json";  // stands in for the memory card
 std::mutex lock;
 Config config;     // guarded by lock
 int version = 0;   // guarded by lock
@@ -127,16 +128,35 @@ int window(bool* open) {
 
   App* appPointer = nullptr;
   bool setup = false, update = false;
-  App app(lcd, {[&](const Config& chosen) {
-                  std::ofstream(settingsPath) << configToJson(chosen, true);
-                  loaded = changedAt();
-                  useConfig(chosen);
-                  appPointer->setConfig(chosen, now());
-                  return true;
-                },
+  auto change = [&](const Config& chosen) {
+    std::ofstream(settingsPath) << configToJson(chosen, true);
+    loaded = changedAt();
+    useConfig(chosen);
+    appPointer->setConfig(chosen, now());
+    return true;
+  };
+  App app(lcd, {change,
                 [&] { setup = true; }, [] { return settingsAddress; }, [] { return std::string("this computer"); },
-                localTime, [] { return CardUpdate{"2027-01-16 10:30 1a2b3c4", ""}; },
-                [&] { update = true; }, "simulator"});
+                localTime,
+                [&] {
+                  std::lock_guard<std::mutex> hold(lock);
+                  std::ofstream f(kCardFile);
+                  f << configToJson(config, true) << std::flush;
+                  return std::string(f ? "Settings saved to the card" : "Could not write to the card");
+                },
+                [&] {
+                  std::ifstream f(kCardFile);
+                  std::string json((std::istreambuf_iterator<char>(f)), {});
+                  if (json.empty()) return std::string("No rc-display.json on the card");
+                  Config current, chosen;
+                  {
+                    std::lock_guard<std::mutex> hold(lock);
+                    current = config;
+                  }
+                  if (!configFromBackup(json, current, "", chosen)) return std::string("rc-display.json isn't a settings file");
+                  return std::string(change(chosen) ? "Settings loaded from the card" : "Could not save the settings");
+                },
+                [] { return CardUpdate{"2027-01-16 10:30 1a2b3c4", ""}; }, [&] { update = true; }, "simulator"});
   appPointer = &app;
   if (!app.begin()) return 1;
   app.message(connectingLines());
