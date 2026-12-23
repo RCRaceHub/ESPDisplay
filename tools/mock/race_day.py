@@ -67,6 +67,7 @@ class RaceDay:
             if self.stage == "COUNTDOWN" and self.elapsed() >= self.countdown_seconds:
                 self._enter("RACING")
             elif self.stage == "RACING" and self.elapsed() >= self.race.length:
+                self.race.ended = time.time()
                 self.finished.append(self.race)
                 self._enter("RESULT")
             elif self.stage == "RESULT" and self.elapsed() >= self.result_seconds:

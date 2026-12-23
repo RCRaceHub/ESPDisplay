@@ -17,6 +17,7 @@ bool Follower::due(uint32_t& last, uint32_t every) {
 }
 
 uint32_t Follower::step() {
+  reached = false;
   // The races as marked for somebody else, or no longer kept up to date, are never to be shown or saved as the racer's.
   const std::string markFor = racer + "\n" + transponders;
   if (!need[(size_t)View::MyRaces] || markFor != markedFor_) {
@@ -90,6 +91,12 @@ uint32_t Follower::stepRctc() {
   bool ok = out_.get(base + "/now-next" + event, body, nullptr) && rctc::parseNowNext(body, ids_, data);
   result(ok, "RCTC not reachable at " + p_.rctcUrl.substr(p_.rctcUrl.find("://") + 3));
   if (!ok) return 3000;
+  finished.clear();
+  if (ids_.lastId > 0) finished.push_back(ids_.lastId);
+  finishedLabel = ids_.last;
+  finishedKnown = true;
+  onTrack = data.phase == Phase::Racing || data.phase == Phase::Stopped ? ids_.currentId : 0;
+  reached = true;
   if (ids_.currentId > 0) {
     std::string race = base + "/races/" + std::to_string(ids_.currentId);
     if (out_.get(race + "/live-timing", body, nullptr)) rctc::parseLive(body, data);
@@ -399,6 +406,8 @@ uint32_t Follower::stepRcResults() {
       listsRead = false;
       listings_ = Listings();
       meetingRead_ = false;
+      finished.clear();
+      finishedKnown = false;
       orderOf_ = 0;
       orderAt_ = resultAt_ = 0;
       place_ = Place();
@@ -429,15 +438,19 @@ uint32_t Follower::stepRcResults() {
   bool racing = data.phase == Phase::Racing;
   if (wasRacing_ && !racing) resultAt_ = 0;  // look for the new result at once
   wasRacing_ = racing;
+  reached = ok;
   bool lists = need[(size_t)View::Qualifying] || need[(size_t)View::NextDrivers] || need[(size_t)View::MyRaces];
   if ((!racing || (lists && !meetingRead_)) && due(resultAt_, kMinute / 2) &&
       out_.get(site + meetingPath(meeting_), body, "<footer")) {
-    long newest = newestRace(body);
+    std::vector<long> results = finishedRaces(body);
+    long newest = results.empty() ? 0 : results.back();
     Listings found = {findListing(body, "Practice List"), findListing(body, "Heat List"),
                       findListing(body, "Final List"), findListing(body, "Qualifying - Round"), newest};
     if (found.practice || found.heats || found.finals || found.order) {  // else it may not be the meeting's page
       listings_ = found;
       meetingRead_ = true;
+      finished = std::move(results);
+      finishedKnown = true;
     }
     if (newest > 0 && newest != lastRace_ && out_.get(site + racePath(newest), body, "<footer") &&
         parseRace(body, data))

@@ -422,6 +422,9 @@ class SettingsPageTest(unittest.TestCase):
         self.assertEqual(saved["profiles"][0]["views"], ["now-next", "last-result", "clock"])
         self.assertEqual(saved["networks"], [{"ssid": "Track", "password": "new"}, {"ssid": "Phone", "password": "hotspot"}])
 
+    def test_says_how_the_race_log_is_doing(self):
+        expect(self.page.locator("#log")).to_have_text("2 races added to the log")
+
     def test_warns_when_the_display_has_changed_the_settings(self):
         self.page.fill("[data-k=name]", "Mine")
         changed = json.loads(self.file.read_text())

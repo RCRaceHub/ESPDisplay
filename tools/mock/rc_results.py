@@ -15,13 +15,16 @@ def _page(body):
             '<div class="container body-content">\n' + body + '\n<hr /><footer><p>Mock race day</p></footer>\n</div></body></html>')
 
 
-def _table(rows, live):
+def _table(rows, live, race_id=0):
     names = ["Pos", "Car", "Driver", "Result", "Best6", "Best"] + (["Predicted"] if live else [])
     head = "".join(f'<th scope="col">\n{n}            </th>\n' for n in names)
     body = ""
     for pos, r in enumerate(rows, 1):
         result = f'{r["laps"]} / {r["total"]:.2f}'
-        cells = [pos, r["car"], escape(r["name"], quote=True)]
+        name = escape(r["name"], quote=True)
+        if race_id:
+            name = f'<a href="/Viewer/Main/DriverResult?raceId={race_id}&amp;driverId={TRANSPONDERS[r["name"]]}">{name}</a>'
+        cells = [pos, r["car"], name]
         times = [result, f'{r["best6"]:.2f}', f'{r["best"]:.2f}'] + ([result] if live else [])
         body += "<tr>\n" + "".join(f"<td>{c}</td>\n" for c in cells)
         body += "".join(f'<td class="text-right">{t}</td>\n' for t in times) + "</tr>\n"
@@ -116,5 +119,18 @@ def race(day, race_id):
     for r in day.finished:
         if r.id == race_id:
             return _page(f"{_heading()}<h3>{r.phase} - Round {r.round}</h3>\n<h3>Race {r.number} - {_name(r)}</h3>\n"
-                         + _table(r.order(r.length), False))
+                         + _table(r.order(r.length), False, r.id))
+    return None
+
+
+def driver(day, race_id, driver_id):
+    """A driver's laps in one race."""
+    for r in day.finished:
+        for _, name, crossings in r.cars if r.id == race_id else []:
+            if TRANSPONDERS[name] == driver_id:
+                rows = "".join(f'<tr>\n<td>{n}</td>\n<td class="text-right">{lap:.2f}</td>\n</tr>\n' for n, (_, lap) in enumerate(crossings, 1))
+                return _page(f"{_heading()}<h3>{r.phase} - Round {r.round}</h3>\n<h3>Race {r.number} - {_name(r)}</h3>\n"
+                             f"<table>\n<tbody>\n<tr>\n<td><b>Driver</b> </td>\n<td>{escape(name)}</td>\n</tr>\n</tbody>\n</table>\n"
+                             '<table>\n<thead>\n<tr>\n<th scope="col">\nLap            </th>\n<th scope="col">\nTime            </th>\n'
+                             f"</tr>\n</thead>\n<tbody>\n{rows}</tbody>\n</table>")
     return None

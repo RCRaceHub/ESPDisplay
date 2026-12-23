@@ -30,3 +30,5 @@ std::string formatSeconds(long ms);  // 310.55
 std::string formatClock(long ms);  // 4:05, 1:02:03
 // "Mon, 21 Dec 2026 20:40:00 GMT" -> seconds since 1970, 0 if it isn't one
 long long parseHttpDate(const std::string& s);
+// "2026-12-23T14:05:06.123Z" -> the same
+long long parseIsoTime(const std::string& s);
