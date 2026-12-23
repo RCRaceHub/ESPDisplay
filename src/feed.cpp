@@ -35,6 +35,7 @@ struct Search {
 
 bool clubsWanted = false;  // guarded by lock
 std::string clubs;         // guarded by lock; the answer, empty until there is one
+uint32_t clubsAt = 0;      // guarded by lock
 
 // Collects a response body. HTTPClient hands it over with any chunked encoding already removed.
 class Body : public Stream {
@@ -129,6 +130,8 @@ void searchStep() {
 void clubsStep() {
   {
     std::lock_guard<std::mutex> hold(lock);
+    // The page that asked has gone. Another one gets a new answer, and the memory is needed.
+    if (!clubs.empty() && millis() - clubsAt > 10000) std::string().swap(clubs);
     if (!clubsWanted) return;
   }
   std::string answer = clubList(outside);
@@ -136,6 +139,7 @@ void clubsStep() {
   std::lock_guard<std::mutex> hold(lock);
   clubsWanted = false;
   clubs.swap(answer);
+  clubsAt = millis();
 }
 
 void run(void*) {

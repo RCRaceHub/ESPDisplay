@@ -197,6 +197,16 @@ class SettingsPageTest(unittest.TestCase):
         club.press("Enter")
         saved = self.save()["profiles"][0]
         self.assertEqual((saved["venueId"], saved["name"]), (27, "Home"))
+        # A wrong choice can be put right while the box still has the focus.
+        club.click()
+        club.fill("mock")
+        club.press("Enter")
+        expect(club).to_be_focused()
+        expect(listed).to_have_count(0)
+        club.click()
+        expect(listed).to_have_count(4)
+        self.page.click("h1")
+        expect(club).to_have_value("Mock RC Club")
 
     def test_a_club_that_was_not_picked_is_not_kept(self):
         club, listed = self.page.get_by_label("Club", exact=True), self.page.locator("#clubs button")
@@ -209,6 +219,8 @@ class SettingsPageTest(unittest.TestCase):
         expect(club).to_have_value("Glasgow RC")
         expect(listed).to_have_count(0)
         club.focus()
+        expect(listed).to_have_count(4)
+        club.press("Enter")  # too many to choose for them
         expect(listed).to_have_count(4)
         for _ in range(5):  # past each club and out of the list
             self.page.keyboard.press("Tab")
@@ -258,6 +270,23 @@ class SettingsPageTest(unittest.TestCase):
         self.save()  # no more about the name
         ids = re.findall(r'\{"(Europe/\w+)"', (ROOT / "lib/core/src/config.cpp").read_text())
         self.assertEqual(self.page.evaluate("Object.keys(ZONES)"), ids)
+
+    def test_a_loaded_file_leaves_what_is_this_displays_own(self):
+        zone, name = self.page.get_by_label("Time zone"), self.page.get_by_label("The display's name")
+        zone.select_option("Europe/Berlin")
+        name.fill("stand-2")
+        self.page.get_by_label("PIN for changing settings").fill("2468")
+        self.page.get_by_label("Your name").click()
+        expect(self.page.locator("#pinnote")).to_contain_text("Press Save to use it")
+        self.load({"display": {"hostName": "stand-1", "timeZone": "Europe/Helsinki"}, "profiles": [profile()]})
+        expect(name).to_have_value("stand-2")
+        expect(zone).to_have_value("Europe/Helsinki")
+        self.load({"profiles": [profile()]})  # from before there were time zones
+        expect(zone).to_have_value("Europe/Helsinki")
+        self.page.click("#save")
+        expect(self.page.locator("#msg")).to_contain_text("Saved")
+        display = json.loads(self.file.read_text())["display"]
+        self.assertEqual((display["hostName"], display["timeZone"], display["pin"]), ("stand-2", "Europe/Helsinki", "2468"))
 
     def test_pin(self):
         field, asked, msg = self.page.get_by_label("PIN for changing settings"), self.page.locator("#given"), self.page.locator("#msg")

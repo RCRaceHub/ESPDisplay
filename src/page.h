@@ -101,6 +101,11 @@ function labels(){
   all('[data-for]').forEach(d=>d.hidden=d.dataset.for!=p().source);
   closeClubs();
 }
+function pinNote(){
+  const {pin:chosen,pinSet}=c.display;
+  $('#pinnote').textContent=(chosen?'Press Save to use it':chosen===''?'Press Save to remove it':pinSet?'There is one. Type another to change it':'Without one, anyone on this WiFi can change the settings')+'. The touch menu never asks for it';
+  $('#nopin').hidden=!pinSet||chosen==='';
+}
 // Not called after typing in a field: that would replace a button in the lists while it is being clicked.
 function draw(){
   labels();
@@ -110,9 +115,7 @@ function draw(){
   // What is hidden there should not come as a surprise.
   all('details').forEach(d=>{if([...d.querySelectorAll('input:not([data-k=venueId])')].some(i=>i.value!=''&&i.value!='0'))d.open=true});
   $('#host').textContent=c.display.hostName;
-  const {pin:chosen,pinSet}=c.display;$('#pin').value=chosen??'';
-  $('#pinnote').textContent=(chosen?'Press Save to use it':chosen===''?'Press Save to remove it':pinSet?'There is one. Type another to change it':'Without one, anyone on this WiFi can change the settings')+'. The touch menu never asks for it';
-  $('#nopin').hidden=!pinSet||chosen==='';
+  $('#pin').value=c.display.pin??'';pinNote();
   // Screens this source can't show stay in the profile, unseen, for when the source is changed back.
   const box=$('#views'),on=p().views,can=SHOWS[p().source],shown=[...on.keys()].filter(k=>can[on[k]]);box.replaceChildren();
   const add=(v,text,...buttons)=>row(box,text,...buttons).firstChild.append(el('small',can[v]));
@@ -126,7 +129,7 @@ function draw(){
 all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=read(i);i.dataset.k=='source'?draw():labels()});
 all('[data-g]').forEach(i=>i.onchange=()=>c.display[i.dataset.g]=read(i));
 $('[data-g=timeZone]').append(...Object.entries(ZONES).map(([id,name])=>new Option(name,id)));
-$('#pin').onchange=e=>{const v=e.target.value.trim();v?c.display.pin=v:delete c.display.pin};
+$('#pin').onchange=e=>{const v=e.target.value.trim();v?c.display.pin=v:delete c.display.pin;pinNote()};
 $('#nopin').onclick=()=>{c.display.pin='';draw()};
 // The display looks things up on RC-Results for the page. It is asked again until it has the answer.
 async function answer(ask){for(let i=0;;i++){
@@ -134,13 +137,13 @@ async function answer(ask){for(let i=0;;i++){
   const a=await r.json();if(a.done)return a;
   if(i>60)throw Error('RC-Results is taking too long. Try again later');
   await new Promise(f=>setTimeout(f,700))}}
-let clubs=[],loading=false,tried=false,shown='';  // shown: what the Club box says when nobody is typing in it
+let clubs=[],loading=false,tried=false,shown='';  // shown: the Club box when nobody is typing in it
 const clubName=id=>clubs.find(o=>o.id==id)?.name;
 const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Shows the profile's club, dropping whatever was typed to look for another.
 function closeClubs(){
   const id=p().venueId;$('#clubs').replaceChildren();
-  $('#club').value=shown=clubName(id)??(id>0?'Club number '+id:'');
+  $('#club').placeholder='Type part of its name';$('#club').value=shown=clubName(id)??(id>0?'Club number '+id:'');
   if(clubs.length)$('#clubnote').textContent=id>0&&!clubName(id)?'That number is not in the list on RC-Results':'';
   if(p().source=='rc-results'&&!tried)loadClubs();
 }
@@ -155,7 +158,7 @@ async function loadClubs(){
 }
 function listClubs(){
   if(!clubs.length)return;
-  const words=$('#club').value==shown?[]:plain($('#club').value).split(/\s+/),found=clubs.filter(o=>words.every(w=>plain(o.name).includes(w)));
+  const words=plain($('#club').value).split(/\s+/),found=clubs.filter(o=>words.every(w=>plain(o.name).includes(w)));
   $('#clubnote').textContent=found.length?'Tap your club, then press Save':'No club with that name on RC-Results';
   $('#clubs').replaceChildren(...found.map(o=>el('button',o.name,()=>pickClub(o))));
 }
@@ -166,8 +169,10 @@ function pickClub(o){
   if(q.venueId!=o.id)q.meetingId=0;
   q.venueId=o.id;clearFound();draw();
 }
-$('#club').onfocus=()=>{$('#club').select();listClubs()};
-$('#club').onclick=()=>clubs.length||loadClubs();
+// Emptied, so that typing doesn't add to the name in it. Also on a click, as it can keep the focus after a choice.
+$('#club').onfocus=$('#club').onclick=()=>{const i=$('#club');
+  if(i.value&&i.value==shown){i.value='';i.placeholder=shown}
+  clubs.length?listClubs():loadClubs()};
 $('#club').oninput=()=>listClubs();
 $('#club').onkeydown=e=>{const b=$('#clubs').children;if(e.key=='Enter'&&b.length==1)b[0].click()};
 const leaveClubs=to=>{if($('#clubs').children.length||document.activeElement==$('#club'))$('#pick').contains(to)||closeClubs()};
@@ -206,10 +211,12 @@ $('#addnet').onclick=()=>{const s=$('#ssid').value;if(!s)return;c.networks=c.net
 $('#export').onclick=()=>{const a=el('a','');const copy=structuredClone(c);copy.networks.forEach(n=>delete n.password);delete copy.display.pin;delete copy.display.pinSet;
   a.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));a.download='rc-display.json';a.click()};
 $('#import').onclick=()=>$('#file').click();
-$('#file').onchange=async e=>{try{const n=complete(JSON.parse(await e.target.files[0].text()));
+$('#file').onchange=async e=>{try{const file=JSON.parse(await e.target.files[0].text()),n=complete(file),g=c.display;
   // A downloaded file has no WiFi passwords, so keep this display's networks and take only ones that can work.
   const extra=n.networks.filter(w=>w.password!==undefined);
-  delete n.display.pin;delete n.display.pinSet;if(c.display.pinSet)n.display.pinSet=true;  // this display's PIN stays
+  // The name and PIN are this display's own, and an older file has no time zone.
+  delete n.display.pin;delete n.display.pinSet;
+  Object.assign(n.display,{hostName:g.hostName},g.pin!==undefined&&{pin:g.pin},g.pinSet&&{pinSet:true},!file.display?.timeZone&&{timeZone:g.timeZone});
   n.networks=[...c.networks.filter(k=>!extra.some(w=>w.ssid==k.ssid)),...extra];c=n;clearFound();draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
 async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}
 let pin='';  // the one to change settings with

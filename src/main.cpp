@@ -46,7 +46,7 @@ static bool useConfig(const Config& c) {
   applyDisplaySettings();
   app.setConfig(config, millis());
   feed::setConfig(config);
-  if (renamed) {  // the router hears of it the next time the display joins the WiFi
+  if (renamed) {  // the router hears of it after a restart
     MDNS.end();
     announce();
   }

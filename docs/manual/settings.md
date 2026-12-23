@@ -101,7 +101,7 @@ With an RC-Results profile you can pick your name and numbers instead of typing 
 
 ### Backup
 
-**Download settings** saves a file without your WiFi passwords or the PIN. **Load settings** reads one, here or on another display. It replaces the profiles and display settings but keeps the WiFi networks and PIN already on that display. You can also [write or edit the file yourself](settings-file.md). Press **Save** to use it.
+**Download settings** saves a file without your WiFi passwords or the PIN. **Load settings** reads one, here or on another display. It replaces the profiles and display settings but keeps the WiFi networks, name and PIN already on that display. You can also [write or edit the file yourself](settings-file.md). Press **Save** to use it.
 
 ### The page
 
