@@ -514,7 +514,37 @@ static void welcome() {
   OK(d.screen() == live);
 }
 
+// Races kept from before a restart: nothing is counted, as there is no telling which have been run.
+static void savedRaces() {
+  Snapshot s;
+  s.savedAt.tm_mday = 23;
+  ComingRace now, next, later;
+  now.title = "Race 1";
+  next.title = "Race 2";
+  later.title = "Race 3";
+  now.round = next.round = later.round = "Round 1";
+  now.onTrack = now.mine = later.mine = true;
+  later.car = "4";
+  auto up = [&](std::vector<ComingRace> races) {
+    s.coming = std::make_shared<const std::vector<ComingRace>>(std::move(races));
+    return nextRace(s);
+  };
+  OK(up({now, next, later}).big == "Race 3  Round 1" && up({now, next, later}).small == "Your next when saved  Car 4");
+  OK(up({now, next}).big == "Race 1  Round 1" && up({now, next}).small == "On track when saved");
+  later.mine = false;
+  later.maybe = true;
+  OK(up({next, later}).small == "If you move up  Car 4");
+  later.otherTransponder = 1234567;
+  OK(up({next, later}).small == "Is this you? Transponder 1234567");
+  s.notComing = "Not in the races listed";
+  OK(up({next}).big == s.notComing);
+
+  Scheduler scheduler;
+  OK(makeMenu(Page::Settings, defaultConfig(), scheduler, "", "").title == "No WiFi");
+}
+
 int main() {
+  savedRaces();
   views();
   settings();
   screenSettings();

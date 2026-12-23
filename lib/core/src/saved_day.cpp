@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <string_view>
 #include <vector>
 
 // The text has a line for each part, and a race's columns are separated by tabs:
@@ -14,6 +15,7 @@
 // It isn't JSON because reading that takes several times its size in memory.
 static const char* const kFirstLine = "rc-display day 1";
 static constexpr size_t kMaxRaces = 80;
+static constexpr uint32_t kPreferSavedMs = 3 * 60000;
 
 static std::string column(std::string s) {
   for (char& c : s)
@@ -26,15 +28,14 @@ static std::string whose(const Profile& p, const std::string& racer, const std::
                 std::to_string(p.eventId) + " " + p.siteUrl + " " + p.rctcUrl + " " + racer + " / " + transponders);
 }
 
-static std::string racesText(const Snapshot& s) {
-  std::string t = column(s.event) + "\t" + column(s.notComing) + "\t" + (s.racerFound ? "1" : "0") + "\t" + column(s.listedAs) +
+static void addRaces(std::string& t, const Snapshot& s) {
+  t += column(s.event) + "\t" + column(s.notComing) + "\t" + (s.racerFound ? "1" : "0") + "\t" + column(s.listedAs) +
                   "\t" + std::to_string(s.coming->size()) + "\n";
   for (const ComingRace& r : *s.coming) {
     int marks = r.mine | r.maybe << 1 | r.namesake << 2 | r.driversKnown << 3 | r.onTrack << 4;
     t += std::to_string(marks) + "\t" + std::to_string(r.otherTransponder) + "\t" + column(r.car) + "\t" + column(r.title) +
          "\t" + column(r.className) + "\t" + column(r.round) + "\n";
   }
-  return t;
 }
 
 // Takes the line at `from` and moves past it. False at the end of the text.
@@ -99,33 +100,38 @@ static bool parse(const std::string& text, std::string& forWhom, Snapshot& out) 
   return true;
 }
 
-bool SavedDay::isAnotherDay() const {
+bool SavedDay::isAnotherDay() {
   tm now;
-  return out_.localTime(now) && (now.tm_year != saved_.savedAt.tm_year || now.tm_yday != saved_.savedAt.tm_yday);
+  if (storedDay_ < 0 || !out_.localTime(now) || (now.tm_year == storedYear_ && now.tm_yday == storedDay_)) return false;
+  if (storage_.write("")) storedDay_ = -1;
+  written_ = 0;
+  keptAt_ = 0;
+  return true;
 }
 
 bool SavedDay::load(const Profile& p, const DisplayOptions& d) {
   saved_ = Snapshot();
-  written_.clear();
-  keptAt_ = 0;
+  storedDay_ = -1;
+  written_ = 0;
+  keptAt_ = liveAt_ = 0;
   Snapshot s;
-  if (!parse(storage_.read(), whose_, s) || whose_ != whose(p, d.racer, d.transponders)) return false;
+  if (!parse(storage_.read(), whose_, s)) return false;
+  storedYear_ = s.savedAt.tm_year;
+  storedDay_ = s.savedAt.tm_yday;
+  if (isAnotherDay() || whose_ != whose(p, d.racer, d.transponders)) return false;
   saved_ = std::move(s);
-  if (!isAnotherDay()) return true;
-  saved_ = Snapshot();
-  storage_.write("");
-  return false;
+  return true;
 }
 
 Snapshot SavedDay::shown(const Follower& f) {
   if (!saved_.coming) return f.data;
-  if (f.listsRead || whose_ != whose(f.profile(), f.racer, f.transponders)) {
+  if (f.data.coming && !f.data.coming->empty() && liveAt_ == 0) liveAt_ = std::max<uint32_t>(out_.millis(), 1);
+  // A list that keeps failing doesn't hide the live races for ever.
+  bool longEnough = liveAt_ != 0 && out_.millis() - liveAt_ >= kPreferSavedMs;
+  if (isAnotherDay() || f.listsRead || longEnough || whose_ != whose(f.profile(), f.racer, f.transponders)) {
     saved_ = Snapshot();
-  } else if (isAnotherDay()) {
-    saved_ = Snapshot();
-    storage_.write("");
+    return f.data;
   }
-  if (!saved_.coming) return f.data;
   Snapshot s = f.data;
   if (s.event.empty()) s.event = saved_.event;
   s.coming = saved_.coming;
@@ -137,19 +143,29 @@ Snapshot SavedDay::shown(const Follower& f) {
 }
 
 void SavedDay::keep(const Follower& f) {
+  isAnotherDay();
   tm t;
   if (!f.listsRead || !f.data.coming || !out_.localTime(t)) return;
   if (keptAt_ != 0 && out_.millis() - keptAt_ < 60000) return;
   keptAt_ = std::max<uint32_t>(out_.millis(), 1);
-  const std::string who = whose(f.profile(), f.racer, f.transponders);
-  // Once the last race is over there is nothing to show.
-  std::string text = f.data.coming->empty() ? "" : racesText(f.data);
-  const std::string is = text.empty() ? "none" : std::to_string(std::hash<std::string>()(who + "\n" + text));
-  if (is == written_) return;
-  if (!text.empty()) {
-    char at[64];
-    snprintf(at, sizeof at, "%d %d %d %d %d %d %d\n", t.tm_year, t.tm_yday, t.tm_mon, t.tm_mday, t.tm_wday, t.tm_hour, t.tm_min);
-    text.insert(0, std::string(kFirstLine) + "\n" + who + "\n" + at);
+  if (f.data.coming->empty()) {  // the last race is over
+    if (storedDay_ >= 0 && storage_.write("")) storedDay_ = -1;
+    written_ = 0;
+    return;
   }
-  if (storage_.write(text)) written_ = is;
+  // Built in one piece, as memory is short.
+  std::string text;
+  text.reserve(400 + 70 * f.data.coming->size());
+  char at[64];
+  snprintf(at, sizeof at, "%d %d %d %d %d %d %d\n", t.tm_year, t.tm_yday, t.tm_mon, t.tm_mday, t.tm_wday, t.tm_hour, t.tm_min);
+  const std::string who = whose(f.profile(), f.racer, f.transponders);
+  text.append(kFirstLine).append("\n").append(who).append("\n").append(at);
+  const size_t from = text.size();
+  addRaces(text, f.data);
+  const std::hash<std::string_view> hash;
+  const size_t is = (hash(std::string_view(text).substr(from)) * 31 + hash(who)) | 1;
+  if (is == written_ || !storage_.write(text)) return;
+  written_ = is;
+  storedYear_ = t.tm_year;
+  storedDay_ = t.tm_yday;
 }

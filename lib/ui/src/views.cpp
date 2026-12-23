@@ -525,7 +525,7 @@ NextRace nextRace(const Snapshot& s) {
                              : "";
     // There is no telling how many of them have been run since.
     if (s.isSaved()) {
-      const std::string about = r.maybe ? "If you move up" : r.onTrack ? "On track when saved" : "Next when saved";
+      const std::string about = r.maybe ? "If you move up" : r.onTrack ? "On track when saved" : "Your next when saved";
       NextRace n{r.title + "  " + r.round, check.empty() ? about + (r.car.empty() ? "" : "  Car " + r.car) +
                                                                (r.className.empty() ? "" : "  " + r.className)
                                                          : check, kText, ""};

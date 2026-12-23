@@ -7,6 +7,7 @@
 #include <sys/time.h>
 
 #include <algorithm>
+#include <memory>
 #include <mutex>
 #include <utility>
 
@@ -109,7 +110,13 @@ bool localTime(tm& now) { return getLocalTime(&now, 0); }
 
 Fetcher* fetcher;
 Outside outside;
-const SavedDay::Storage storage{store::loadDay, store::saveDay};
+const SavedDay::Storage storage{store::loadDay, [](const std::string& text) {
+                                  bool ok = store::saveDay(text);
+                                  // For checking on the board, as for the searches below.
+                                  Serial.printf("Races saved: %u bytes, %s. Memory: %u bytes free, %u at the lowest\n", (unsigned)text.size(),
+                                                ok ? "done" : "FAILED", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+                                  return ok;
+                                }};
 SavedDay* savedDay;
 
 // One request of the search the settings page has asked for, if any.
@@ -153,6 +160,8 @@ void run(void*) {
   Follower* follower = nullptr;
   uint32_t seen = 0, waitFrom = 0, wait = 0;
   bool joined = false;
+  std::unique_ptr<WiFiMulti> multi;
+  std::string multiFor;
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(50));
     Config c;
@@ -187,13 +196,20 @@ void run(void*) {
         shared = std::move(data);
         status = joined ? "WiFi lost, reconnecting" : "No WiFi yet. To set it up, tap for Settings";
       }
-      WiFiMulti multi;
-      for (auto& n : c.networks) multi.addAP(n.ssid.c_str(), n.password.c_str());
-      multi.run(10000);
+      // The same one from try to try, as it remembers which networks failed and goes on to the others.
+      std::string networks;
+      for (auto& n : c.networks) networks += n.ssid + "\n" + n.password + "\n";
+      if (!multi || networks != multiFor) {
+        multi = std::make_unique<WiFiMulti>();
+        for (auto& n : c.networks) multi->addAP(n.ssid.c_str(), n.password.c_str());
+        multiFor = networks;
+      }
+      multi->run(10000);
       wait = 0;
       continue;
     }
     joined = true;
+    multi.reset();
     clubsStep();
     searchStep();
     if (millis() - waitFrom < wait) continue;

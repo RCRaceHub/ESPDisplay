@@ -29,7 +29,7 @@ class Follower {
 
   Follower(const Profile& p, const Outside& out) : p_(p), out_(out) {}
 
-  uint32_t step() { return p_.source == Source::Rctc ? stepRctc() : stepRcResults(); }
+  uint32_t step();
 
   Snapshot data;
   Views need;          // the views to read data for, besides the race itself
@@ -85,13 +85,16 @@ class Follower {
   struct RaceList {
     long id = 0;
     uint32_t readAt = 0;
-    bool failed = false;  // to load, and there is no older copy
+    bool failed = false;  // to load in full, and there is no older copy
     std::vector<Heat> races;
   } lists_[3];
   bool driversRead_ = false;  // RCTC: the next race's have been asked for and answered
   bool driversOpen_ = false;  // RCTC: some of the next race's are still to move up
   std::vector<rctc::ListedRace> listed_;  // RCTC's
   uint32_t listedAt_ = 0;
+  bool listedRead_ = false;
+  int listedFailures_ = 0;  // for this event, until it has been read
+  std::string markedFor_;   // whose races `data.coming` marks
   long listedOf_ = 0;    // the event
   long listedNext_ = 0;  // the next race when it was read
   rcresults::Place place_;

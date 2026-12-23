@@ -1288,6 +1288,7 @@ static void savedDay() {
   OK(!day.load(club, me));
   // The last race over, there is nothing to keep.
   stored = first;
+  OK(day.load(club, me));
   site.pages["LiveRace?meetingId=22334"] = fixture("live-finished.html");
   f.step();
   OK(f.data.coming->empty());
@@ -1307,7 +1308,142 @@ static void savedDay() {
   site.pages["/boards/ticker"] = fixture("ticker.json");
   site.now += 5000;
   r.step();
+  OK(!r.listsRead);  // the list of races is switched off, or just didn't answer
+  for (int i = 0; i < 2; i++) {
+    site.now += 10000;
+    r.step();
+  }
   OK(r.listsRead);
+  // With the list, then a restart where it fails: the saved ones stay, also when there is no next race for a moment.
+  site.pages["/api/v1/public/events/7/races"] = fixture("event-races.json");
+  Follower all(p, site.outside);
+  all.need.set((size_t)View::MyRaces);
+  all.step();
+  OK(all.listsRead);
+  DisplayOptions nobody;
+  SavedDay board(storage, site.outside);
+  board.keep(all);
+  const std::string five = stored, listed = shown(all.data);
+  site.pages.erase("/api/v1/public/events/7/races");
+  for (const std::string& now : {fixture("now-next.json"), std::string("{\"eventId\":7,\"eventName\":\"Club\"}")}) {
+    site.pages["/boards/now-next"] = now;
+    OK(board.load(p, nobody));
+    Follower again(p, site.outside);
+    again.need.set((size_t)View::MyRaces);
+    again.step();
+    board.keep(again);
+    OK(stored == five && board.shown(again).isSaved());
+    EQ(shown(board.shown(again)), listed);
+  }
+}
+
+// Marks made for one racer are never saved as another's, and a list that can't be read isn't taken for an empty one.
+static void savedDayMixUps() {
+  FakeSite site;
+  std::string stored;
+  bool works = true;
+  int writes = 0;
+  const SavedDay::Storage storage{[&] { return stored; },
+                                  [&](const std::string& t) {
+                                    writes++;
+                                    if (works) stored = t;
+                                    return works;
+                                  }};
+  site.pages["venueId=1057"] = fixture("venue.html");
+  site.pages["LiveRace?meetingId=22334"] = changed(changed(fixture("live-racing.html"), "Round 3 (of 4) - Finals", "Round 1 (of 2) - Qualifying"),
+                                                   "Race 5 (of 6)", "Race 2 (of 3)");
+  site.pages["MeetingSummary?meetingId=22334"] = fixture("meeting.html");
+  site.pages["raceId=465402"] = fixture("race.html");
+  site.pages["listingId=128541"] = fixture("heat-list.html");
+  site.pages["listingId=128620"] = fixture("final-list.html");
+  const auto pages = site.pages;
+  const Profile club = clubProfile();
+  DisplayOptions gus, alex;
+  gus.racer = "Gus Example";
+  alex.racer = "Alex Example";
+
+  // Looked at once from the menu, and then the name is changed.
+  SavedDay day(storage, site.outside);
+  Follower f(club, site.outside);
+  f.racer = gus.racer;
+  f.need.set((size_t)View::MyRaces);
+  f.step();
+  works = false;
+  day.keep(f);
+  OK(stored.empty() && writes == 1);
+  works = true;
+  site.now += 60000;
+  f.step();
+  day.keep(f);  // what couldn't be written is tried again
+  OK(!stored.empty());
+  const std::string good = stored;
+  f.need.reset();
+  f.racer = alex.racer;
+  site.now += 60000;
+  f.step();
+  day.keep(f);
+  EQ(stored, good);
+  // The same with the site down while it is needed.
+  f.need.set((size_t)View::MyRaces);
+  f.step();
+  f.racer = gus.racer;
+  site.pages.clear();
+  site.now += 60000;
+  f.step();
+  OK(f.data.coming && (*f.data.coming)[3].mine && !(*f.data.coming)[2].mine);  // marked again, from the lists it has
+  day.keep(f);
+  EQ(stored, good);
+
+  // An answer that isn't the list, or half of it.
+  const std::string heats = fixture("heat-list.html");
+  for (const std::string& bad : {std::string("<html>Server busy</html>"), heats.substr(0, heats.size() / 2)}) {
+    site.pages = pages;
+    site.pages["listingId=128541"] = bad;
+    OK(day.load(club, gus));
+    Follower g(club, site.outside);
+    g.racer = gus.racer;
+    g.need.set((size_t)View::MyRaces);
+    g.step();
+    day.keep(g);
+    OK(!g.listsRead && stored == good && day.shown(g).isSaved());
+    // It doesn't hide the live races for ever.
+    site.now += 2 * 60000;
+    g.step();
+    OK(day.shown(g).isSaved());
+    site.now += 60000;
+    g.step();
+    OK(!day.shown(g).isSaved());
+    EQ(stored, good);
+  }
+
+  // The time comes only after loading, and there is no meeting today.
+  site.pages = pages;
+  site.timeKnown = false;
+  OK(day.load(club, gus));
+  site.timeKnown = true;
+  site.setDay(20, 11, 353);
+  Follower none(club, site.outside);
+  none.racer = gus.racer;
+  none.need.set((size_t)View::MyRaces);
+  none.step();
+  EQ(none.status, "No meeting on RC-Results today");
+  OK(!day.shown(none).coming && stored.empty());
+
+  // Left on overnight at a meeting chosen by number: the same list is saved again with the new date.
+  Profile fixed;
+  fixed.meetingId = 22334;
+  site.setDay(13, 11, 346);
+  Follower two(fixed, site.outside);
+  two.racer = gus.racer;
+  two.need.set((size_t)View::MyRaces);
+  two.step();
+  day.keep(two);
+  OK(!stored.empty());
+  site.setDay(14, 11, 347);
+  site.now += 60000;
+  two.step();
+  day.keep(two);
+  OK(day.load(fixed, gus) && day.shown(two).coming);
 }
 
 static void myRacesRctc() {
@@ -1389,6 +1525,7 @@ int main() {
   myRacesSharedName();
   myRacesRctc();
   savedDay();
+  savedDayMixUps();
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
 }

@@ -20,16 +20,18 @@ class SavedDay {
   bool load(const Profile& p, const DisplayOptions& d);
   // The follower's data, with the kept races for as long as it hasn't read the lists itself.
   Snapshot shown(const Follower& f);
-  // Call after each step of the follower. Writes at most once a minute and only what is new, to spare the flash.
+  // Call after each step of the follower. Removes another day's, and writes at most once a minute and only what is new, to spare the flash.
   void keep(const Follower& f);
 
  private:
-  bool isAnotherDay() const;
+  bool isAnotherDay();  // once the date is known; what is stored is then removed
 
   const Storage storage_;
   const Outside& out_;
   Snapshot saved_;    // `coming` is null when there is nothing to show
   std::string whose_;  // the profile and racer it was read for
-  std::string written_;
+  int storedYear_ = 0, storedDay_ = -1;  // when what is in storage was written, -1 for nothing there
+  size_t written_ = 0;   // a hash of it, 0 = not written since the start
   uint32_t keptAt_ = 0;
+  uint32_t liveAt_ = 0;  // when the follower first had races, though not all it should
 };
