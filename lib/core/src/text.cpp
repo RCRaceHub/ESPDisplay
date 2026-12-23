@@ -182,9 +182,16 @@ static std::vector<std::string> words(const std::string& s) {
   return out;
 }
 
-bool sameName(const std::string& listed, const std::string& wanted) {
-  const auto have = words(listed), want = words(wanted);
-  return !want.empty() && std::all_of(want.begin(), want.end(), [&](const std::string& w) {
-    return std::find(have.begin(), have.end(), w) != have.end();
+bool sameName(const std::string& a, const std::string& b) {
+  auto x = words(a), y = words(b);
+  std::sort(x.begin(), x.end());
+  std::sort(y.begin(), y.end());
+  return !x.empty() && x == y;
+}
+
+bool sharesWord(const std::string& a, const std::string& b) {
+  const auto x = words(a), y = words(b);
+  return std::any_of(x.begin(), x.end(), [&](const std::string& w) {
+    return w.size() > 1 && std::find(y.begin(), y.end(), w) != y.end();
   });
 }

@@ -32,6 +32,7 @@ struct Frame {
 struct NextRace {
   std::string big, small;
   uint32_t colour;
+  std::string check;  // why it might be somebody else's, empty for no doubt
 };
 NextRace nextRace(const Snapshot& s);
 

@@ -17,12 +17,14 @@ When you race next, for the name in the [settings](settings.md#the-whole-display
 - **RC-Results:** it reads the club's heat list and final list. The finals appear once the club has published them, and later rounds of them once the finals are under way. During practice it lists only the first round of qualifying.
 - **Moving up:** while a place in the final above is still to be won from yours, that race is in darker blue and the top says "if you move up". RC-Results doesn't say who won it, so you need to know yourself. RCTC says "Next drivers not final" instead.
 - **RCTC:** it only gives out the drivers of this race and the next, so it can't count the races before yours. The list goes past the next race only if the club has switched on [RCTC's public data API](https://github.com/RCRaceHub/RCTimingControl/blob/main/docs/api.md#public-data-api).
-- If it can't find your name in any list, it asks you to check the spelling. If somebody has exactly your name, nobody with a longer one is taken for you.
+- **Never somebody else's race:** it goes by your whole name, so "Smith" or "Alex" on its own finds nobody. Capitals and the order of the names don't matter.
+- **Your transponders:** with your numbers in the [settings](settings.md#find-your-transponders), it warns you when the lists have your name with another number: that may be another driver of the same name, or the club may have the wrong number for you. It never goes by a number alone, as drivers lend each other transponders. RCTC doesn't give the numbers out, so with it there is only your name.
+- If it can't find your name in any list, it asks you to check it, or says whose name your transponder is listed for.
 - It counts races, not minutes, and the order can change on the day. Listen for the call too.
 
-| A place still to be won |
-|---|
-| ![Next, if you move up](../images/my-races-moving-up.png) |
+| A place still to be won | Your name with another transponder | Your transponder with another name |
+|---|---|---|
+| ![Next, if you move up](../images/my-races-moving-up.png) | ![Is this you?](../images/my-races-other-transponder.png) | ![Listed for somebody else](../images/my-races-other-name.png) |
 
 | RCTC | RCTC with its public data API on |
 |---|---|

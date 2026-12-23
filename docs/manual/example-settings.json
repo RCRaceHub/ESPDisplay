@@ -2,6 +2,7 @@
   "version": 2,
   "display": {
     "racer": "Alex Example",
+    "transponders": "1234567, 7654321",
     "brightness": 80,
     "upsideDown": false,
     "invertColours": false,

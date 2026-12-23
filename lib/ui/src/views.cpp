@@ -378,7 +378,8 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
   } else {
     const NextRace up = nextRace(s);
     int name = c.text(f.racer, right, y + c.px(12), 10, kDim, middle_right, c.w / 2);
-    c.text("YOUR NEXT RACE", left, y + c.px(12), 10, kBlue, middle_left, right - left - name - c.px(8));
+    c.text(up.check.empty() ? "YOUR NEXT RACE" : up.check, left, y + c.px(12), 10, up.check.empty() ? kBlue : kAmber,
+           middle_left, right - left - name - c.px(8));
     c.text(up.big, left, y + c.px(34), c.fit(up.big, 20, right - left), up.colour);
     c.text(up.small, left, y + c.px(57), 11, kDim, middle_left, right - left);
     y += c.px(69);
@@ -495,7 +496,7 @@ int menuRowHeight(int h, const Menu& m) {
 }  // namespace
 
 NextRace nextRace(const Snapshot& s) {
-  if (!s.coming) return {"", "", kDim};
+  if (!s.coming) return {"", "", kDim, ""};
   int before = 0;
   for (const ComingRace& r : *s.coming) {
     if (!r.mine && (!r.maybe || r.onTrack)) {  // who moved up is driving, not reading this
@@ -504,13 +505,18 @@ NextRace nextRace(const Snapshot& s) {
     }
     std::string where = r.title + "  " + r.round + (r.car.empty() ? "" : "  Car " + r.car) +
                         (r.className.empty() ? "" : "  " + r.className);
+    const std::string check =
+        r.otherTransponder ? "Is this you? Transponder " + std::to_string(r.otherTransponder) : "";
     const std::string wait = before == 1 ? "1 race" : std::to_string(before) + " races";
-    if (r.maybe) return {before == 0 ? "Next, if you move up" : wait + ", if you move up", where, before == 0 ? kAmber : kText};
-    if (r.onTrack) return {"You're racing now", where, kGreen};
-    if (before > 0) return {wait + " before you", where, kText};
-    return {s.phase == Phase::Grid ? "On the grid now" : "You're next", where, kAmber};
+    if (r.maybe) return {before == 0 ? "Next, if you move up" : wait + ", if you move up", where, before == 0 ? kAmber : kText, check};
+    if (r.onTrack) return {"You're racing now", where, kGreen, check};
+    if (before > 0) return {wait + " before you", where, kText, check};
+    return {s.phase == Phase::Grid ? "On the grid now" : "You're next", where, kAmber, check};
   }
-  return {s.notComing, s.racerFound ? "" : "Is your name spelled as in the race lists?", kDim};
+  std::string help = s.racerFound            ? ""
+                     : !s.listedAs.empty() ? "Your transponder is listed for " + s.listedAs
+                                           : "Is your full name as in the race lists?";
+  return {s.notComing, help, kDim, ""};
 }
 
 void Frame::setTime(const tm& t, const DisplayOptions& d) {

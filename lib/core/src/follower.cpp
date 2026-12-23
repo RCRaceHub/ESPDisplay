@@ -1,6 +1,8 @@
 #include "follower.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cstdlib>
 
 #include "rcresults.h"
 #include "text.h"
@@ -14,17 +16,39 @@ bool Follower::due(uint32_t& last, uint32_t every) {
   return true;
 }
 
-template <class Drivers>
-static bool isExact(const Drivers& drivers, const std::string& name) {
-  return std::any_of(drivers.begin(), drivers.end(),
-                     [&](const auto& d) { return sameName(d.name, name) && sameName(name, d.name); });
+// Whether the number is one of those in the settings, such as "1234567, 7654321".
+static bool isOneOf(uint32_t transponder, const std::string& numbers) {
+  for (const char* p = numbers.c_str(); *p;) {
+    char* end = nullptr;
+    if (!isdigit((unsigned char)*p)) p++;
+    else if (strtoul(p, &end, 10) == transponder && transponder != 0) return true;
+    else p = end;
+  }
+  return false;
 }
 
+// By the whole name, as part of one could be somebody else's. Not by transponder alone, as drivers lend them and club
+// lists have the same one under several names. It only chooses between two drivers of the same name.
 const Follower::Driver* Follower::find(const std::vector<Driver>& drivers) const {
   const std::string name = toAscii(racer);
-  for (const Driver& d : drivers)
-    if (sameName(d.name, name) && (!exact_ || sameName(name, d.name))) return &d;
-  return nullptr;
+  const Driver* found = nullptr;
+  for (const Driver& d : drivers) {
+    if (!sameName(d.name, name)) continue;
+    if (isOneOf(d.transponder, transponders)) return &d;
+    if (!found) found = &d;
+  }
+  return found;
+}
+
+void Follower::mark(ComingRace& race, const std::vector<Driver>& drivers) const {
+  race.driversKnown |= !drivers.empty();
+  const Driver* d = find(drivers);
+  if (!d) return;
+  race.mine = true;
+  race.car = d->car;
+  if (d->transponder == 0) return;  // the live page doesn't have them, so what the list said stays
+  bool given = transponders.find_first_of("123456789") != std::string::npos;
+  race.otherTransponder = given && !isOneOf(d->transponder, transponders) ? d->transponder : 0;
 }
 
 // One failed request is common on track WiFi, so only a run of them is worth showing.
@@ -91,14 +115,9 @@ void Follower::listRctcRaces() {
   std::vector<Driver> now, next;
   for (const Row& r : data.live) now.push_back({r.car, r.name});
   for (const Row& r : data.drivers) next.push_back({r.car, r.name});
-  exact_ = isExact(now, toAscii(racer)) || isExact(next, toAscii(racer));
   auto add = [&](const RaceLabel& label, const std::vector<Driver>& drivers) {
     ComingRace r = rctc::comingRace(label);
-    r.driversKnown = !drivers.empty();
-    if (const Driver* d = find(drivers)) {
-      r.mine = true;
-      r.car = d->car;
-    }
+    mark(r, drivers);
     coming.push_back(std::move(r));
   };
   if (data.phase == Phase::Racing || data.phase == Phase::Stopped) {
@@ -189,7 +208,7 @@ const std::vector<Follower::Heat>& Follower::racesIn(const std::string& part, co
       list.races.clear();
       for (Table& t : tables) {
         Heat h{t.race, std::move(t.name), {}};
-        for (Row& r : t.rows) h.drivers.push_back({std::move(r.car), std::move(r.name)});
+        for (Row& r : t.rows) h.drivers.push_back({std::move(r.car), std::move(r.name), r.transponder});
         list.races.push_back(std::move(h));
       }
     }
@@ -250,45 +269,40 @@ void Follower::listRaces(const std::string& site) {
   rcresults::Place next;
   data.coming.reset();
   data.racerFound = false;
+  data.listedAs.clear();
   if (!nextPlace(next, site)) return;
   for (int i = 0; i < partIndex(place_.part); i++) lists_[i] = RaceList();  // over, and memory is short
   std::vector<ComingRace> coming;
   std::vector<Driver> live;
   for (const Row& r : data.live) live.push_back({r.car, r.name});
-  const std::string wanted = toAscii(racer);
-  // The lists that can come up are read first, to know if somebody has just the racer's name.
-  exact_ = isExact(live, wanted);
+  // The lists that can come up are read first, to know if the racer is in any.
   for (int i = partIndex(place_.part); i >= 0 && i < 3; i++) {
     static const char* const kParts[] = {"Practice", "Qualifying", "Finals"};
-    for (const Heat& h : racesIn(kParts[i], site)) exact_ |= isExact(h.drivers, wanted);
+    for (const Heat& h : racesIn(kParts[i], site)) {
+      data.racerFound |= find(h.drivers) != nullptr;
+      for (const Driver& d : h.drivers)
+        if (isOneOf(d.transponder, transponders)) data.listedAs = d.name;
+    }
   }
-  for (const RaceList& l : lists_)
-    for (const Heat& h : l.races) data.racerFound |= find(h.drivers) != nullptr;
+  if (data.racerFound) data.listedAs.clear();
 
   auto add = [&](const rcresults::Place& at, bool onTrack) {
     ComingRace r;
     r.title = "Race " + std::to_string(at.race);
     r.round = (at.part == "Qualifying" ? "Round " : at.part + " ") + std::to_string(at.round);
     r.onTrack = onTrack;
-    auto mark = [&](const std::vector<Driver>& drivers) {
-      r.driversKnown |= !drivers.empty();
-      if (const Driver* d = find(drivers)) {
-        r.mine = true;
-        r.car = d->car;
-      }
-    };
     const std::vector<Heat>& all = racesIn(at.part, site);
     for (const Heat& h : all) {
       if (h.race != at.race) continue;
       r.className = h.name;
-      mark(h.drivers);
+      mark(r, h.drivers);
       r.maybe = !r.mine && canMoveUpTo(h, all);
     }
     if (at.part == place_.part && at.round == place_.round && at.race == place_.race) {
       // The live page has late changes, such as who moved up from the final below.
       if (!data.current.className.empty()) r.className = data.current.className;
       if (!live.empty() && (onTrack || !anyLaps(data.live))) {
-        mark(live);
+        mark(r, live);
         r.maybe &= !r.mine && hasOpenPlace(live);
       }
     }

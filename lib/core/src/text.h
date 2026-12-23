@@ -19,8 +19,10 @@ class Packed {
  private:
   bool inClass_ = false;
 };
-// Whether every word of `wanted` is in `listed`, in any order: "Dave Smith" is "SMITH, Dave". Both ASCII.
-bool sameName(const std::string& listed, const std::string& wanted);
+// Whether both have the same words, in any order: "Dave Smith" is "SMITH, Dave" but not "Dave Smith Jnr". Both ASCII.
+bool sameName(const std::string& a, const std::string& b);
+// Whether they have a word in common, other than an initial: "J Smith" and "Dave Smith".
+bool sharesWord(const std::string& a, const std::string& b);
 // "10.89" -> 10890, "0.00" or rubbish -> 0
 long secondsToMs(const std::string& s);
 std::string formatLap(long ms);    // 18.52, 1:02.40

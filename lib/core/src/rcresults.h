@@ -18,6 +18,9 @@ std::string listingPath(long listingId);
 // False when the page isn't a venue page.
 bool findMeeting(const std::string& html, int day, int month, int year, long& meetingId);
 
+// The venue's meetings in the order of the page, which has the newest first.
+std::vector<long> newestMeetings(const std::string& html, size_t most);
+
 // Where the race on the live page comes in the meeting; 0 = not known.
 struct Place {
   std::string part;  // "Practice", "Qualifying" or "Finals"

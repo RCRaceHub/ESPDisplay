@@ -3,6 +3,7 @@
 ```
 lib/core          reading RC-Results and RCTC, settings, choosing the screen; no hardware
   follower        what to fetch and when, for one profile
+  driver_search   finds a racer and their transponders, for the settings page
   rcresults, rctc turn pages and JSON into a Snapshot (model.h)
 lib/ui            drawing (views), the menu's choices (menu) and touch (app), scaled to any screen size
 src               the device: panel, WiFi, fetching, storage, settings page, weather sensor

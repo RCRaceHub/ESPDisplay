@@ -3,6 +3,9 @@
 import time
 from html import escape
 
+from race_day import RACES_IN_ROUND, TRANSPONDERS
+
+
 VENUE, MEETING = 1, 2
 HEAT_LIST, QUALIFYING, FINAL_LIST = 1, 2, 3
 
@@ -44,7 +47,6 @@ def venue(day):
 
 
 def live(day):
-    from race_day import RACES_IN_ROUND
     r, seconds = day.race, int(day.countdown() if day.stage != "RACING" else day.elapsed())
     colour = "Green" if day.stage == "RACING" else "Black"
     if day.stage == "COUNTDOWN" and seconds <= 30:
@@ -85,8 +87,15 @@ def listing(day, listing_id):
                                  [(pos, x["name"], f'{x["laps"]} / {x["total"]:.2f}', pos - 1)
                                   for pos, x in enumerate(r.order(r.length), 1)]) for r in day.qualified()])
     return _listing(title, [(f"Race {r.number} - {r.class_name}" + (f" {r.final} Final" if r.final else ""),
-                             ["Car", "Name", "Transponder"], [(car, name, 0) for car, name, _ in r.cars])
+                             ["Car", "Name", "Transponder"], [(car, name, TRANSPONDERS[name]) for car, name, _ in r.cars])
                             for r in day.programme(listing_id == FINAL_LIST)])
+
+
+def drivers(name):
+    """What the display answers when its settings page looks for a racer (lib/core/src/driver_search.cpp)."""
+    asked = {w for w in name.lower().split() if len(w) > 1}
+    found = [{"name": n, "transponder": t, "class": "2wd Buggy"} for n, t in TRANSPONDERS.items() if asked & set(n.lower().split())]
+    return {"done": True, "problem": "", "drivers": found}
 
 
 def meeting(day):

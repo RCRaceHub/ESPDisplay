@@ -71,6 +71,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send((ROOT / "src/page.h").read_text("utf-8").split('R"html(')[1].split(')html"')[0])
             if self.settings and url.path == "/api/config":
                 return self.send(self.shown_settings())
+            if self.settings and url.path == "/api/drivers":
+                return self.send(rc_results.drivers(query.get("name", "")))
             if day.offline():
                 self.close_connection = True
                 return self.connection.shutdown(socket.SHUT_RDWR)

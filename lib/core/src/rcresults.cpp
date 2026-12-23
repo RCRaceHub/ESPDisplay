@@ -47,6 +47,17 @@ bool findMeeting(const std::string& html, int day, int month, int year, long& me
   return true;
 }
 
+std::vector<long> newestMeetings(const std::string& html, size_t most) {
+  const std::string link = "MeetingSummary?meetingId=";
+  std::vector<long> ids;
+  for (size_t at = 0; ids.size() < most && (at = html.find(link, at)) != std::string::npos;) {
+    at += link.size();
+    long id = atol(html.c_str() + at);
+    if (id > 0 && std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(id);
+  }
+  return ids;
+}
+
 // Columns are found by heading, so an added or moved column doesn't shift the others.
 // Reads the page in place, as a copy of a long table might not fit in the display's memory.
 static bool parseTable(const std::string& html, size_t from, size_t limit, bool timed, std::vector<Row>& rows) {
@@ -54,7 +65,7 @@ static bool parseTable(const std::string& html, size_t from, size_t limit, bool 
   if (!between(html, "<thead", "</thead>", from, head)) return false;
   size_t end = html.find("</tbody>", from);
   if (end >= limit) return false;  // npos too
-  int pos = -1, car = -1, driver = -1, points = -1, col = 0;
+  int pos = -1, car = -1, driver = -1, points = -1, transponder = -1, col = 0;
   std::vector<int> times;  // a best run goes under "Best" too, as laps / time
   for (size_t at = 0; between(head, "<th", "</th>", at, cell); col++) {
     std::string name = htmlText("<" + cell);
@@ -62,6 +73,7 @@ static bool parseTable(const std::string& html, size_t from, size_t limit, bool 
     else if (name == "Car") car = col;
     else if (name == "Driver" || name == "Name") driver = col;
     else if (name == "Points") points = col;
+    else if (name == "Transponder") transponder = col;
     else if (name == "Result" || name == "Best") times.push_back(col);
   }
   if (driver < 0 || (timed && times.empty())) return false;
@@ -75,6 +87,7 @@ static bool parseTable(const std::string& html, size_t from, size_t limit, bool 
       if (col == pos) r.pos = atoi(text.c_str());
       else if (col == car) r.car = text;
       else if (col == driver) r.name = text;
+      else if (col == transponder) r.transponder = strtoul(text.c_str(), nullptr, 10);
       else if (col == points && !text.empty()) r.points = atoi(text.c_str());
       else if (std::find(times.begin(), times.end(), col) != times.end()) {
         size_t slash = text.find('/');

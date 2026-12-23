@@ -43,7 +43,7 @@ class SettingsPageTest(unittest.TestCase):
         self.file = Path(folder.name) / "settings.json"
         self.file.write_text(json.dumps({
             "version": 2, "active": 0,
-            "display": {"racer": "", "brightness": 80, "upsideDown": False, "invertColours": False, "analogueClock": False,
+            "display": {"racer": "", "transponders": "", "brightness": 80, "upsideDown": False, "invertColours": False, "analogueClock": False,
                         "twelveHour": False},
             "networks": [{"ssid": "Track", "password": "secret"}],
             "profiles": [profile(), profile(name="<b>RCTC</b>", source="rctc", rctcUrl="http://10.0.0.2:8080")]}))
@@ -115,7 +115,57 @@ class SettingsPageTest(unittest.TestCase):
 
     def test_your_name(self):
         self.page.get_by_label("Your name").fill("Zoë O'Mock")
-        self.assertEqual(self.save()["display"]["racer"], "Zoë O'Mock")
+        self.page.get_by_label("Your transponder numbers").fill("1234567, 7654321")
+        saved = self.save()["display"]
+        self.assertEqual((saved["racer"], saved["transponders"]), ("Zoë O'Mock", "1234567, 7654321"))
+
+    def test_finds_transponders_in_the_heat_lists(self):
+        name, numbers = self.page.get_by_label("Your name"), self.page.get_by_label("Your transponder numbers")
+        found = self.page.locator("#found")
+        answer = {"done": True, "problem": "", "drivers": [
+            {"name": "Alex Example", "transponder": 1234567, "class": "2wd <b>Buggy</b>"},
+            {"name": "Alex Example", "transponder": 7654321, "class": "4wd Buggy"},
+            {"name": "Sam Example", "transponder": 1111111, "class": "2wd Buggy"},
+            {"name": "Jo Example", "transponder": 0, "class": "Truck"}]}
+        asked = []
+
+        def reply(route):
+            asked.append(route.request.url)
+            route.fulfill(json=answer if len(asked) % 2 == 0 else {"done": False})
+        self.page.route("**/api/drivers?*", reply)
+        self.page.click("#find")
+        expect(found).to_have_text("Type your name first")
+        self.assertEqual(asked, [])
+        name.fill("example")
+        self.page.click("#find")
+        expect(found.get_by_role("checkbox")).to_have_count(4)
+        self.assertIn("name=example&venue=1057&meeting=0", asked[0])
+        self.assertEqual(len(asked), 2)  # the first answer said to ask again
+        # Both of their numbers.
+        found.get_by_label("1234567").click()
+        found.get_by_label("7654321").click()
+        expect(name).to_have_value("Alex Example")
+        expect(numbers).to_have_value("1234567, 7654321")
+        # Somebody else's name doesn't keep them, nor does unticking.
+        found.get_by_label("Sam Example").click()
+        expect(found.get_by_label("1234567")).not_to_be_checked()
+        self.assertEqual({k: v for k, v in self.save()["display"].items() if k in ("racer", "transponders")},
+                         {"racer": "Sam Example", "transponders": "1111111"})
+        found.get_by_label("Sam Example").click()
+        expect(numbers).to_have_value("")
+        found.get_by_label("Jo Example").click()
+        expect(name).to_have_value("Jo Example")
+        expect(numbers).to_have_value("")
+        # Nobody, a problem, and no such thing with RCTC.
+        answer["drivers"] = []
+        self.page.click("#find")
+        expect(found).to_contain_text("Nobody with that name")
+        answer["problem"] = "RC-Results not reachable"
+        self.page.click("#find")
+        expect(found).to_have_text("RC-Results not reachable")
+        expect(self.page.locator("#find")).to_be_enabled()
+        self.page.select_option("[data-k=source]", "rctc")
+        expect(self.page.locator("#find")).to_be_hidden()
 
     def test_offers_only_the_screens_the_source_can_show(self):
         self.page.evaluate("delete SHOWS.rctc['now-next']; c.profiles[0].views = ['live', 'now-next', 'clock']; draw()")
@@ -186,7 +236,7 @@ class SettingsPageTest(unittest.TestCase):
         self.load({"active": 1, "invertColours": True, "profiles": [profile(brightness=20), profile(name="B", brightness=45)]})
         expect(self.page.locator("[data-g=brightness]")).to_have_value("45")
         saved = self.save()
-        self.assertEqual(saved["display"], {"racer": "", "brightness": 45, "upsideDown": False, "invertColours": True,
+        self.assertEqual(saved["display"], {"racer": "", "transponders": "", "brightness": 45, "upsideDown": False, "invertColours": True,
                                             "analogueClock": False, "twelveHour": False})
         self.assertEqual(saved["profiles"][1], profile(name="B"))
 

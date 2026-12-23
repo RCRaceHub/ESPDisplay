@@ -14,6 +14,7 @@
 #include <thread>
 
 #include "app.h"
+#include "driver_search.h"
 #include "follower.h"
 #include "mock/readings.h"
 #include "text.h"
@@ -101,9 +102,10 @@ void followMeeting(const std::atomic<bool>& running) {
     {
       std::lock_guard<std::mutex> hold(lock);
       if ((wanted & ~follower->need).any()) wait = 0;
-      if (config.display.racer != follower->racer) wait = 0;
+      if (config.display.racer != follower->racer || config.display.transponders != follower->transponders) wait = 0;
       follower->need = wanted;
       follower->racer = config.display.racer;
+      follower->transponders = config.display.transponders;
     }
     if (now() - from < wait) continue;
     wait = follower->step();
@@ -207,6 +209,12 @@ int check() {
       printf("%s: live race %s, last result %s, qualifying %s, next drivers %s, my races %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
              result ? "read" : "NOT READ", order ? "read" : "NOT READ", drivers ? "read" : "NOT READ", coming ? "read" : "NOT READ", f.status.c_str());
       if (!live || !result || !order || !drivers || !coming) failed++;
+      if (p.source != Source::RcResults) return;
+      DriverSearch search(p, outside, "Example");
+      while (!search.step()) {}
+      bool found = search.found.size() == 1 && search.found[0].name == "Alex Example" && search.found[0].transponder > 0;
+      printf("%s: transponder %s %s\n", p.name.c_str(), found ? "found" : "NOT FOUND", search.problem.c_str());
+      if (!found) failed++;
     });
   for (auto& t : threads) t.join();
   return failed != 0;

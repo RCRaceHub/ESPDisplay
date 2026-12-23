@@ -21,6 +21,7 @@ struct Row {
   int lapsDown = 0;
   long gapMs = -1;  // to the leader; -1 = no time gap
   int points = -1;  // in qualifying; -1 = not ranked on points
+  uint32_t transponder = 0;  // 0 = not known
 };
 
 struct RaceLabel {
@@ -61,6 +62,7 @@ struct ComingRace {
   bool mine = false;      // the racer is in it
   bool maybe = false;     // or will be, if they move up from the final below
   std::string car;        // their number in it, if known
+  uint32_t otherTransponder = 0;  // what they are listed with, if it isn't one of theirs
 };
 
 struct Snapshot {
@@ -78,6 +80,7 @@ struct Snapshot {
   std::shared_ptr<const std::vector<ComingRace>> coming;  // in running order; null until known
   std::string notComing;   // what to say when the racer is in none of them
   bool racerFound = false;  // in any list, so the name is right
+  std::string listedAs;     // who has the racer's transponder in the lists, when the racer isn't in them
   std::shared_ptr<const Weather> weather;  // from the stand, whichever the source; null with no sensor
 };
 
