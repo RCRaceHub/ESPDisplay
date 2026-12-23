@@ -25,6 +25,9 @@ class App {
     // Both say how it went.
     std::function<std::string()> saveToCard = {};
     std::function<std::string()> loadFromCard = {};
+    std::function<CardUpdate()> findUpdate = {};  // on the memory card
+    std::function<void()> installUpdate = {};
+    std::string version = "";  // running now
   };
 
   App(LovyanGFX& lcd, const Hooks& hooks) : lcd_(lcd), band_(&lcd), hooks_(hooks) {}
@@ -64,6 +67,7 @@ class App {
   uint32_t shownMs_[Views().size()] = {};  // each view, before this time; whole pages, so the next one follows on
   Page page_ = Page::None;
   uint32_t openedAt_ = 0;
+  CardUpdate update_;  // found when its page was opened
   bool waited_ = false;  // the last choice may have taken a while
   std::string outcome_;  // of the last thing chosen from the menu, instead of its title
   bool welcoming_ = false;

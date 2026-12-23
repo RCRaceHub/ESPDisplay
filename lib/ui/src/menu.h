@@ -3,10 +3,11 @@
 #include <vector>
 
 #include "config.h"
+#include "firmware_file.h"
 #include "scheduler.h"
 
 // What the touch menu offers, and what each choice does to the settings.
-enum class Page { None, Views, Settings, Profiles, Screens, Display, Card, SaveToCard, LoadFromCard };
+enum class Page { None, Views, Settings, Profiles, Screens, Display, Card, SaveToCard, LoadFromCard, Update };
 
 enum class Action {
   Open,       // arg: a Page
@@ -15,6 +16,7 @@ enum class Action {
   SetUpWifi,
   SaveSettings,
   LoadSettings,
+  InstallUpdate,
   // These change the settings; see applyChange.
   UseProfile,  // arg: its index
   ToggleView,  // arg: a View
@@ -47,5 +49,7 @@ struct Menu {
 };
 
 Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network);
+// What the memory card holds for a display that runs `running`.
+Menu updateMenu(const CardUpdate& found, const std::string& running);
 // False when the item leaves the settings as they are.
 bool applyChange(Config& c, const MenuItem& item);

@@ -32,7 +32,7 @@ It compiles, sends the firmware to the board and shows the board's messages. Ctr
 
 | Command | |
 |---|---|
-| `python dev.py build` | Only compile |
+| `python dev.py build` | Only compile. It also makes the file for [updating from a memory card](../manual/updating.md) |
 | `python dev.py monitor` | Only show the board's messages |
 | `python dev.py ports` | List the USB ports |
 | `python dev.py deploy --port COM5` | Use a particular port |

@@ -16,7 +16,7 @@ Tap the screen, then **Settings**. Each tap is saved straight away.
 | **Screens** | What [**Automatic**](using.md#automatic) steps through, for the profile in use. Tap a screen to add or remove it; the number is its turn. The other tiles step through their choices |
 | **Display** | Brightness, turning the picture or its colours round, how the clock looks and the time zone |
 | **WiFi setup** | Restarts the display, ready to [join another network](getting-started.md#2-connect-it-to-wifi) |
-| **Memory card** | [Saves the settings to a microSD card](#on-a-memory-card), or loads them from one |
+| **Memory card** | [Saves the settings to a microSD card](#on-a-memory-card), loads them from one, or [installs a new version](updating.md) |
 | **Remove the settings page's PIN** | Only there when [a PIN](#name-and-pin) is set |
 
 ## On a memory card

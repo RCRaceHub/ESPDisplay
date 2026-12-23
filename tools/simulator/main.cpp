@@ -128,7 +128,7 @@ int window(bool* open) {
   long loaded = changedAt();
 
   App* appPointer = nullptr;
-  bool setup = false;
+  bool setup = false, update = false;
   auto change = [&](const Config& chosen) {
     std::ofstream(settingsPath) << configToJson(chosen, true);
     loaded = changedAt();
@@ -156,7 +156,8 @@ int window(bool* open) {
                   }
                   if (!configFromBackup(json, current, "", chosen)) return std::string("rc-display.json isn't a settings file");
                   return std::string(change(chosen) ? "Settings loaded from the card" : "Could not save the settings");
-                }});
+                },
+                [] { return CardUpdate{"2027-01-16 10:30 1a2b3c4", ""}; }, [&] { update = true; }, "simulator"});
   appPointer = &app;
   if (!app.begin()) return 1;
   if (!app.startPicture(connectingLines()[1])) app.message(connectingLines());
@@ -176,6 +177,15 @@ int window(bool* open) {
       app.message(setupLines("RC-Display-Setup"));
       lgfx::delay(4000);
       app.welcome(now());
+    }
+    if (update) {  // nor anything to update
+      update = false;
+      for (int percent = 0; percent < 100; percent += 2) {
+        app.message(installingLines(percent));
+        lgfx::delay(60);
+      }
+      app.message({"Updated", "Now on 2027-01-16 10:30 1a2b3c4"});
+      lgfx::delay(4000);
     }
     if (changedAt() != loaded) {
       loaded = changedAt();
