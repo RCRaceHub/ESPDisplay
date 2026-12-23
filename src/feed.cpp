@@ -192,7 +192,7 @@ void run(void*) {
       Snapshot data = savedDay->shown(*follower);
       {
         std::lock_guard<std::mutex> hold(lock);
-        if (version != seen) continue;
+        if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;
         shared = std::move(data);
         status = joined ? "WiFi lost, reconnecting" : "No WiFi yet. To set it up, tap for Settings";
       }
@@ -218,7 +218,8 @@ void run(void*) {
     Snapshot data = savedDay->shown(*follower);
     savedDay->keep(*follower);
     std::lock_guard<std::mutex> hold(lock);
-    if (version != seen) continue;  // the profile changed while this was being fetched
+    // The profile or the racer changed while this was being fetched.
+    if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;
     shared = std::move(data);
     status = follower->status;
   }
@@ -251,6 +252,10 @@ void begin(const Config& c) {
 void setConfig(const Config& c) {
   std::lock_guard<std::mutex> hold(lock);
   bool same = !config.profiles.empty() && sameSource(config.profile(), c.profile());
+  if (c.display.racer != config.display.racer || c.display.transponders != config.display.transponders) {
+    shared.coming.reset();  // marked for somebody else; the next read, which can take a while, marks them again
+    shared.savedAt = {};
+  }
   config = c;
   if (same) return;  // a change to the display or the screens keeps the race on show
   version++;

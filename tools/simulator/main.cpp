@@ -90,6 +90,10 @@ bool readSettings(Config& c) {
 void useConfig(const Config& c) {
   std::lock_guard<std::mutex> hold(lock);
   bool same = !config.profiles.empty() && sameSource(config.profile(), c.profile());
+  if (c.display.racer != config.display.racer || c.display.transponders != config.display.transponders) {
+    shared.coming.reset();
+    shared.savedAt = {};
+  }
   config = c;
   if (same) return;
   version++;
@@ -128,7 +132,7 @@ void followMeeting(const std::atomic<bool>& running) {
     Snapshot data = savedDay.shown(*follower);
     savedDay.keep(*follower);
     std::lock_guard<std::mutex> hold(lock);
-    if (version != seen) continue;
+    if (version != seen || follower->racer != config.display.racer || follower->transponders != config.display.transponders) continue;
     shared = std::move(data);
     status = follower->status;
   }
