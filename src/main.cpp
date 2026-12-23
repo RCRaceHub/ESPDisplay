@@ -74,7 +74,7 @@ void setup() {
   Serial.begin(115200);
   store::begin();
   config = store::load();
-  if (!lcd.init()) log_e("The screen did not start");
+  lcd.init();
   sensor::begin(kSensorSda, kSensorScl);
   applyDisplaySettings();
   if (!app.begin()) log_e("No memory for the screen buffer");

@@ -42,7 +42,7 @@ class Display : public lgfx::LGFX_Device {
     bool st7789 = (id & 0xFF) == 0x85;
     if (st7789) use(st7789_, 0, 2);
     // Not an error: always shown, as it's the first thing to know about a screen that stays dark.
-    Serial.printf("Screen: %s (id %08x)\n", st7789 ? "ST7789" : "ILI9341", (unsigned)id);
+    Serial.printf("Screen: %s (id %08x)\n", st7789 ? "ST7789" : "taken as ILI9341", (unsigned)id);
     return LGFX_Device::init_impl(useReset, useClear);
   }
 
@@ -56,6 +56,7 @@ class Display : public lgfx::LGFX_Device {
     c.pin_mosi = 13;
     c.pin_miso = 12;
     c.pin_dc = 2;
+    c.spi_3wire = false;  // it answers on its own pin
     return c;
   }
 
