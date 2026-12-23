@@ -57,13 +57,25 @@ The first three are for [**Automatic**](using.md#automatic).
 
 | Setting | |
 |---|---|
-| Your name | As the race lists show it, so [**My races**](screens.md#my-races) can find you. Capitals and the order of the names don't matter. A club that shows only initials needs those here |
+| Your name | Your whole name as the race lists show it, so [**My races**](screens.md#my-races) can find you. Capitals and the order of the names don't matter. A club that shows only initials needs those here |
+| Your transponder numbers | With a comma between them. My races then warns you when your name is listed with another number. RC-Results only |
 | Brightness | 5 to 100% |
 | Invert the colours | Tick if the screen looks like a photo negative |
 | Turn the picture upside down | For a stand that holds the board the other way up |
 | Analogue clock | Tick for a dial on the **Clock** screen instead of figures |
 | 12-hour time | Tick for 8:41 pm instead of 20:41, on the **Clock** screen and in the corner of the others |
 | WiFi networks | Add as many as you like. It joins one it can find |
+
+### Find your transponders
+
+With an RC-Results profile you can pick your name and numbers instead of typing them:
+
+1. Type your name, or just your surname, under **Your name**.
+2. Press **Find me in the heat lists**. It looks through the heat lists of the club's last three meetings, or only the one in **Meeting number** if you have set it. It can take 10 seconds or more.
+3. Tick each line that is you. There can be several if you race in more than one class or have changed transponders.
+4. Press **Save**.
+
+![Two transponders ticked](../images/settings-find-me.png)
 
 ### Backup
 

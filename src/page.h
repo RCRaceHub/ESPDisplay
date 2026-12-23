@@ -38,7 +38,9 @@ small{display:block;opacity:.7}
 <label>Drivers listed<input data-k="rows" type="number" min="0" max="30"><small>0 shows as many as fit. Qualifying turns a page after this many</small></label>
 </div>
 <h2>Display</h2>
-<label>Your name<input data-g="racer" maxlength="40" autocomplete="off"><small>As the race lists show it. My races uses it to find when you race next</small></label>
+<label>Your name<input data-g="racer" maxlength="40" autocomplete="off"><small>Your full name, as the race lists show it. My races uses it to find when you race next</small></label>
+<label>Your transponder numbers<input data-g="transponders" maxlength="80" autocomplete="off"><small>With a comma between them. My races warns you if the race lists have another one for you. RC-Results only</small></label>
+<div data-for="rc-results"><button id="find">Find me in the heat lists</button><div id="found" role="status"></div></div>
 <label>Brightness<input data-g="brightness" type="range" min="5" max="100"></label>
 <label><input data-g="invertColours" type="checkbox">Invert the colours<small>Tick this if the screen looks like a photo negative</small></label>
 <label><input data-g="upsideDown" type="checkbox">Turn the picture upside down</label>
@@ -70,8 +72,8 @@ let c,seen;
 function complete(n){
   if(!Array.isArray(n?.profiles)||!n.profiles.length)throw Error('no profiles');
   const active=n.profiles[n.active]?n.active:0;
-  const {racer='',brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours,analogueClock=false,twelveHour=false}=n.display??{};
-  return {version:2,display:{racer,brightness,upsideDown,invertColours,analogueClock,twelveHour},networks:n.networks??[],active,
+  const {racer='',transponders,brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours,analogueClock=false,twelveHour=false}=n.display??{};
+  return {version:2,display:{racer,transponders:String(transponders??''),brightness,upsideDown,invertColours,analogueClock,twelveHour},networks:n.networks??[],active,
     profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;
       if(!SHOWS[r.source])r.source=PROFILE.source;
       r.views=Array.isArray(r.views)?r.views.filter(v=>NAMES[v]):[];if(!r.views.length)r.views=[...PROFILE.views];return r})};
@@ -103,7 +105,36 @@ function draw(){
 }
 all('[data-k]').forEach(i=>i.onchange=()=>{p()[i.dataset.k]=read(i);i.dataset.k=='source'?draw():labels()});
 all('[data-g]').forEach(i=>i.onchange=()=>c.display[i.dataset.g]=read(i));
-$('#active').onchange=e=>{c.active=+e.target.value;draw()};
+// The racer's own numbers, to tick in the heat lists of the club's last meetings.
+const numbers=()=>c.display.transponders.match(/\d+/g)??[];
+// The words of a name in any order, as sameName in lib/core/src/text.cpp has them.
+const key=n=>n.normalize('NFD').replace(/['\u0300-\u036f]/g,'').toLowerCase().split(/[^a-z0-9]+/).filter(w=>w).sort().join(' ');
+const clearFound=()=>$('#found').replaceChildren();
+function choices(drivers,note){
+  $('#found').replaceChildren(el('small',drivers.length?'Tick the ones that are you, then press Save':'Nobody with that name in the last heat lists. Try just your surname'),...(note?[el('small',note)]:[]),...drivers.map(d=>{
+    const box=el('input',''),l=el('label',''),n=''+d.transponder;box.type='checkbox';
+    box.checked=key(d.name)==key(c.display.racer)&&(!d.transponder||numbers().includes(n));
+    box.onchange=()=>{
+      const g=c.display;  // another one after a save
+      // Numbers ticked for somebody with another name aren't this racer's.
+      const others=box.checked&&key(d.name)!=key(g.racer)?drivers.filter(o=>key(o.name)!=key(d.name)).map(o=>''+o.transponder):[];
+      const left=numbers().filter(o=>o!=n&&!others.includes(o));
+      if(box.checked){g.racer=d.name;if(d.transponder)left.push(n)}
+      g.transponders=left.join(', ');draw();choices(drivers,note)};
+    l.append(box,d.name+', '+(d.transponder?'transponder '+n:'no transponder listed'),el('small',d.class));return l}));
+}
+$('#find').onclick=async()=>{
+  const say=t=>$('#found').replaceChildren(el('small',t)),name=c.display.racer.trim(),q=new URLSearchParams({name,venue:p().venueId,meeting:p().meetingId});
+  if(!name)return say('Type your name first');
+  $('#find').disabled=true;say('Looking through the last heat lists');
+  try{for(let i=0;;i++){
+    const r=await fetch('/api/drivers?'+q);if(!r.ok)throw Error(await r.text());
+    const a=await r.json();if(a.done){a.problem?say(a.problem):choices(a.drivers,a.note);break}
+    if(i>60)throw Error('RC-Results is taking too long. Try again later');
+    await new Promise(f=>setTimeout(f,700))}}
+  catch(e){say(e.message)}
+  $('#find').disabled=false};
+$('#active').onchange=e=>{c.active=+e.target.value;clearFound();draw()};
 $('#add').onclick=()=>{c.profiles.push({...structuredClone(p()),name:p().name+' copy'});c.active=c.profiles.length-1;draw()};
 $('#del').onclick=()=>{c.profiles.splice(c.active,1);c.active=0;draw()};
 $('#addnet').onclick=()=>{const s=$('#ssid').value;if(!s)return;c.networks=c.networks.filter(n=>n.ssid!=s);
@@ -114,7 +145,7 @@ $('#import').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{try{const n=complete(JSON.parse(await e.target.files[0].text()));
   // A downloaded file has no WiFi passwords, so keep this display's networks and take only ones that can work.
   const extra=n.networks.filter(w=>w.password!==undefined);
-  n.networks=[...c.networks.filter(k=>!extra.some(w=>w.ssid==k.ssid)),...extra];c=n;draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
+  n.networks=[...c.networks.filter(k=>!extra.some(w=>w.ssid==k.ssid)),...extra];c=n;clearFound();draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
 async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}
 function use(text){seen=text;c=complete(JSON.parse(text));draw()}
 $('#save').onclick=async()=>{$('#msg').textContent='Saving';try{

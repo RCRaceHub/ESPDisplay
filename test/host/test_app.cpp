@@ -307,13 +307,21 @@ static void myRaces() {
   OK(says() == "Finals not listed yet" && nextRace(d.data).small.empty());
   d.data.racerFound = false;
   OK(!nextRace(d.data).small.empty() && fresh());
+  d.data.listedAs = "Alec Example";
+  OK(nextRace(d.data).small == "Your transponder is listed for Alec Example" && fresh());
   // The race on now isn't one to wait for.
   const std::pair<int, const char*> waits[] = {{11, "10 races before you"}, {2, "1 race before you"}, {1, "You're next"}, {0, "You're racing now"}};
   for (auto& w : waits) {
     (*races)[w.first].mine = true;
     OK(says() == w.second && fresh());
   }
-  OK(nextRace(d.data).small == "Race 1  Round 1  Buggy");
+  OK(nextRace(d.data).small == "Race 1  Round 1  Buggy" && nextRace(d.data).check.empty());
+  (*races)[0].otherTransponder = 1234567;
+  OK(says() == "You're racing now" && nextRace(d.data).check == "Is this you? Transponder 1234567" && fresh());
+  (*races)[0].otherTransponder = 0;
+  (*races)[0].namesake = true;
+  OK(nextRace(d.data).check == "Two drivers have this name" && fresh());
+  (*races)[0].namesake = false;
   (*races)[0].mine = (*races)[1].mine = false;
   (*races)[1].maybe = true;
   OK(says() == "Next, if you move up" && fresh());

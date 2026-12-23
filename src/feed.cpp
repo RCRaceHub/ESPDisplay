@@ -8,6 +8,7 @@
 
 #include <mutex>
 
+#include "driver_search.h"
 #include "follower.h"
 #include "text.h"
 
@@ -21,6 +22,14 @@ uint32_t version = 0;  // guarded by lock; goes up when the race data comes from
 Snapshot shared;      // guarded by lock
 Views wanted;         // guarded by lock
 std::string status;   // guarded by lock
+
+struct Search {
+  std::string name;
+  Profile where;
+  uint32_t number = 0;  // goes up with each new one
+  std::string answer;   // empty until there is one
+  uint32_t askedAt = 0;
+} search;               // guarded by lock
 
 // Collects a response body. HTTPClient hands it over with any chunked encoding already removed.
 class Body : public Stream {
@@ -90,6 +99,27 @@ class Fetcher {
 Fetcher* fetcher;
 Outside outside;
 
+// One request of the search the settings page has asked for, if any.
+void searchStep() {
+  static DriverSearch* running = nullptr;
+  static uint32_t number = 0;
+  {
+    std::lock_guard<std::mutex> hold(lock);
+    if (search.number != number) {
+      delete running;
+      number = search.number;
+      running = new DriverSearch(search.where, outside, search.name);
+    }
+  }
+  if (!running || !running->step()) return;
+  // For checking on the board: a long list is held next to the follower's.
+  Serial.printf("Driver search done. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+  std::lock_guard<std::mutex> hold(lock);
+  if (search.number == number) search.answer = running->json();
+  delete running;
+  running = nullptr;
+}
+
 void run(void*) {
   Follower* follower = nullptr;
   uint32_t seen = 0, waitFrom = 0, wait = 0;
@@ -98,13 +128,14 @@ void run(void*) {
     Config c;
     bool changed;
     Views need;
-    std::string racer;
+    std::string racer, transponders;
     {
       std::lock_guard<std::mutex> hold(lock);
       changed = version != seen;
       seen = version;
       need = wanted;
       racer = config.display.racer;
+      transponders = config.display.transponders;
       if (changed || WiFi.status() != WL_CONNECTED) c = config;
     }
     if (changed) {
@@ -113,9 +144,10 @@ void run(void*) {
       wait = 0;
     }
     if ((need & ~follower->need).any()) wait = 0;  // one more to read for, such as from the menu
-    if (racer != follower->racer) wait = 0;
+    if (racer != follower->racer || transponders != follower->transponders) wait = 0;
     follower->need = need;
     follower->racer = racer;
+    follower->transponders = transponders;
     if (WiFi.status() != WL_CONNECTED) {
       {
         std::lock_guard<std::mutex> hold(lock);
@@ -127,6 +159,7 @@ void run(void*) {
       wait = 0;
       continue;
     }
+    searchStep();
     if (millis() - waitFrom < wait) continue;
     wait = follower->step();
     waitFrom = millis();
@@ -165,6 +198,31 @@ void setConfig(const Config& c) {
 void need(Views views) {
   std::lock_guard<std::mutex> hold(lock);
   wanted = views;
+}
+
+std::string findDrivers(const std::string& name, long venueId, long meetingId) {
+  std::lock_guard<std::mutex> hold(lock);
+  Profile where = config.profile();
+  if (where.source != Source::RcResults) where.siteUrl.clear();
+  where.venueId = venueId;
+  where.meetingId = meetingId;
+  const uint32_t now = millis();
+  bool same = search.number > 0 && search.name == name && search.where.venueId == venueId && search.where.meetingId == meetingId;
+  if (same && !search.answer.empty()) {
+    search.name.clear();  // asked for again later, it is looked up again
+    return std::move(search.answer);
+  }
+  // Another phone's search goes first, unless its page has gone.
+  bool busy = !same && !search.name.empty() && now - search.askedAt < 10000;
+  if (same) search.askedAt = now;
+  if (!same && !busy) {
+    search.askedAt = now;
+    search.name = name;
+    search.where = where;
+    search.answer.clear();
+    search.number++;
+  }
+  return "{\"done\":false}";
 }
 
 void get(Snapshot& data, std::string& text) {

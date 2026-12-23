@@ -12,8 +12,8 @@ class SameAddressesTest(unittest.TestCase):
         device = set(re.findall(r'server\.on\("([^"]+)", HTTP_(\w+)', (ROOT / "src/web.cpp").read_text("utf-8")))
         page = (ROOT / "src/page.h").read_text("utf-8")
         asked = {(url, (re.search(r"method:'(\w+)'", rest) or [None, "GET"])[1])
-                 for url, rest in re.findall(r"fetch\('([^']+)'([^\n]*)", page)}
-        self.assertEqual(asked, {("/api/config", "GET"), ("/api/config", "PUT")})
+                 for url, rest in re.findall(r"fetch\('([^'?]+)[?]?'([^\n]*)", page)}
+        self.assertEqual(asked, {("/api/config", "GET"), ("/api/config", "PUT"), ("/api/drivers", "GET")})
         self.assertLessEqual(asked | {("/", "GET")}, device)
 
 

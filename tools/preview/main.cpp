@@ -50,7 +50,7 @@ static std::string replaced(std::string page, const std::string& from, const std
 }
 
 // The race list as the follower makes it, with `live` as the live page (RC-Results) or no list of races (RCTC).
-static Snapshot myRaces(const std::string& racer, const std::string& live, bool rctcList = false) {
+static Snapshot myRaces(const std::string& racer, const std::string& live, bool rctcList = false, const char* transponders = "") {
   Profile p;
   p.meetingId = 1;
   p.rctcUrl = "http://rctc";
@@ -59,7 +59,7 @@ static Snapshot myRaces(const std::string& racer, const std::string& live, bool 
                     auto is = [&](const char* part) { return url.find(part) != std::string::npos; };
                     body = is("LiveRace")             ? live
                            : is("MeetingSummary")     ? fixture("meeting.html")
-                           : is("listingId=128541")   ? fixture("heat-list.html")
+                           : is("listingId=128541")   ? replaced(fixture("heat-list.html"), "Number\"><text >0", "Number\"><text >7654321")
                            : is("listingId=128620")   ? fixture("final-list.html")
                            : is("now-next")           ? fixture("now-next.json")
                            : is("live-timing")        ? fixture("live-timing.json")
@@ -73,6 +73,7 @@ static Snapshot myRaces(const std::string& racer, const std::string& live, bool 
   Follower f(p, outside);
   f.need.set((size_t)View::MyRaces);
   f.racer = racer;
+  f.transponders = transponders;
   f.step();
   return f.data;
 }
@@ -136,9 +137,9 @@ static void screens(int w, int h) {
                                                   "Race 3 (of 6)", "Race 3 (of 3)"), "GT12", "MicroB"),
                     on1 = during("live-racing.html", "Round 2 (of 4) - Qualifying", "Race 1 (of 3)"),
                     onLast = during("live-racing.html", "Round 4 (of 4) - Qualifying", "Race 3 (of 3)");
-  auto races = [&](const char* name, const char* who, const std::string& page, bool rctcList = false) {
+  auto races = [&](const char* name, const char* who, const std::string& page, bool rctcList = false, const char* transponders = "") {
     racer = who;
-    view(name, View::MyRaces, myRaces(racer, page, rctcList));
+    view(name, View::MyRaces, myRaces(racer, page, rctcList, transponders));
     racer = "";
   };
   races("my-races", "Gus Example", countdown);
@@ -150,6 +151,8 @@ static void screens(int w, int h) {
                           "Race 3 (of 3) - MicroB - B Final", "Race 2 (of 3) - MicroB - C Final"), "Alex Example", "Hal Example"));
   races("my-races-not-listed", "Nobody Listed", on1);
   races("my-races-no-name", "", on1);
+  races("my-races-other-transponder", "Alex Example", countdown, false, "1234567");
+  races("my-races-other-name", "Alec Example", countdown, false, "7654321");
   races("my-races-rctc", "Hal Fixture", "");
   races("my-races-rctc-list", "Lee Trial", "", true);
   view("my-races-none", View::MyRaces, nothing);

@@ -38,6 +38,7 @@ struct WifiNetwork {
 // About the board and its stand, whichever profile is in use.
 struct DisplayOptions {
   std::string racer;           // whose stand it is, as the race lists name them; empty = nobody
+  std::string transponders;    // the racer's transponder numbers, separated by anything but digits
   int brightness = 80;         // percent
   bool upsideDown = false;     // for a stand that holds the board the other way up
   bool invertColours = false;  // some versions of the board show a negative without it

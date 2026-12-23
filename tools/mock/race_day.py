@@ -6,6 +6,7 @@ import time
 
 DRIVERS = ["Alex Example", "Bo Sample", "Casey Test", "Dana Demo", "Eli Placeholder", "Fran O'Mock",
            "Gus Dummy", "Hal Fixture", "Ira Stub", "Jo Fake", "Kit Proxy", "Lee Trial"]
+TRANSPONDERS = {name: 1000001 + i for i, name in enumerate(DRIVERS)}
 PROGRAMME = [("Qualifying", 1, 1, "2wd Buggy", None), ("Qualifying", 1, 2, "4wd Buggy", None),
              ("Qualifying", 1, 3, "Stadium Truck", None), ("Finals", 1, 1, "2wd Buggy", "B"),
              ("Finals", 1, 2, "2wd Buggy", "A"), ("Finals", 1, 3, "4wd Buggy", "A")]

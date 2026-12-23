@@ -10,7 +10,8 @@ Loading a file replaces the profiles and display settings. The display keeps the
 |---|---|---|---|
 | `version` | 2 | | The layout of the file. Files from before it had one still load |
 | **`display`** | | | For the whole display |
-| `racer` | empty | Page | Your name, as the race lists show it, for `my-races` |
+| `racer` | empty | Page | Your whole name, as the race lists show it, for `my-races` |
+| `transponders` | empty | Page | Your transponder numbers, such as `1234567, 7654321`. RC-Results only |
 | `brightness` | 80 | Menu, page | 5 to 100 |
 | `upsideDown` | false | Menu, page | For a stand that holds the board the other way up |
 | `invertColours` | false | Menu, page | For a board that looks like a photo negative |
