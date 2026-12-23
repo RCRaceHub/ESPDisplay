@@ -55,16 +55,22 @@ def check_firmware(file):
         sys.exit(f"The firmware is {len(file) - 0x1E0000:,} bytes too big to be installed")
 
 
+def make_card_file():
+    firmware = ROOT / ".pio/build/cyd/firmware.bin"
+    check_firmware(firmware.read_bytes())
+    shutil.copyfile(firmware, CARD_FILE)
+
+
 def build(args):
     pio("run")
-    check_firmware((ROOT / ".pio/build/cyd/firmware.bin").read_bytes())
-    shutil.copyfile(ROOT / ".pio/build/cyd/firmware.bin", CARD_FILE)
+    make_card_file()
     print(f"\nTo update a display from a memory card, copy this to the card: {CARD_FILE}")
 
 
 def deploy(args):
     upload = ["--upload-port", args.port] if args.port else []
     pio("run", "--target", "upload", *upload)
+    make_card_file()  # or it would still be the last build's
     if not args.no_monitor:
         monitor(args)
 
