@@ -10,8 +10,4 @@ void delay(uint32_t ms);
 inline void pinMode(int, int) {}
 void digitalWrite(int pin, int level);
 
-struct FakeEsp {
-  uint32_t largest = 100000;
-  uint32_t getMaxAllocHeap() const { return largest; }
-};
-extern FakeEsp ESP;
+#define log_w(...) (void)0

@@ -3,9 +3,11 @@
 #include <Arduino.h>
 #include <SD.h>
 #include <SPI.h>
+#include <esp_heap_caps.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <chrono>
 #include <cstdio>
 #include <mutex>
@@ -18,7 +20,8 @@ namespace {
 
 constexpr uint32_t kSpeed = 20000000;
 constexpr int kMaxFiles = 1;             // each one takes over 4 KB from the moment the card is mounted
-constexpr size_t kMemoryNeeded = 12288;  // in one piece, with some to spare
+constexpr size_t kMemoryNeeded = 12 * 1024;  // in one piece; it takes 10.4 KB
+constexpr size_t kMemoryLeft = 16 * 1024;    // for everything else, such as a secure connection being opened
 
 card::Pins pins;
 std::recursive_timed_mutex lock;  // held by whoever has the card mounted
@@ -44,18 +47,27 @@ bool answers() {
   return found;
 }
 
+// ESP.getMaxAllocHeap() isn't used, as it counts memory that can only hold code.
+bool enoughMemory() {
+  constexpr uint32_t kUsable = MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL;
+  return heap_caps_get_largest_free_block(kUsable) >= kMemoryNeeded &&
+         heap_caps_get_free_size(kUsable) >= kMemoryNeeded + kMemoryLeft;
+}
+
 // With the lock held.
 card::State mountLocked() {
   if (users > 0) return card::State::Ready;
   if (!answers()) return card::State::Missing;
-  // Checked here because SD.begin() doesn't say why it failed.
-  if (ESP.getMaxAllocHeap() < kMemoryNeeded) return card::State::Busy;
-  return SD.begin(pins.cs, SPI, kSpeed, CARD_ROOT, kMaxFiles) ? card::State::Ready : card::State::Unreadable;
+  if (!enoughMemory()) return card::State::Busy;
+  if (SD.begin(pins.cs, SPI, kSpeed, CARD_ROOT, kMaxFiles)) return card::State::Ready;
+  // It doesn't say why. The card may have been pulled out just then, or another task taken the memory.
+  if (!answers()) return card::State::Missing;
+  return enoughMemory() ? card::State::Unreadable : card::State::Busy;
 }
 
 // Keeps the lock only when the answer is Ready.
-card::State mount() {
-  if (!lock.try_lock_for(std::chrono::seconds(1))) return card::State::Busy;
+card::State mount(uint32_t waitMs) {
+  if (!lock.try_lock_for(std::chrono::milliseconds(waitMs))) return card::State::Busy;
   card::State state = mountLocked();
   if (state == card::State::Ready) users++;
   else lock.unlock();
@@ -63,13 +75,19 @@ card::State mount() {
 }
 
 // File's own write() and close() don't report what the card said, so these use the C library.
-bool put(const std::string& path, const char* mode, const std::string& text) {
-  FILE* f = fopen((CARD_ROOT + path).c_str(), mode);
+bool put(const std::string& file, const char* mode, const std::string& text) {
+  FILE* f = fopen(file.c_str(), mode);
   if (!f) return false;
   bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
   ok = fflush(f) == 0 && ok;
   ok = fsync(fileno(f)) == 0 && ok;
   return fclose(f) == 0 && ok;
+}
+
+// Puts the old file back if replace() was stopped between its two renames.
+void recover(const std::string& file) {
+  struct stat s;
+  if (stat(file.c_str(), &s) != 0 && errno == ENOENT) rename((file + ".old").c_str(), file.c_str());
 }
 
 void makeFolders(const std::string& path) {
@@ -105,7 +123,7 @@ const char* problem(State s) {
   return "";
 }
 
-Mounted::Mounted() : state(mount()) {}
+Mounted::Mounted(uint32_t waitMs) : state(mount(waitMs)) {}
 
 Mounted::~Mounted() {
   if (state != State::Ready) return;
@@ -118,21 +136,52 @@ fs::FS& Mounted::files() { return SD; }
 bool Mounted::append(const std::string& path, const std::string& text, const std::string& header) {
   if (state != State::Ready) return false;
   makeFolders(path);
+  const std::string file = CARD_ROOT + path;
   struct stat s;
-  bool isNew = stat((CARD_ROOT + path).c_str(), &s) != 0 || s.st_size == 0;
-  return put(path, "a", isNew ? header + text : text);
+  long before = 0;
+  if (stat(file.c_str(), &s) == 0) before = s.st_size;
+  else if (errno != ENOENT) return false;
+  if (put(file, "a", before == 0 ? header + text : text)) return true;
+  // So that trying again doesn't leave half a line.
+  if (truncate(file.c_str(), before) != 0) log_w("Part of a line may be left in %s", file.c_str());
+  return false;
 }
 
 bool Mounted::replace(const std::string& path, const std::string& text) {
   if (state != State::Ready) return false;
   makeFolders(path);
-  const std::string part = path + ".new", from = CARD_ROOT + part, to = CARD_ROOT + path;
+  const std::string file = CARD_ROOT + path, part = file + ".new", old = file + ".old";
+  recover(file);
   if (!put(part, "w", text)) {
-    remove(from.c_str());
+    remove(part.c_str());
     return false;
   }
-  remove(to.c_str());  // a FAT card won't rename over another file
-  return rename(from.c_str(), to.c_str()) == 0;
+  // A FAT card won't rename over another file.
+  struct stat s;
+  if (stat(file.c_str(), &s) == 0) {
+    remove(old.c_str());
+    if (rename(file.c_str(), old.c_str()) != 0) return false;
+  }
+  if (rename(part.c_str(), file.c_str()) != 0) {
+    recover(file);
+    return false;
+  }
+  remove(old.c_str());
+  return true;
+}
+
+bool Mounted::read(const std::string& path, std::string& text, size_t most) {
+  if (state != State::Ready) return false;
+  const std::string file = CARD_ROOT + path;
+  recover(file);
+  struct stat s;
+  if (stat(file.c_str(), &s) != 0 || (size_t)s.st_size > most) return false;
+  FILE* f = fopen(file.c_str(), "r");
+  if (!f) return false;
+  text.resize(s.st_size);
+  bool ok = fread(&text[0], 1, text.size(), f) == text.size();
+  fclose(f);
+  return ok;
 }
 
 }  // namespace card
