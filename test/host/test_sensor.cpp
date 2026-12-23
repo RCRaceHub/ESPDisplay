@@ -60,10 +60,16 @@ size_t FakeWire::write(const uint8_t* data, size_t n) {
 
 uint8_t FakeWire::endTransmission(bool) {
   if (failAfter >= 0 && failAfter-- == 0) address = -1;
-  return to == address ? 0 : 2;
+  if (to == address) return 0;
+  if (written > 0) errors++;
+  return 2;
 }
 
-uint8_t FakeWire::requestFrom(uint8_t from, uint8_t n) { return from == address ? n : 0; }
+uint8_t FakeWire::requestFrom(uint8_t from, uint8_t n) {
+  if (from == address) return n;
+  errors++;
+  return 0;
+}
 
 size_t FakeWire::readBytes(uint8_t* data, size_t n) {
   bool measuring = (registers[0xF4] & 3) == 1 && (int32_t)(doneAt - now) > 0;
@@ -94,6 +100,7 @@ int main() {
   Reading r;
   sensor::begin(27, 22);
   OK(!sensor::read(r));  // none fitted
+  OK(Wire.errors == 0);  // it looks every 10 seconds, so it mustn't fill the log
   for (int address : {0x76, 0x77}) {
     fit(address);
     r = Reading();

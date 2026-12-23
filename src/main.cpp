@@ -74,9 +74,8 @@ void setup() {
   Serial.begin(115200);
   store::begin();
   config = store::load();
-  lcd.init();
+  if (!lcd.init()) log_e("The screen did not start");
   sensor::begin(kSensorSda, kSensorScl);
-  if (lcd.getBoard() == lgfx::board_t::board_unknown) log_e("Screen not recognised");
   applyDisplaySettings();
   if (!app.begin()) log_e("No memory for the screen buffer");
   connectWifi();

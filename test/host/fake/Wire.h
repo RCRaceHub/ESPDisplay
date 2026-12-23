@@ -19,6 +19,7 @@ struct FakeWire {
 
   uint8_t to = 0, reg = 0;
   int written = 0;
+  int errors = 0;         // lines the real one would have logged
   uint32_t doneAt = 0;
 };
 extern FakeWire Wire;
