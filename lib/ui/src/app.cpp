@@ -109,6 +109,7 @@ void App::setConfig(const Config& c, uint32_t now) {
 }
 
 Menu App::menu() const {
+  if (page_ == Page::Update) return updateMenu(update_, hooks_.version);
   Menu m = makeMenu(page_, config_, scheduler_, hooks_.address(), hooks_.network());
   if (!outcome_.empty()) m.title = outcome_;
   return m;
@@ -118,6 +119,9 @@ void App::open(Page page, uint32_t now) {
   page_ = page;
   openedAt_ = now;
   outcome_.clear();
+  if (page != Page::Update) return;
+  update_ = hooks_.findUpdate();
+  waited_ = true;
 }
 
 // Counts the menu's times from when it could be seen again.
@@ -142,6 +146,7 @@ void App::choose(const MenuItem& item, uint32_t now) {
     case Action::SetUpWifi:
       open(Page::None, now);
       return hooks_.setupWifi();
+    case Action::InstallUpdate: return hooks_.installUpdate();
     case Action::SaveSettings:
     case Action::LoadSettings: {
       const bool saving = item.action == Action::SaveSettings;

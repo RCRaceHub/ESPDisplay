@@ -13,6 +13,7 @@ VENV = ROOT / ".venv"
 WINDOWS = os.name == "nt"
 PYTHON = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
 PIO = VENV / ("Scripts/pio.exe" if WINDOWS else "bin/pio")
+CARD_FILE = ROOT / ".pio/build/rc-display.bin"
 PLATFORMIO = "platformio==6.2.0"  # the version the automatic build uses
 
 
@@ -46,13 +47,30 @@ def setup(args):
     print("\nReady. Plug the board in and run: python dev.py deploy")
 
 
+def check_firmware(file):
+    """What the display looks for before it installs a file; see lib/core/src/firmware_file.h."""
+    if file[0] != 0xE9 or file[288:304] != b"RC-DISPLAY-FW-1\0" or file[304:308] != b"cyd\0":
+        sys.exit("Displays would refuse this firmware as an update: its mark isn't where they look for it")
+    if len(file) > 0x1E0000:
+        sys.exit(f"The firmware is {len(file) - 0x1E0000:,} bytes too big to be installed")
+
+
+def make_card_file():
+    firmware = ROOT / ".pio/build/cyd/firmware.bin"
+    check_firmware(firmware.read_bytes())
+    shutil.copyfile(firmware, CARD_FILE)
+
+
 def build(args):
     pio("run")
+    make_card_file()
+    print(f"\nTo update a display from a memory card, copy this to the card: {CARD_FILE}")
 
 
 def deploy(args):
     upload = ["--upload-port", args.port] if args.port else []
     pio("run", "--target", "upload", *upload)
+    make_card_file()  # or it would still be the last build's
     if not args.no_monitor:
         monitor(args)
 
@@ -109,7 +127,7 @@ def manual(args):
 
 COMMANDS = [
     (setup, "install the build tools into this folder (once)"),
-    (build, "compile the firmware"),
+    (build, "compile the firmware, also as a file for updating from a memory card"),
     (deploy, "compile, send to the board over USB, then show its messages"),
     (monitor, "show the board's messages"),
     (ports, "list the USB serial ports"),

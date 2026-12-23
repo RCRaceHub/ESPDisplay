@@ -84,10 +84,24 @@ Menu display(const DisplayOptions& d) {
 
 Menu card() {
   return {"Memory card", 1, {link("Save settings to the card", Page::SaveToCard), link("Load settings from the card", Page::LoadFromCard),
-                             link("Back", Page::Settings)}};
+                             link("Update the display", Page::Update), link("Back", Page::Settings)}};
 }
 
 }  // namespace
+
+Menu updateMenu(const CardUpdate& found, const std::string& running) {
+  Menu m{"Update the display", 1, {}};
+  if (found.problem.empty()) {
+    // Back is first, so that a second tap on Look again can't install.
+    m.items = {link("Back", Page::Card), {"Install", Action::InstallUpdate}};
+    m.notes = {"On the card: " + found.version, found.version == running ? "The same as now" : "Now: " + running,
+               "Takes about a minute. Settings are kept", "Leave the power on and the card in"};
+  } else {
+    m.items = {link("Look again", Page::Update), link("Back", Page::Card)};
+    m.notes = {found.problem, "Now: " + running};
+  }
+  return m;
+}
 
 Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network) {
   switch (page) {

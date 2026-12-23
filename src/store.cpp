@@ -9,6 +9,8 @@ static const char* const kTemp = "/config.tmp";
 static const char* const kDay = "/day.txt";
 static const char* const kDayTemp = "/day.tmp";
 static const char* const kSetup = "/setup";
+static const char* const kUpdate = "/update";
+static const char* const kUpdated = "/updated";
 
 namespace store {
 
@@ -57,5 +59,25 @@ bool saveDay(const std::string& text) {
 void requestSetup() { LittleFS.open(kSetup, "w").close(); }
 
 bool takeSetupRequest() { return LittleFS.exists(kSetup) && LittleFS.remove(kSetup); }
+
+void requestUpdate() { LittleFS.open(kUpdate, "w").close(); }
+
+bool takeUpdateRequest() { return LittleFS.exists(kUpdate) && LittleFS.remove(kUpdate); }
+
+void setUpdatedTo(const std::string& slot) {
+  if (slot.empty()) {
+    LittleFS.remove(kUpdated);
+    return;
+  }
+  File f = LittleFS.open(kUpdated, "w");
+  f.print(slot.c_str());
+  f.close();
+}
+
+std::string updatedTo() {
+  if (!LittleFS.exists(kUpdated)) return "";
+  File f = LittleFS.open(kUpdated, "r");
+  return f.readString().c_str();
+}
 
 }  // namespace store

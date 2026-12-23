@@ -9,6 +9,7 @@
 #include "backup.h"
 #include "board.h"
 #include "card.h"
+#include "card_update.h"
 #include "feed.h"
 #include "sensor.h"
 #include "store.h"
@@ -55,12 +56,14 @@ static std::string readPicture(const std::vector<const char*>& names,
 
 static App app(lcd, {useConfig,
                      [] {
+                       update::works();
                        store::requestSetup();
                        ESP.restart();
                      },
                      address, [] { return std::string(WiFi.SSID().c_str()); },
                      [](tm& t) { return getLocalTime(&t, 0); }, readPicture,
-                     [] { return backup::save(config); }, loadFromCard});
+                     [] { return backup::save(config); }, loadFromCard,
+                     update::find, update::request, update::version()});
 
 static bool useConfig(const Config& c) {
   if (!store::save(c)) return false;
@@ -121,6 +124,14 @@ static void connectWifi() {
   app.message(setupLines(kPortalName));
   WiFiManager portal;
   portal.setTitle("RC display");
+  // It can also install firmware, any at all, for whoever joins its open network. These get there first.
+  portal.setWebServerCallback([&portal] {
+    auto refuse = [&portal] { portal.server->send(404, "text/plain", "Not found"); };
+    portal.server->on("/update", refuse);
+    portal.server->on("/u", HTTP_POST, refuse, [] {});
+  });
+  std::vector<const char*> pages = {"wifi", "info", "exit"};
+  portal.setMenu(pages);
   // With networks saved, try them again after a while: the router may just have been slow to start.
   if (!config.networks.empty()) portal.setConfigPortalTimeout(180);
   if (!portal.startConfigPortal(kPortalName)) ESP.restart();
@@ -141,6 +152,11 @@ void setup() {
   card::begin(kCard);
   applyDisplaySettings();
   if (!app.begin()) log_e("No memory for the screen buffer");
+  auto updated = update::begin([](int percent) { app.message(installingLines(percent)); });
+  if (!updated.empty()) {
+    app.message(updated);
+    delay(5000);
+  }
   setUpFromCard();
   connectWifi();
   app.setConfig(config, millis());
@@ -168,6 +184,8 @@ void loop() {
   web::handle();
   uint32_t now = millis();
   readSensor(now);
+  static const uint32_t startedAt = now;
+  if (now - startedAt > 30000) update::works();
   int32_t x = 0, y = 0;
   bool pressed = lcd.getTouch(&x, &y);
   if (app.touch(pressed, x, y, now) || now - drawnAt >= 250) {

@@ -49,5 +49,6 @@ void drawMenu(LovyanGFX& g, int w, int h, int top, const Menu& menu);
 std::vector<std::string> connectingLines();
 std::vector<std::string> setupLines(const std::string& portalName);
 std::vector<std::string> connectedLines(const std::string& address);
+std::vector<std::string> installingLines(int percent);
 // The menu item at x, y, or -1 for the title bar, which closes the menu, and empty space.
 int menuItemAt(int w, int h, const Menu& menu, int x, int y);

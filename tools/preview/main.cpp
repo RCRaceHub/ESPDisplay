@@ -293,6 +293,15 @@ static void screens(int w, int h) {
   menu("menu-display", page(Page::Display));
   menu("menu-settings-no-wifi", makeMenu(Page::Settings, config, scheduler, "", ""));
   menu("menu-card", page(Page::Card));
+  const std::string running = "2026-12-23 14:37 945fdb8", newer = "2027-01-16 10:30 1a2b3c4";
+  menu("update-found", updateMenu({newer, ""}, running));
+  menu("update-same", updateMenu({running, ""}, running));
+  menu("update-no-file", updateMenu({"", "rc-display.bin isn't on the card"}, running));
+  menu("update-wrong-file", updateMenu({"", "That file isn't an update for this display"}, running));
+  message("update-installing", installingLines(45));
+  message("update-done", {"Updated", "Now on " + newer});
+  message("update-undone", {"Update undone", "It stopped early or found no WiFi", "Back on " + running});
+  message("update-failed", {"Not updated", "The file is damaged. Copy it again", "Still on " + running});
   menu("menu-card-save", page(Page::SaveToCard));
   menu("menu-card-load", page(Page::LoadFromCard));
   Menu saved = page(Page::Card);

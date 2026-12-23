@@ -145,6 +145,16 @@ Tap the screen for the menu.
 |---|
 | ![Many profiles](../images/menu-profiles-many.png) |
 
+| Memory card | An update on the card | The same version |
+|---|---|---|
+| ![Memory card in the settings](../images/menu-card.png) | ![Update found](../images/update-found.png) | ![The same version](../images/update-same.png) |
+
+| No update on the card | Another file | A damaged file |
+|---|---|---|
+| ![No file](../images/update-no-file.png) | ![Not an update](../images/update-wrong-file.png) | ![Not updated](../images/update-failed.png) |
+
+[Updating from a memory card](updating.md) has the rest.
+
 | WiFi setup | Connecting | Connected |
 |---|---|---|
 | ![WiFi setup](../images/wifi-setup.png) | ![Connecting](../images/wifi-connecting.png) | ![Connected](../images/wifi-connected.png) |

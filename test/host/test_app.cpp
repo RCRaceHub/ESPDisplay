@@ -24,6 +24,8 @@ struct Device {
   uint32_t now = 5000;
   int wifiSetups = 0, saves = 0;
   bool canSave = true;
+  CardUpdate onCard;
+  int looks = 0, installs = 0;
   bool timeKnown = false;
   uint32_t cardMs = 0;
   std::string cardUses, cardOutcome = "Loaded";
@@ -47,7 +49,13 @@ struct Device {
              reads++;
              return card.reader()(names, use);
            },
-           [this] { cardUses += "save "; now += cardMs; return std::string("Saved"); }, [this] { cardUses += "load "; return cardOutcome; }}};
+           [this] { cardUses += "save "; now += cardMs; return std::string("Saved"); }, [this] { cardUses += "load "; return cardOutcome; },
+           [this] {
+             looks++;
+             now += cardMs;
+             return onCard;
+           },
+           [this] { installs++; }, "now"}};
 
   Device() {
     lcd.setColorDepth(16);
@@ -474,9 +482,49 @@ static void clockStyles() {
   OK(choose(kRight) != live);
 }
 
+static void updating() {
+  Device d;
+  constexpr int kUpdate = 137;
+  const std::string live = d.screen();
+  d.onCard = {"", "No memory card"};
+  openSettings(d, kCard);
+  const std::string card = d.screen();
+  OK(d.looks == 0);
+  d.tap(160, kUpdate);
+  const std::string none = d.screen();
+  OK(d.looks == 1 && none != card);
+  d.onCard = {"newer", ""};
+  d.tap(160, 54);  // Look again, not Install
+  const std::string found = d.screen();
+  OK(d.looks == 2 && d.installs == 0 && found != none);
+  d.now += 1000;
+  OK(d.screen() == found && d.looks == 2);  // the card is read only when asked
+  d.tap(160, 54);  // Back
+  OK(d.screen() == card && d.installs == 0);
+  d.onCard.version = "now";
+  d.tap(160, kUpdate);
+  OK(d.screen() != found);  // says that it's the same one
+  d.tap(160, 200);  // on the notes: closes
+  OK(d.installs == 0 && d.screen() == live);
+  openSettings(d, kCard);
+  d.tap(160, kUpdate);
+  d.screen();
+  d.tap(160, 95);  // Install
+  OK(d.installs == 1 && d.saves == 0);
+
+  // Reading a slow card doesn't use up the time in which a second tap is ignored.
+  Device slow;
+  openSettings(slow, kCard);
+  slow.cardMs = 25000;
+  slow.onCard = {"newer", ""};
+  slow.tap(160, kUpdate);
+  const std::string page = slow.screen();
+  OK(!slow.press(160, 95) && slow.installs == 0 && slow.screen() == page);
+}
+
 static void memoryCard() {
   Device d;
-  constexpr int kSave = 54, kLoad = 95, kCardBack = 136, kYes = 95, kNo = 54;
+  constexpr int kSave = 54, kLoad = 95, kCardBack = 179, kYes = 95, kNo = 54;
   openSettings(d, kCard);
   const std::string card = d.screen();
   // Both ask first, as each replaces something.
@@ -739,6 +787,7 @@ int main() {
   weather();
   displaySettings();
   clockStyles();
+  updating();
   memoryCard();
   clumsyTaps();
   welcome();

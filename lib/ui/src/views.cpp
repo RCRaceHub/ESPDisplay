@@ -633,6 +633,10 @@ std::vector<std::string> connectedLines(const std::string& address) {
   return {"Connected", "Change the settings at", address, "Tap the screen for the menu"};
 }
 
+std::vector<std::string> installingLines(int percent) {
+  return {"Updating " + std::to_string(percent) + "%", "Leave the power on and the card in", "It restarts when it's done"};
+}
+
 int menuItemAt(int w, int h, const Menu& menu, int x, int y) {
   if (x < 0 || x >= w || y < menuTop(h)) return -1;
   int row = (y - menuTop(h)) / menuRowHeight(h, menu);
