@@ -90,7 +90,8 @@ Menu card() {
 Menu updateMenu(const CardUpdate& found, const std::string& running) {
   Menu m{"Update the display", 1, {}};
   if (found.problem.empty()) {
-    m.items = {{"Install", Action::InstallUpdate}, link("Back", Page::Card)};
+    // Back is first, so that a second tap on Look again can't install.
+    m.items = {link("Back", Page::Card), {"Install", Action::InstallUpdate}};
     m.notes = {"On the card: " + found.version, found.version == running ? "The same as now" : "Now: " + running,
                "Takes about a minute. Settings are kept", "Leave the power on and the card in"};
   } else {

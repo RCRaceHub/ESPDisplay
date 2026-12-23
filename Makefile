@@ -40,7 +40,7 @@ build/test_sensor: $(LIBS_CHANGED) test/host/test_sensor.cpp $(wildcard test/hos
 build/test_card: test/host/test_card.cpp $(wildcard test/host/fake/* src/card.*)
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
-		test/host/test_card.cpp src/card.cpp -lpthread
+		-Wl,--wrap=rename,--wrap=fsync test/host/test_card.cpp src/card.cpp -lpthread
 
 # The device's own update code, with a pretend card and flash.
 build/test_update: $(LIBS_CHANGED) test/host/test_update.cpp $(wildcard test/host/fake/* src/update.*) src/card.h src/store.h $(CORE)

@@ -108,15 +108,15 @@ std::vector<std::string> begin(const std::function<void(int)>& progress) {
   const std::string to = store::updatedTo();
   if (to.empty()) return {};
   if (to == esp_ota_get_running_partition()->label) return {"Updated", "Now on " + version()};
-  store::setUpdatedTo("");
-  return {"Update undone", "The new version didn't start properly", "Back on " + version()};
+  // Said again at each start until works(), as nobody may have been watching.
+  return {"Update undone", "It stopped early or found no WiFi", "Back on " + version()};
 }
 
 void works() {
   static bool told = false;
   if (told) return;
+  if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) return;  // tried again on the next call
   told = true;
-  esp_ota_mark_app_valid_cancel_rollback();
   if (!store::updatedTo().empty()) store::setUpdatedTo("");
 }
 

@@ -72,6 +72,14 @@ static void connectWifi() {
   app.message(setupLines(kPortalName));
   WiFiManager portal;
   portal.setTitle("RC display");
+  // It can also install firmware, any at all, for whoever joins its open network. These get there first.
+  portal.setWebServerCallback([&portal] {
+    auto refuse = [&portal] { portal.server->send(404, "text/plain", "Not found"); };
+    portal.server->on("/update", refuse);
+    portal.server->on("/u", HTTP_POST, refuse, [] {});
+  });
+  std::vector<const char*> pages = {"wifi", "info", "exit"};
+  portal.setMenu(pages);
   // With networks saved, try them again after a while: the router may just have been slow to start.
   if (!config.networks.empty()) portal.setConfigPortalTimeout(180);
   if (!portal.startConfigPortal(kPortalName)) ESP.restart();

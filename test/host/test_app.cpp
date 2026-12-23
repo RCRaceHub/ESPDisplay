@@ -487,8 +487,8 @@ static void updating() {
   OK(d.looks == 2 && d.installs == 0 && found != none);
   d.now += 1000;
   OK(d.screen() == found && d.looks == 2);  // the card is read only when asked
-  d.tap(160, 95);  // Back
-  OK(d.screen() == card);
+  d.tap(160, 54);  // Back
+  OK(d.screen() == card && d.installs == 0);
   d.onCard.version = "now";
   d.tap(160, 54);
   OK(d.screen() != found);  // says that it's the same one
@@ -496,7 +496,7 @@ static void updating() {
   OK(d.installs == 0 && d.screen() == live);
   openSettings(d, kCard);
   d.tap(160, 54);
-  d.tap(160, 54);  // Install
+  d.tap(160, 95);  // Install
   OK(d.installs == 1 && d.saves == 0);
 }
 

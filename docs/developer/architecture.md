@@ -25,7 +25,7 @@ RC-Results is read as web pages. Every parser returns false when a page no longe
 
 The flash has two halves for the firmware, of 1,966,080 bytes each. An update goes in the half that isn't running. A build that doesn't fit in one can't be installed at all, over USB either, so keep an eye on the size that `python dev.py build` prints.
 
-A new version runs on trial until it calls `update::works()`, 30 seconds after it has joined WiFi. If it restarts before that, for any reason, the ESP32 starts the old version again. So call it before any restart that the user asks for.
+A new version runs on trial until it calls `update::works()`, 30 seconds after it has joined WiFi. If it restarts before that, for any reason, the ESP32 starts the old version again. One that hangs stays until the power is switched off and on. So call it before any restart that the user asks for.
 
 `tools/version.py` names each build after its Git commit. A `+` at the end means it had changes that weren't committed.
 

@@ -233,7 +233,7 @@ static void screens(int w, int h) {
   menu("update-wrong-file", updateMenu({"", "That file isn't an update for this display"}, running));
   message("update-installing", installingLines(45));
   message("update-done", {"Updated", "Now on " + newer});
-  message("update-undone", {"Update undone", "The new version didn't start properly", "Back on " + running});
+  message("update-undone", {"Update undone", "It stopped early or found no WiFi", "Back on " + running});
   message("update-failed", {"Not updated", "The file is damaged. Copy it again", "Still on " + running});
   config.display.pin = "1234";
   menu("menu-settings-pin", page(Page::Settings));

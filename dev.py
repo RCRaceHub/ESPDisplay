@@ -47,8 +47,17 @@ def setup(args):
     print("\nReady. Plug the board in and run: python dev.py deploy")
 
 
+def check_firmware(file):
+    """What the display looks for before it installs a file; see lib/core/src/firmware_file.h."""
+    if file[0] != 0xE9 or file[288:304] != b"RC-DISPLAY-FW-1\0" or file[304:308] != b"cyd\0":
+        sys.exit("Displays would refuse this firmware as an update: its mark isn't where they look for it")
+    if len(file) > 0x1E0000:
+        sys.exit(f"The firmware is {len(file) - 0x1E0000:,} bytes too big to be installed")
+
+
 def build(args):
     pio("run")
+    check_firmware((ROOT / ".pio/build/cyd/firmware.bin").read_bytes())
     shutil.copyfile(ROOT / ".pio/build/cyd/firmware.bin", CARD_FILE)
     print(f"\nTo update a display from a memory card, copy this to the card: {CARD_FILE}")
 

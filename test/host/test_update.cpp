@@ -31,12 +31,12 @@ static const std::string kPath = "/rc-display.bin";
 // The flash. A file ending in "end" stands for one with the right checksum.
 static const esp_partition_t slots[] = {{1966080, "app0"}, {1966080, "app1"}};
 static int running = 0, boots = 0;
-static bool open_ = false, canWrite = true, canBoot = true, kept = false;
+static bool open_ = false, canBegin = true, canWrite = true, canKeep = false, canBoot = true, kept = false;
 static std::string written, updatedTo;
 static bool asked = false;
 
 namespace card {
-Mounted::Mounted() : state(cardState) {}
+Mounted::Mounted(uint32_t) : state(cardState) {}
 Mounted::~Mounted() {}
 fs::FS& Mounted::files() { return cardFiles; }
 const char* problem(State) { return "No memory card"; }
@@ -52,6 +52,7 @@ const esp_partition_t* esp_ota_get_running_partition() { return &slots[running];
 const esp_partition_t* esp_ota_get_next_update_partition(const esp_partition_t*) { return &slots[1 - running]; }
 esp_err_t esp_ota_begin(const esp_partition_t* to, size_t, esp_ota_handle_t*) {
   OK(!open_ && to != &slots[running]);
+  if (!canBegin) return ESP_FAIL;
   open_ = true;
   written.clear();
   return ESP_OK;
@@ -70,7 +71,7 @@ esp_err_t esp_ota_set_boot_partition(const esp_partition_t* to) {
   boots = to == &slots[1] ? 1 : 0;
   return ESP_OK;
 }
-esp_err_t esp_ota_mark_app_valid_cancel_rollback() { return kept = true, ESP_OK; }
+esp_err_t esp_ota_mark_app_valid_cancel_rollback() { return kept = canKeep, canKeep ? ESP_OK : ESP_FAIL; }
 
 static std::string firmware(const char* version = "new") {
   std::string f(100000, 'x');
@@ -122,12 +123,25 @@ static void refuses() {
   cardFiles.failsAt = 50000;
   OK(fails("The card stopped answering"));
   cardFiles.failsAt = SIZE_MAX;
+  canBegin = false;
+  OK(fails("Can't write to the display's memory"));
+  canBegin = true;
   canWrite = false;
   OK(fails("Can't write to the display's memory"));
   canWrite = true;
   canBoot = false;
   OK(fails("Can't start the new version"));
   canBoot = true;
+}
+
+static void trial() {
+  updatedTo = "app0";
+  running = 0;
+  update::works();
+  OK(!kept && updatedTo == "app0");  // it couldn't be kept, so it's still on trial
+  canKeep = true;
+  update::works();
+  OK(kept && updatedTo.empty());
 }
 
 static void installs() {
@@ -142,9 +156,9 @@ static void installs() {
   OK(percents.size() > 10 && percents.front() == 0 && percents.back() < 100);
 
   auto next = [] { return update::begin([](int) { OK(false); }); };
-  // It didn't work, so the old one is running again. It says so once.
-  OK(next() == (Lines{"Update undone", "The new version didn't start properly", "Back on old"}));
-  OK(next().empty());
+  // It didn't work, so the old one is running again. It says so until that has run for a while.
+  const Lines undone = {"Update undone", "It stopped early or found no WiFi", "Back on old"};
+  OK(next() == undone && next() == undone);
 
   OK(start().empty());
   running = boots;
@@ -154,6 +168,7 @@ static void installs() {
 
 int main() {
   refuses();
+  trial();
   installs();
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
