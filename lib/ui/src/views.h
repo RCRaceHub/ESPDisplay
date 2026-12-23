@@ -21,6 +21,7 @@ struct Frame {
   bool analogue = false;  // the Clock screen as a dial
   bool twelveHour = false;
   std::string status;   // a problem or hint shown along the bottom; empty for none
+  std::vector<std::string> noPicture;  // why there is none, for the Picture screen; a heading and advice
   std::string racer;    // whose stand it is; empty for nobody
   int rows = 0;         // rows of a table; 0 = as many as fit
   uint32_t now = 0;     // device millis()
@@ -41,6 +42,8 @@ NextRace nextRace(const Snapshot& s);
 void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f);
 // A few centred lines, the first one large.
 void drawMessage(LovyanGFX& g, int w, int h, int top, const std::vector<std::string>& lines);
+// A strip along the bottom of a screen that is already drawn: a problem, or just news.
+void drawStrip(LovyanGFX& g, int w, int h, const std::string& text, bool problem);
 void drawMenu(LovyanGFX& g, int w, int h, int top, const Menu& menu);
 // What the start-up screens say. Kept here so the images in docs/images show the real words.
 std::vector<std::string> connectingLines();

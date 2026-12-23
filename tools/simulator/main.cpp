@@ -17,6 +17,7 @@
 #include "app.h"
 #include "driver_search.h"
 #include "follower.h"
+#include "mock/card.h"
 #include "mock/readings.h"
 #include "saved_day.h"
 #include "text.h"
@@ -151,10 +152,10 @@ int window(bool* open) {
                   return true;
                 },
                 [&] { setup = true; }, [] { return settingsAddress; }, [] { return std::string("this computer"); },
-                localTime});
+                localTime, mock::Card{{{"/logo.jpg", "tools/mock/card/logo.jpg"}, {"/picture.jpg", "tools/mock/card/picture.jpg"}}}.reader()});
   appPointer = &app;
   if (!app.begin()) return 1;
-  app.message(connectingLines());
+  if (!app.startPicture(connectingLines()[1])) app.message(connectingLines());
   useConfig(c);
   app.setConfig(c, now());
   app.welcome(now() + 1000);

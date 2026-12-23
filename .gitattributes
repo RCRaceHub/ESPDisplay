@@ -1,4 +1,6 @@
 * text=auto
 *.png binary
+*.jpg binary
 Makefile text eol=lf
-test/host/fixtures/* text eol=lf
+test/host/fixtures/*.html text eol=lf
+test/host/fixtures/*.json text eol=lf

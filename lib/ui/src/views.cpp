@@ -127,13 +127,14 @@ int header(Canvas& c, const Frame& f) {
   return hh;
 }
 
-int footer(Canvas& c, const Frame& f) {
-  if (f.status.empty()) return c.h;
+int strip(Canvas& c, const std::string& text, bool problem) {
   int hh = c.px(22), y = c.h - hh;
-  c.box(0, y, c.w, hh, kAmber);
-  c.text(f.status, c.w / 2, y + hh / 2, 10, 0x000000, middle_center, c.w - c.px(10));
+  c.box(0, y, c.w, hh, problem ? kAmber : kPanel);
+  c.text(text, c.w / 2, y + hh / 2, 10, problem ? 0x000000 : kText, middle_center, c.w - c.px(10));
   return y;
 }
+
+int footer(Canvas& c, const Frame& f) { return f.status.empty() ? c.h : strip(c, f.status, true); }
 
 void table(Canvas& c, const std::vector<Row>& rows, int top, int bottom, int maxRows) {
   int rowH = c.px(24);
@@ -497,6 +498,13 @@ void weatherView(Canvas& c, const Frame& f, int top, int bottom) {
   temperatureGraph(c, f, top + c.px(84), bottom - c.px(6));
 }
 
+// Only when there is no picture: App draws the picture itself.
+void pictureView(Canvas& c, const Frame& f, int top, int bottom) {
+  int y = (top + bottom) / 2 - c.px(12);
+  for (size_t i = 0; i < f.noPicture.size(); i++, y += c.px(26))
+    c.text(f.noPicture[i], c.w / 2, y, c.fit(f.noPicture[i], i ? 11 : 16, c.w - c.px(20)), i ? kDim : kText, middle_center);
+}
+
 int menuTop(int h) { return h * 34 / 240; }
 int menuRows(const Menu& m) { return std::max<int>(1, (m.items.size() + m.columns - 1) / m.columns); }
 
@@ -571,7 +579,13 @@ void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
     case View::NextDrivers: nextDriversView(c, f, y, bottom); break;
     case View::MyRaces: myRacesView(c, f, y, bottom); break;
     case View::Weather: weatherView(c, f, y, bottom); break;
+    case View::Picture: pictureView(c, f, y, bottom); break;
   }
+}
+
+void drawStrip(LovyanGFX& g, int w, int h, const std::string& text, bool problem) {
+  Canvas c(g, w, h, 0);
+  strip(c, text, problem);
 }
 
 void drawMessage(LovyanGFX& g, int w, int h, int top, const std::vector<std::string>& lines) {

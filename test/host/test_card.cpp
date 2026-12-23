@@ -1,0 +1,195 @@
+// Runs src/card.cpp against a pretend card. Run with: make test
+#include "card.h"
+
+#include <SD.h>
+#include <esp_heap_caps.h>
+
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <thread>
+
+static int checks = 0, failures = 0;
+#define OK(x) \
+  do { \
+    checks++; \
+    if (!(x)) { \
+      failures++; \
+      printf("test_card.cpp:%d: %s\n", __LINE__, #x); \
+    } \
+  } while (0)
+
+using card::Mounted;
+using card::State;
+
+FakeSpi SPI;
+FakeSd SD;
+static size_t largest = 100000, unused = 100000;
+// Memory without the 8BIT flag includes what can only hold code.
+size_t heap_caps_get_largest_free_block(uint32_t caps) { return caps & MALLOC_CAP_8BIT ? largest : 1000000; }
+size_t heap_caps_get_free_size(uint32_t caps) { return caps & MALLOC_CAP_8BIT ? unused : 1000000; }
+
+// Faults of the card.
+static int failRename = 0;  // which one from now fails; 0 = none
+static bool failSync = false;
+extern "C" int __real_rename(const char*, const char*);
+extern "C" int __wrap_rename(const char* from, const char* to) {
+  if (failRename > 0 && --failRename == 0) return -1;
+  if (std::filesystem::exists(to)) return -1;  // as FAT does
+  return __real_rename(from, to);
+}
+extern "C" int __real_fsync(int);
+extern "C" int __wrap_fsync(int f) { return failSync ? -1 : __real_fsync(f); }
+
+static uint32_t waited = 0;
+static bool selected = false;
+void delay(uint32_t ms) { waited += ms; }
+void digitalWrite(int, int level) {
+  selected = level == LOW;
+  SPI.sent = SPI.answer = 0;
+}
+
+uint8_t FakeSpi::transfer(uint8_t out) {
+  static const uint8_t reset[] = {0x40, 0, 0, 0, 0, 0x95};
+  if (!fitted || !selected) return 0xFF;
+  if (answer > 0) return --answer == 0 ? 0x01 : 0xFF;
+  sent = out == reset[sent] ? sent + 1 : 0;
+  if (sent == 6) {
+    sent = 0;
+    if (deafTo > 0) deafTo--;
+    else answer = 3;
+  }
+  return 0xFF;
+}
+
+bool FakeSd::begin(uint8_t cs, FakeSpi&, uint32_t, const char* root, uint8_t files) {
+  OK(cs == 5 && std::string(root) == CARD_ROOT && files == 1);
+  if (pulledOut) return SPI.fitted = false;
+  if (fat32) mounts++;
+  return fat32;
+}
+
+static const std::filesystem::path root = CARD_ROOT;
+
+static void fit() {
+  std::filesystem::remove_all(root);
+  std::filesystem::create_directories(root);
+  SPI = FakeSpi();
+  SPI.fitted = true;
+  SD = FakeSd();
+}
+
+static std::string content(const char* name) {
+  std::ifstream f(root / name);
+  return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+static void finding() {
+  card::begin({18, 19, 23, 5});
+  OK(!card::present());
+  {
+    Mounted sd;
+    OK(!sd && sd.state == State::Missing && SD.mounts == 0);
+    OK(!sd.append("/a.txt", "x") && !sd.replace("/a.txt", "x"));
+  }
+  OK(SD.unmounts == 0);
+  OK(waited < 50);  // it mustn't hold up the screen
+
+  fit();
+  SPI.deafTo = 2;
+  OK(card::present() && SD.mounts == 0);
+  SD.fat32 = false;
+  OK(Mounted().state == State::Unreadable);
+  SD.fat32 = true;
+  largest = 5000;
+  OK(Mounted().state == State::Busy);
+  largest = 100000;
+  unused = 20000;
+  OK(Mounted().state == State::Busy);
+  unused = 100000;
+  OK(Mounted().state == State::Ready);
+  OK(SD.mounts == 1 && SD.unmounts == 1);
+  SD.pulledOut = true;
+  OK(Mounted().state == State::Missing);
+  for (State s : {State::Missing, State::Unreadable, State::Busy}) OK(*card::problem(s));
+  OK(!*card::problem(State::Ready));
+}
+
+static void sharing() {
+  fit();
+  auto elsewhere = [](auto what) {
+    std::thread(what).join();
+  };
+  {
+    Mounted sd;
+    SPI.fitted = false;  // a mounted card must not be asked to reset
+    OK(card::present());
+    {
+      Mounted again;
+      OK(again && SD.mounts == 1);
+    }
+    OK(SD.unmounts == 0);  // still in use
+    elsewhere([] { OK(Mounted(10).state == State::Busy && card::present()); });
+  }
+  OK(SD.unmounts == 1);
+  elsewhere([] { OK(Mounted().state == State::Missing); });
+  SPI.fitted = true;
+  elsewhere([] { OK(Mounted().state == State::Ready); });  // a failure doesn't keep the lock
+}
+
+static void writing() {
+  fit();
+  Mounted sd;
+  OK(sd.append("/logs/2026/a.csv", "1\n", "name\n"));
+  OK(sd.append("/logs/2026/a.csv", "2\n", "name\n"));
+  OK(content("logs/2026/a.csv") == "name\n1\n2\n");
+  OK(sd.replace("/a.json", "a long first one") && sd.replace("/a.json", "short"));
+  OK(content("a.json") == "short");
+  OK(!std::filesystem::exists(root / "a.json.new"));
+
+  // A file it can't write leaves the old one. A folder in its place stands in for a full card.
+  std::filesystem::create_directories(root / "a.json.new");
+  OK(!sd.replace("/a.json", "new"));
+  OK(content("a.json") == "short");
+  OK(!sd.append("/logs", "x"));
+
+  // The card doesn't confirm a write: it's reported, and trying again leaves no half lines or second header.
+  std::filesystem::remove(root / "a.json.new");
+  failSync = true;
+  OK(!sd.append("/logs/2026/a.csv", "3\n", "name\n") && !sd.append("/new.csv", "1\n", "name\n"));
+  OK(!sd.replace("/a.json", "new") && content("a.json") == "short");
+  failSync = false;
+  OK(sd.append("/logs/2026/a.csv", "3\n", "name\n") && sd.append("/new.csv", "1\n", "name\n"));
+  OK(content("logs/2026/a.csv") == "name\n1\n2\n3\n" && content("new.csv") == "name\n1\n");
+}
+
+static void reading() {
+  fit();
+  Mounted sd;
+  std::string text;
+  OK(!sd.read("/a.json", text, 100));
+  OK(sd.replace("/a.json", "first") && sd.read("/a.json", text, 5) && text == "first");
+  OK(!sd.read("/a.json", text, 4));  // too large
+  // Either rename can fail, and the old file is still there.
+  for (int at : {1, 2}) {
+    failRename = at;
+    OK(!sd.replace("/a.json", "second") && failRename == 0);
+    OK(sd.read("/a.json", text, 100) && text == "first");
+  }
+  // The power went between the two.
+  std::filesystem::rename(root / "a.json", root / "a.json.old");
+  OK(sd.read("/a.json", text, 100) && text == "first");
+  OK(sd.replace("/a.json", "second") && sd.read("/a.json", text, 100) && text == "second");
+  OK(!std::filesystem::exists(root / "a.json.old"));
+}
+
+int main() {
+  finding();
+  sharing();
+  writing();
+  reading();
+  std::filesystem::remove_all(root);
+  printf("%d checks, %d failed\n", checks, failures);
+  return failures != 0;
+}

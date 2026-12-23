@@ -10,7 +10,7 @@ Click for the menu. The first build takes a few minutes. On Windows it needs [WS
 
 It runs the device's own code for reading race data, choosing the screen, drawing and touch. WiFi, memory limits, the weather sensor and the real panel can only be tested on a board.
 
-The **Weather** screen has made-up readings.
+The **Weather** screen has made-up readings. The pictures in `tools/mock/card` stand in for a microSD card.
 
 It starts with three profiles: the mock meeting through RC-Results, the same meeting through RCTC, and the real Glasgow RC page.
 

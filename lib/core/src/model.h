@@ -86,6 +86,7 @@ struct Snapshot {
   bool isSaved() const { return savedAt.tm_mday > 0; }
   std::string listedAs;     // who has the racer's transponder in the lists, when the racer isn't in them
   std::shared_ptr<const Weather> weather;  // from the stand, whichever the source; null with no sensor
+  bool picture = false;  // whether there may be one to show; App keeps it
 };
 
 // Fills lapsDown and gapMs from laps and total time, for sources that don't give them.

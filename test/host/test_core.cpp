@@ -11,6 +11,7 @@
 #include "club_list.h"
 #include "driver_search.h"
 #include "follower.h"
+#include "picture.h"
 #include "rcresults.h"
 #include "rctc.h"
 #include "saved_day.h"
@@ -475,7 +476,7 @@ struct Without {
 static void screensPerSource() {
   using Views = std::vector<View>;
   for (Source s : {Source::RcResults, Source::Rctc})
-    for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult, View::Qualifying, View::NextDrivers, View::MyRaces, View::Weather}) OK(canShow(s, v));
+    for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult, View::Qualifying, View::NextDrivers, View::MyRaces, View::Weather, View::Picture}) OK(canShow(s, v));
 
   Config c = defaultConfig();
   c.profiles[0].views = c.profiles[1].views = {View::LastResult, View::NowNext, View::Clock};
@@ -1492,7 +1493,35 @@ static void myRacesRctc() {
   EQ(f.data.coming->size(), 4u);
 }
 
+static void pictures() {
+  auto check = [](const std::string& file) {
+    size_t at = 0;
+    return checkJpg(
+        [&](uint8_t* to, size_t n) {
+          n = std::min(n, file.size() - std::min(at, file.size()));
+          std::copy_n(file.data() + std::min(at, file.size()), n, to);
+          at += n;
+          return n;
+        },
+        [&](size_t n) { at += n; });
+  };
+  auto problem = [&](const char* name) { return check(fixture(name)).problem; };
+  OK(problem("wide.jpg") == PictureProblem::None);
+  EQ(check(fixture("wide.jpg")).width, 640);
+  EQ(check(fixture("wide.jpg")).height, 300);
+  OK(problem("small-grey.jpg") == PictureProblem::None);
+  OK(problem("progressive.jpg") == PictureProblem::Progressive);
+  OK(problem("cmyk.jpg") == PictureProblem::Unsupported);
+  OK(problem("too-large.jpg") == PictureProblem::TooLarge);
+  OK(problem("meeting.html") == PictureProblem::NotJpg);
+  const std::string good = fixture("small-grey.jpg");
+  for (size_t n = 0; n < 100; n++) OK(check(good.substr(0, n)).problem == PictureProblem::NotJpg);  // cut short
+  for (PictureProblem p : {PictureProblem::NotJpg, PictureProblem::Progressive, PictureProblem::Unsupported, PictureProblem::TooLarge})
+    OK(*pictureAdvice(p));
+}
+
 int main() {
+  pictures();
   text();
   names();
   liveRacing();

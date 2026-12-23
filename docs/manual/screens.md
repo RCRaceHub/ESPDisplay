@@ -101,6 +101,12 @@ Chosen from the menu before there is anything to show:
 |---|---|---|
 | ![No qualifying order yet](../images/qualifying-none.png) | ![No drivers listed yet](../images/next-drivers-none.png) | ![No races listed yet](../images/my-races-none.png) |
 
+| Picture, with a track map | Picture, with only a logo | At start-up |
+|---|---|---|
+| ![Picture, with a track map](../images/picture.png) | ![Picture, with only a logo](../images/picture-logo.png) | ![At start-up](../images/picture-start.png) |
+
+**Picture** needs a [picture on a microSD card](pictures.md). These are examples.
+
 | No weather sensor |
 |---|
 | ![No weather sensor](../images/weather-none.png) |
@@ -119,6 +125,7 @@ The menu and the settings offer only the screens the profile's system has the da
 | **Next drivers** | Who is in the next race, with car numbers. "BumpUp" is a place still to be won in the final below | Who is in the next race, in grid order |
 | **Clock** | Time and date | Time and date |
 | **Weather** | From the stand's own sensor | From the stand's own sensor |
+| **Picture** | From the microSD card | From the microSD card |
 
 If you switch a profile to a system that can't show one of its screens, the display skips that screen. The profile keeps it for when you switch back.
 
@@ -149,6 +156,10 @@ The last data stays on screen when a connection drops, with the problem along th
 | Loading a profile | No meeting today | WiFi lost |
 |---|---|---|
 | ![Loading a profile](../images/loading.png) | ![No meeting today](../images/no-meeting.png) | ![WiFi lost](../images/error-wifi-lost.png) |
+
+| Connection lost, on the Picture screen | No picture on the card | No card | A picture it can't show |
+|---|---|---|---|
+| ![Connection lost, on the Picture screen](../images/picture-problem.png) | ![No picture on the card](../images/picture-none.png) | ![No card](../images/picture-no-card.png) | ![A picture it can't show](../images/picture-progressive.png) |
 
 | RC-Results not reachable | RCTC not reachable |
 |---|---|

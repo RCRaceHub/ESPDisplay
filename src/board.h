@@ -6,6 +6,8 @@
 #include <Arduino.h>
 #include <LovyanGFX.hpp>
 
+#include "card.h"
+
 // The newer ST7789 looks washed out with LovyanGFX's voltage and gamma settings, which are for an
 // older one. It keeps its own, apart from the setting that fits the picture's direction to the glass.
 class NewerST7789 : public lgfx::Panel_ST7789 {
@@ -126,6 +128,8 @@ class Display : public lgfx::LGFX_Device {
 
 // The CN1 connector, for a sensor.
 constexpr int kSensorSda = 27, kSensorScl = 22;
+// The microSD slot, which has its own bus.
+constexpr card::Pins kCard = {18, 19, 23, 5};
 #else
 #error "No board chosen: add a BOARD_ flag to the environment in platformio.ini"
 #endif

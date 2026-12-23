@@ -17,9 +17,10 @@ CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core
 CORE = $(wildcard lib/core/src/*.cpp)
 
 .PHONY: test
-test: build/test_core build/test_sensor
+test: build/test_core build/test_sensor build/test_card
 	./build/test_core
 	./build/test_sensor
+	./build/test_card
 	python3 -m unittest discover -s test/mock
 
 build/test_core: $(LIBS_CHANGED) test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
@@ -33,6 +34,12 @@ build/test_sensor: $(LIBS_CHANGED) test/host/test_sensor.cpp $(wildcard test/hos
 	$(CC) -O1 -g -c $(BME280)/bme280.c -o build/bme280.o
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -Itest/host/fake -Isrc -isystem $(BME280) -o $@ \
 		test/host/test_sensor.cpp src/sensor.cpp build/bme280.o
+
+# The device's own card code, with a pretend card that is a folder in build.
+build/test_card: test/host/test_card.cpp $(wildcard test/host/fake/* src/card.*)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
+		-Wl,--wrap=rename,--wrap=fsync test/host/test_card.cpp src/card.cpp -lpthread
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \
@@ -57,17 +64,17 @@ build/$(LGFX_NAME)/%.cpp.o: $(LGFX)/%.cpp
 	@mkdir -p $(@D)
 	$(CXX) -std=gnu++17 -O1 -w $(LGFX_FLAGS) -c $< -o $@
 
-build/preview_views: $(LIBS_CHANGED) tools/preview/main.cpp tools/mock/readings.h $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
+build/preview_views: $(LIBS_CHANGED) tools/preview/main.cpp $(wildcard tools/mock/*.h tools/mock/card/*) $(wildcard lib/ui/src/*) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ tools/preview/main.cpp \
-		lib/ui/src/views.cpp lib/ui/src/menu.cpp $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
+		$(wildcard lib/ui/src/*.cpp) $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
 # Taps through the menu on a screen in memory.
 .PHONY: test-app
 test-app: build/test_app
 	./build/test_app
 
-build/test_app: $(LIBS_CHANGED) test/host/test_app.cpp $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
-	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -o $@ test/host/test_app.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
+build/test_app: $(LIBS_CHANGED) test/host/test_app.cpp tools/mock/card.h $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ test/host/test_app.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
 		$(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
 # The display in a window, with a mock race day. Also needs libcurl4-openssl-dev.
@@ -79,6 +86,6 @@ simulate: build/simulator
 check-sources: build/simulator
 	python3 tools/simulator/run.py --check
 
-build/simulator: $(LIBS_CHANGED) tools/simulator/main.cpp tools/mock/readings.h $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+build/simulator: $(LIBS_CHANGED) tools/simulator/main.cpp $(wildcard tools/mock/*.h) $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -o $@ tools/simulator/main.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
 		$(LGFX_OBJ) $(shell sdl2-config --libs) -lcurl -lpthread

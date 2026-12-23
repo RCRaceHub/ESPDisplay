@@ -6,7 +6,9 @@
 #include <fstream>
 #include <iterator>
 
+#include "app.h"
 #include "follower.h"
+#include "mock/card.h"
 #include "mock/readings.h"
 #include "rcresults.h"
 #include "rctc.h"
@@ -15,6 +17,15 @@
 static std::string fixture(const char* name) {
   std::ifstream f(std::string(FIXTURES "/") + name);
   return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+// The Cheap Yellow Display's size goes in the docs; the larger one only checks that layouts scale.
+static void savePng(const std::string& name, int w, int h, LGFX_Sprite& full) {
+  size_t len = 0;
+  void* png = full.createPng(&len, 0, 0, w, h);
+  std::string path = w == 320 ? "docs/images/" + name + ".png" : "build/preview/" + name + "-large.png";
+  std::ofstream(path, std::ios::binary).write((const char*)png, len);
+  free(png);
 }
 
 template <class Draw>
@@ -28,12 +39,42 @@ static void save(const std::string& name, int w, int h, Draw draw) {
     draw(band, top);
     band.pushSprite(&full, 0, top);
   }
-  size_t len = 0;
-  void* png = full.createPng(&len, 0, 0, w, h);
-  // The Cheap Yellow Display's size goes in the docs; the larger one only checks that layouts scale.
-  std::string path = w == 320 ? "docs/images/" + name + ".png" : "build/preview/" + name + "-large.png";
-  std::ofstream(path, std::ios::binary).write((const char*)png, len);
-  free(png);
+  savePng(name, w, h, full);
+}
+
+// The Picture screen, drawn by App itself, with these files as the card.
+static void savePicture(const std::string& name, int w, int h, const mock::Card& card, const std::string& status, bool starting) {
+  LGFX_Sprite full;
+  full.setColorDepth(16);
+  full.createSprite(w, h);
+  Config c = defaultConfig();
+  c.profiles[0].views = {View::Picture};
+  App app(full, {nullptr, nullptr, [] { return std::string(); }, [] { return std::string(); }, [](tm& t) {
+                   t = {};
+                   t.tm_hour = 20;
+                   t.tm_min = 41;
+                   return true;
+                 }, card.reader()});
+  app.begin();
+  app.setConfig(c, 0);
+  Snapshot s;
+  s.event = "Glasgow RC";
+  if (starting) {
+    app.startPicture(connectingLines()[1]);
+  } else {
+    app.touch(true, 10, 100, 1000);  // chosen from the menu, so that it says when there is none
+    app.touch(false, 0, 0, 1100);
+    const Menu menu = makeMenu(Page::Views, c, Scheduler(), "", "");
+    for (int y = h - 1; y > 0; y--) {
+      int item = menuItemAt(w, h, menu, 10, y);
+      if (item < 0 || menu.items[item].action != Action::ShowView || menu.items[item].arg != (int)View::Picture) continue;
+      app.touch(true, 10, y, 2000);
+      app.touch(false, 0, 0, 2100);
+      break;
+    }
+    app.draw(s, status, 2200);
+  }
+  savePng(name, w, h, full);
 }
 
 static Snapshot rcResults(const char* page) {
@@ -213,6 +254,16 @@ static void screens(int w, int h) {
   options = {};
   view("weather-start", View::Weather, justOn);
   view("weather-none", View::Weather, racing);
+
+  const mock::Card both{{{"/logo.jpg", "tools/mock/card/logo.jpg"}, {"/picture.jpg", "tools/mock/card/picture.jpg"}}},
+      logo{{{"/logo.jpg", "tools/mock/card/logo.jpg"}}}, progressive{{{"/logo.jpg", FIXTURES "/progressive.jpg"}}};
+  savePicture("picture-start", w, h, both, "", true);
+  savePicture("picture-logo", w, h, logo, "", false);
+  savePicture("picture", w, h, both, "", false);
+  savePicture("picture-problem", w, h, both, "WiFi lost, reconnecting", false);
+  savePicture("picture-none", w, h, {}, "", false);
+  savePicture("picture-no-card", w, h, {{}, "No memory card"}, "", false);  // as in src/card.cpp
+  savePicture("picture-progressive", w, h, progressive, "", false);
 
   // The status texts come from src/feed.cpp.
   view("loading", View::Clock, nothing, "Loading Glasgow RC");
