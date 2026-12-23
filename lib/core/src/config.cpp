@@ -11,7 +11,7 @@ static const struct {
   const char* id;
 } kViews[] = {{View::Clock, "clock"}, {View::NowNext, "now-next"}, {View::Live, "live"},
               {View::LastResult, "last-result"}, {View::Qualifying, "qualifying"}, {View::NextDrivers, "next-drivers"},
-              {View::Weather, "weather"}};
+              {View::MyRaces, "my-races"}, {View::Weather, "weather"}};
 
 const char* viewId(View v) {
   for (auto& k : kViews)
@@ -20,9 +20,9 @@ const char* viewId(View v) {
 }
 
 std::vector<View>& viewsFrom(Source s) {
-  static std::vector<View> rcResults = {View::Live, View::NowNext, View::LastResult,
+  static std::vector<View> rcResults = {View::MyRaces, View::Live, View::NowNext, View::LastResult,
                                         View::Qualifying, View::NextDrivers, View::Clock, View::Weather};
-  static std::vector<View> rctc = {View::Live, View::NowNext, View::LastResult,
+  static std::vector<View> rctc = {View::MyRaces, View::Live, View::NowNext, View::LastResult,
                                    View::Qualifying, View::NextDrivers, View::Clock, View::Weather};
   return s == Source::Rctc ? rctc : rcResults;
 }
@@ -50,6 +50,11 @@ Config defaultConfig() {
   rctc.name = "RCTC";
   rctc.source = Source::Rctc;
   rctc.rctcUrl = "http://192.168.1.50:8080";
+  // A racer at the stand wants to see what is on and when they race, also while a race is on.
+  for (Profile* p : {&club, &rctc}) {
+    p->views = {View::MyRaces, View::Live};
+    p->followRace = false;
+  }
   c.profiles = {club, rctc};
   return c;
 }
@@ -111,6 +116,7 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
   JsonObjectConst display = doc["display"];
   int oldBrightness = doc["profiles"][c.active]["brightness"] | c.display.brightness;
   c.display.brightness = clamp(display["brightness"] | oldBrightness, 5, 100);
+  c.display.racer = trim(display["racer"] | "");
   c.display.upsideDown = display["upsideDown"] | (doc["upsideDown"] | false);
   c.display.invertColours = display["invertColours"] | (doc["invertColours"] | false);
   c.display.analogueClock = display["analogueClock"] | false;
@@ -123,6 +129,7 @@ std::string configToJson(const Config& c, bool withPasswords) {
   JsonDocument doc;
   doc["version"] = 2;
   JsonObject display = doc["display"].to<JsonObject>();
+  display["racer"] = c.display.racer;
   display["brightness"] = c.display.brightness;
   display["upsideDown"] = c.display.upsideDown;
   display["invertColours"] = c.display.invertColours;

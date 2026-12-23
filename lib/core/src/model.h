@@ -51,6 +51,18 @@ struct Table {
 // Shared, not copied, each time the screen takes a snapshot: a big meeting has many drivers.
 using Tables = std::shared_ptr<const std::vector<Table>>;
 
+// A race on now or still to come, for the racer whose stand this is.
+struct ComingRace {
+  std::string title;      // "Race 3"
+  std::string className;
+  std::string round;      // "Round 2" or "Finals 1"
+  bool onTrack = false;
+  bool driversKnown = false;
+  bool mine = false;      // the racer is in it
+  bool maybe = false;     // or will be, if they move up from the final below
+  std::string car;        // their number in it, if known
+};
+
 struct Snapshot {
   std::string event;
   Phase phase = Phase::None;
@@ -63,6 +75,9 @@ struct Snapshot {
   Tables qualifying;      // by class; null until known, never empty
   RaceLabel driversRace;  // the next race to start, for `drivers`
   std::vector<Row> drivers;
+  std::shared_ptr<const std::vector<ComingRace>> coming;  // in running order; null until known
+  std::string notComing;   // what to say when the racer is in none of them
+  bool racerFound = false;  // in any list, so the name is right
   std::shared_ptr<const Weather> weather;  // from the stand, whichever the source; null with no sensor
 };
 

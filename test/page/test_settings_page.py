@@ -43,7 +43,7 @@ class SettingsPageTest(unittest.TestCase):
         self.file = Path(folder.name) / "settings.json"
         self.file.write_text(json.dumps({
             "version": 2, "active": 0,
-            "display": {"brightness": 80, "upsideDown": False, "invertColours": False, "analogueClock": False,
+            "display": {"racer": "", "brightness": 80, "upsideDown": False, "invertColours": False, "analogueClock": False,
                         "twelveHour": False},
             "networks": [{"ssid": "Track", "password": "secret"}],
             "profiles": [profile(), profile(name="<b>RCTC</b>", source="rctc", rctcUrl="http://10.0.0.2:8080")]}))
@@ -113,12 +113,16 @@ class SettingsPageTest(unittest.TestCase):
         self.page.select_option("[data-k=source]", "rctc")
         expect(live).to_contain_text("time left")
 
+    def test_your_name(self):
+        self.page.get_by_label("Your name").fill("Zoë O'Mock")
+        self.assertEqual(self.save()["display"]["racer"], "Zoë O'Mock")
+
     def test_offers_only_the_screens_the_source_can_show(self):
         self.page.evaluate("delete SHOWS.rctc['now-next']; c.profiles[0].views = ['live', 'now-next', 'clock']; draw()")
         rows = self.page.locator("#views .row")
-        expect(rows).to_have_count(7)
+        expect(rows).to_have_count(8)
         self.page.select_option("[data-k=source]", "rctc")
-        expect(rows).to_have_count(6)
+        expect(rows).to_have_count(7)
         expect(self.page.locator("#views")).not_to_contain_text("Now and next")
         self.page.locator("#views .row", has_text="2. Clock").get_by_role("button", name="Up").click()
         self.page.locator("#views .row", has_text="2. Live race").get_by_role("button", name="Remove").click()
@@ -182,7 +186,7 @@ class SettingsPageTest(unittest.TestCase):
         self.load({"active": 1, "invertColours": True, "profiles": [profile(brightness=20), profile(name="B", brightness=45)]})
         expect(self.page.locator("[data-g=brightness]")).to_have_value("45")
         saved = self.save()
-        self.assertEqual(saved["display"], {"brightness": 45, "upsideDown": False, "invertColours": True,
+        self.assertEqual(saved["display"], {"racer": "", "brightness": 45, "upsideDown": False, "invertColours": True,
                                             "analogueClock": False, "twelveHour": False})
         self.assertEqual(saved["profiles"][1], profile(name="B"))
 

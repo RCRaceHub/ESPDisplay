@@ -1,8 +1,11 @@
 #include "text.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <vector>
 
 std::string trim(const std::string& s) {
   size_t a = s.find_first_not_of(" \t\r\n");
@@ -167,4 +170,21 @@ long long parseHttpDate(const std::string& s) {
   long long doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
   long long days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
   return days * 86400 + hh * 3600 + mm * 60 + ss;
+}
+
+static std::vector<std::string> words(const std::string& s) {
+  std::vector<std::string> out(1);
+  for (unsigned char c : s) {
+    if (isalnum(c)) out.back() += (char)tolower(c);
+    else if (c != '\'' && !out.back().empty()) out.emplace_back();  // O'Neil is one word
+  }
+  if (out.back().empty()) out.pop_back();
+  return out;
+}
+
+bool sameName(const std::string& listed, const std::string& wanted) {
+  const auto have = words(listed), want = words(wanted);
+  return !want.empty() && std::all_of(want.begin(), want.end(), [&](const std::string& w) {
+    return std::find(have.begin(), have.end(), w) != have.end();
+  });
 }

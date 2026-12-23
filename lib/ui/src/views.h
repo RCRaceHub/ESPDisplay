@@ -20,12 +20,20 @@ struct Frame {
   tm local = {};        // the same time, for the Clock screen
   bool analogue = false;  // the Clock screen as a dial
   std::string status;   // a problem or hint shown along the bottom; empty for none
+  std::string racer;    // whose stand it is; empty for nobody
   int rows = 0;         // rows of a table; 0 = as many as fit
   uint32_t now = 0;     // device millis()
   uint32_t shownMs = 0;  // how long this view has been up, in all; long lists turn their pages by it
 
   void setTime(const tm& t, const DisplayOptions& d);
 };
+
+// What My races says at the top.
+struct NextRace {
+  std::string big, small;
+  uint32_t colour;
+};
+NextRace nextRace(const Snapshot& s);
 
 // Draws the part of a w x h screen that starts at line `top` into g.
 void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f);

@@ -97,6 +97,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/api/v1/boards/qualifying", "/api/v1/boards/live-qualifying", "/api/v1/boards/ticker"):
             return {"qualifying": rctc.qualifying, "live-qualifying": rctc.live_qualifying,
                     "ticker": rctc.ticker}[path.rsplit("/", 1)[1]](day)
+        if path == "/api/v1/public/events/1/races":
+            return rctc.races(day) if day.meeting_today else None
         if path == "/api/v1/boards/now-next":
             return rctc.now_next(day)
         if path == "/api/v1/boards/results":

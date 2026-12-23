@@ -2,6 +2,7 @@
 // Run with: make test-app
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 
 #include "app.h"
 
@@ -42,6 +43,8 @@ struct Device {
     lcd.setColorDepth(16);
     lcd.createSprite(320, 240);
     OK(app.begin());
+    config.profiles[0].views = {View::NowNext, View::LastResult, View::Clock};
+    config.profiles[0].followRace = true;
     app.setConfig(config, now);
     Row r;
     r.pos = 1;
@@ -84,11 +87,11 @@ constexpr int kLeft = 80, kRight = 240, kView1 = 54, kView2 = 95, kView3 = 136, 
 constexpr int kRow1 = 58, kRow2 = 109, kRow3 = 160;
 // Middles of the rows of the Settings list, and of the tiles on its Screens page.
 constexpr int kProfile = 54, kScreens = 95, kDisplay = 136, kWifi = 177, kBack = 218;
-constexpr int kTile1 = 49, kTile2 = 83, kTile3 = 117, kTile4 = 151, kTile5 = 185, kTile6 = 219;
+constexpr int kTile1 = 49, kTile2 = 83, kTile4 = 151, kTile5 = 185, kTile6 = 219;
 
 static void openSettings(Device& d, int row) {
   d.tap(160, 120);
-  d.tap(kLeft, kView5);
+  d.tap(kRight, kView5);
   d.tap(160, row);
 }
 
@@ -101,7 +104,7 @@ static void views() {
   d.tap(300, 10);  // Close
   OK(d.screen() == live);
 
-  const int tiles[][2] = {{kRight, kView1}, {kLeft, kView2}, {kRight, kView2}, {kLeft, kView3}, {kRight, kView3}, {kLeft, kView4}};
+  const int tiles[][2] = {{kLeft, kView1}, {kLeft, kView2}, {kRight, kView2}, {kLeft, kView3}, {kRight, kView3}, {kLeft, kView4}, {kRight, kView4}};
   std::string before = live;
   for (auto& t : tiles) {
     d.tap(160, 120);
@@ -114,7 +117,7 @@ static void views() {
   }
   d.tap(160, 120);
   OK(d.screen() != menu);  // the chosen one is marked instead of Automatic
-  d.tap(kRight, kView4);
+  d.tap(kLeft, kView5);
   OK(d.screen() == live);
 
   d.tap(160, 120);
@@ -128,7 +131,7 @@ static void settings() {
   Device d;
   d.tap(160, 120);
   const std::string menu = d.screen();
-  d.tap(kLeft, kView5);
+  d.tap(kRight, kView5);
   const std::string settings = d.screen();
   OK(settings != menu);
   d.tap(160, kBack);
@@ -158,29 +161,29 @@ static void screenSettings() {
   openSettings(d, kScreens);
   const std::string before = d.screen();
   auto p = [&]() -> const Profile& { return d.config.profile(); };
-  d.tap(kLeft, kTile1);  // Live race goes last
+  d.tap(kRight, kTile1);  // Live race goes last
   OK(p().views == (std::vector<View>{View::NowNext, View::LastResult, View::Clock, View::Live}));
   OK(d.screen() != before);  // still open, with the new value
-  d.tap(kLeft, kTile1);
-  OK(d.screen() == before);
   d.tap(kRight, kTile1);
+  OK(d.screen() == before);
   d.tap(kLeft, kTile2);
+  d.tap(kRight, kTile2);
   int saves = d.saves;
-  d.tap(kRight, kTile3);  // the only one left stays
+  d.tap(kLeft, kTile4);  // the only one left stays
   OK(p().views == std::vector<View>{View::Clock} && d.saves == saves);
-  d.tap(kRight, kTile4);
+  d.tap(kLeft, kTile5);
   OK(!p().followRace);
   for (int want : {15, 20, 30, 60, 5}) {
-    d.tap(kLeft, kTile5);
+    d.tap(kRight, kTile5);
     OK(p().dwellSec == want);
   }
   for (int want : {3, 4, 5, 6, 0}) {
-    d.tap(kRight, kTile5);
+    d.tap(kLeft, kTile6);
     OK(p().rows == want);
   }
-  OK(d.config.profiles[1].followRace);  // the other profile is left alone
+  OK(!d.config.profiles[1].followRace && d.config.profiles[1].dwellSec == 10);  // the other profile is left alone
   d.now += 15000;
-  d.tap(kLeft, kTile6);  // Back, as each tap starts the 20 seconds again
+  d.tap(kRight, kTile6);  // Back, as each tap starts the 20 seconds again
   d.now += 15000;
   d.tap(160, kDisplay);
   d.tap(kRight, kRow1);
@@ -221,7 +224,7 @@ static void pages() {
   Device d;
   auto choose = [&] {
     d.tap(160, 120);
-    d.tap(kRight, kView2);
+    d.tap(kLeft, kView3);
   };
   OK(d.app.needed() == Views(0b1011));  // the profile's three
   choose();
@@ -265,7 +268,7 @@ static void pages() {
   h.data.current.className = "Truck";
   h.data.qualifying = std::make_shared<const std::vector<Table>>(std::vector<Table>{{0, "Buggy", h.data.drivers}, one, two});
   h.tap(160, 120);
-  h.tap(kRight, kView2);
+  h.tap(kLeft, kView3);
   const std::string heat1 = h.screen();
   h.now += 5000;
   OK(h.screen() != heat1);
@@ -273,10 +276,68 @@ static void pages() {
   OK(h.screen() == heat1);
 }
 
+// The race on now and the next stay in place while the later ones take turns.
+static void myRaces() {
+  Device d;
+  auto races = std::make_shared<std::vector<ComingRace>>();
+  for (int i = 1; i <= 12; i++) races->push_back({"Race " + std::to_string(i), "Buggy", "Round 1", i == 1, true, false, false, ""});
+  d.data.coming = races;
+  d.data.notComing = "Finals not listed yet";
+  d.data.racerFound = true;
+  d.tap(160, 120);
+  d.tap(kLeft, kView1);
+  auto turn = [&] {
+    d.now += 5000;
+    return d.screen();
+  };
+  // Without a name there are 7 lines, so the last 10 races take two turns.
+  const std::string first = d.screen(), second = turn();
+  OK(first != second && turn() == first);
+  d.config.display.racer = "Alex Example";
+  d.app.setConfig(d.config, d.now);
+  const std::string notIn = d.screen();
+  std::vector<std::string> seen = {first, notIn};
+  auto fresh = [&] {
+    std::string s = d.screen();
+    bool is = std::find(seen.begin(), seen.end(), s) == seen.end();
+    seen.push_back(s);
+    return is;
+  };
+  auto says = [&] { return nextRace(d.data).big; };
+  OK(says() == "Finals not listed yet" && nextRace(d.data).small.empty());
+  d.data.racerFound = false;
+  OK(!nextRace(d.data).small.empty() && fresh());
+  // The race on now isn't one to wait for.
+  const std::pair<int, const char*> waits[] = {{11, "10 races before you"}, {2, "1 race before you"}, {1, "You're next"}, {0, "You're racing now"}};
+  for (auto& w : waits) {
+    (*races)[w.first].mine = true;
+    OK(says() == w.second && fresh());
+  }
+  OK(nextRace(d.data).small == "Race 1  Round 1  Buggy");
+  (*races)[0].mine = (*races)[1].mine = false;
+  (*races)[1].maybe = true;
+  OK(says() == "Next, if you move up" && fresh());
+  (*races)[1].maybe = (*races)[2].mine = false;
+  (*races)[0].maybe = true;
+  OK(says() == "10 races before you");
+  (*races)[0].maybe = false;
+  (*races)[3].maybe = true;
+  OK(says() == "2 races, if you move up" && fresh());
+  // Nothing is racing: the first is the next, or on the grid.
+  (*races)[0].onTrack = false;
+  (*races)[0].mine = true;
+  d.data.phase = Phase::Waiting;
+  OK(says() == "You're next");
+  d.data.phase = Phase::Grid;
+  OK(says() == "On the grid now");
+  races->clear();
+  OK(fresh());
+}
+
 static void weather() {
   Device d;
   d.tap(160, 120);
-  d.tap(kLeft, kView4);
+  d.tap(kRight, kView4);
   const std::string none = d.screen();
   WeatherLog log;
   auto after = [&](uint32_t ms, float celsius) {
@@ -354,7 +415,7 @@ static void clockStyles() {
     return d.screen();
   };
   d.tap(160, 120);
-  d.tap(kRight, kView3);  // the clock
+  d.tap(kLeft, kView4);  // the clock
   const std::string unknown = d.screen();
   OK(choose(kLeft) == unknown);  // no hands until the time is known
   OK(d.config.display.analogueClock);
@@ -390,16 +451,16 @@ static void clumsyTaps() {
   const std::string menu = d.screen();
   OK(!d.press(kRight, kView3));  // a bounce chooses nothing
   OK(d.screen() == menu);
-  d.tap(kLeft, kBoth);
+  d.tap(kRight, kBoth);
   const std::string settings = d.screen();
-  OK(!d.press(kLeft, kBoth));
+  OK(!d.press(kRight, kBoth));
   OK(d.screen() == settings);
-  d.tap(kLeft, kBoth);
+  d.tap(kRight, kBoth);
   OK(d.screen() == menu);
-  d.tap(kLeft, kBoth);
+  d.tap(kRight, kBoth);
   OK(!d.press(kLeft, kWifi));  // which would restart the display
   OK(d.wifiSetups == 0 && d.screen() == settings);
-  d.tap(kLeft, kBoth);
+  d.tap(kRight, kBoth);
 
   d.now += 500;
   OK(d.press(kRight, kView3, 2000));  // a long press counts once
@@ -408,13 +469,13 @@ static void clumsyTaps() {
   // Just past the edge is still the tile there.
   const std::string clock = d.screen();
   d.tap(160, 120);
-  d.tap(-10, kView1);
+  d.tap(330, kView1);
   OK(d.screen() == live);
   d.tap(160, 120);
   d.tap(330, kView3);
   OK(d.screen() == clock);
   d.tap(160, 120);
-  d.tap(-10, 250);
+  d.tap(330, 250);
   OK(d.screen() == settings);
 }
 
@@ -438,6 +499,7 @@ int main() {
   screenSettings();
   screensPerSource();
   pages();
+  myRaces();
   weather();
   displaySettings();
   clockStyles();

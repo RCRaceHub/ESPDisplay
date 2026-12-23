@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 
+#include "follower.h"
 #include "mock/readings.h"
 #include "rcresults.h"
 #include "rctc.h"
@@ -42,6 +43,40 @@ static Snapshot rcResults(const char* page) {
   return s;
 }
 
+static std::string replaced(std::string page, const std::string& from, const std::string& to) {
+  size_t at = page.find(from);
+  if (at == std::string::npos) fprintf(stderr, "Not in the page: %s\n", from.c_str()), exit(1);
+  return page.replace(at, from.size(), to);
+}
+
+// The race list as the follower makes it, with `live` as the live page (RC-Results) or no list of races (RCTC).
+static Snapshot myRaces(const std::string& racer, const std::string& live, bool rctcList = false) {
+  Profile p;
+  p.meetingId = 1;
+  p.rctcUrl = "http://rctc";
+  if (live.empty()) p.source = Source::Rctc;
+  Outside outside{[&](const std::string& url, std::string& body, const char*) {
+                    auto is = [&](const char* part) { return url.find(part) != std::string::npos; };
+                    body = is("LiveRace")             ? live
+                           : is("MeetingSummary")     ? fixture("meeting.html")
+                           : is("listingId=128541")   ? fixture("heat-list.html")
+                           : is("listingId=128620")   ? fixture("final-list.html")
+                           : is("now-next")           ? fixture("now-next.json")
+                           : is("live-timing")        ? fixture("live-timing.json")
+                           : is("clock")              ? fixture("clock.json")
+                           : is("ticker")             ? fixture("ticker.json")
+                           : is("public") && rctcList ? fixture("event-races.json")
+                                                      : "";
+                    return !body.empty();
+                  },
+                  [] { return 0u; }, [](tm&) { return false; }};
+  Follower f(p, outside);
+  f.need.set((size_t)View::MyRaces);
+  f.racer = racer;
+  f.step();
+  return f.data;
+}
+
 static void screens(int w, int h) {
   const Snapshot racing = rcResults("live-racing.html"), waiting = rcResults("live-countdown.html"),
                  grid = rcResults("live-red.html"), nothing;
@@ -69,12 +104,14 @@ static void screens(int w, int h) {
   byRounds.drivers = heats[0].rows;
   byRounds.driversRace = {"Race 1 of 3", heats[0].name, "Qualifying, round 2"};
   rctc::parseLiveQualifying(fixture("live-qualifying.json"), rctcLists);
-  rctc::parseTicker(fixture("ticker.json"), rctcLists);
+  bool open = false;
+  rctc::parseTicker(fixture("ticker.json"), rctcLists, open);
   rctcLists.driversRace = rctcLists.next;
 
   Snapshot noLaps = rctcRace;
   noLaps.live.clear();
 
+  std::string racer;
   DisplayOptions options;
   tm local = {};  // Monday 21 December, 20:41:20
   local.tm_hour = 20;
@@ -89,8 +126,33 @@ static void screens(int w, int h) {
     f.data = &s;
     f.setTime(local, options);
     f.status = status;
+    f.racer = racer;
     save(name, w, h, [&](LovyanGFX& g, int top) { drawFrame(g, w, h, top, f); });
   };
+  auto during = [&](const char* page, const char* round, const char* race) {
+    return replaced(replaced(replaced(fixture(page), "Round 3 (of 4) - Finals", round), "Race 5 (of 6)", race), "Festive Team - B Final", "MicroB");
+  };
+  const std::string countdown = replaced(replaced(replaced(fixture("live-countdown.html"), "Round 1 (of 1)", "Round 2 (of 4)"),
+                                                  "Race 3 (of 6)", "Race 3 (of 3)"), "GT12", "MicroB"),
+                    on1 = during("live-racing.html", "Round 2 (of 4) - Qualifying", "Race 1 (of 3)"),
+                    onLast = during("live-racing.html", "Round 4 (of 4) - Qualifying", "Race 3 (of 3)");
+  auto races = [&](const char* name, const char* who, const std::string& page, bool rctcList = false) {
+    racer = who;
+    view(name, View::MyRaces, myRaces(racer, page, rctcList));
+    racer = "";
+  };
+  races("my-races", "Gus Example", countdown);
+  races("my-races-next", "Gus Example", on1);
+  races("my-races-now", "Alex Example", on1);
+  races("my-races-finals", "Hal Example", onLast);
+  races("my-races-moving-up", "Hal Example",
+        replaced(replaced(replaced(fixture("live-finished.html"), "Round 2 (of 2)", "Round 1 (of 2)"),
+                          "Race 3 (of 3) - MicroB - B Final", "Race 2 (of 3) - MicroB - C Final"), "Alex Example", "Hal Example"));
+  races("my-races-not-listed", "Nobody Listed", on1);
+  races("my-races-no-name", "", on1);
+  races("my-races-rctc", "Hal Fixture", "");
+  races("my-races-rctc-list", "Lee Trial", "", true);
+  view("my-races-none", View::MyRaces, nothing);
   view("live-racing", View::Live, racing);
   view("live-grid", View::Live, grid);
   view("live-rctc", View::Live, rctcRace);

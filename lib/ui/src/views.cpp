@@ -10,7 +10,8 @@
 namespace {
 
 constexpr uint32_t kBack = 0x0B0E13u, kPanel = 0x1A2029u, kText = 0xF2F4F7u, kDim = 0x9AA5B4u;
-constexpr uint32_t kGreen = 0x27C267u, kAmber = 0xF5A623u, kRed = 0xE5484Du, kBlue = 0x3E7BFAu, kLine = 0x39424Fu;
+constexpr uint32_t kGreen = 0x27C267u, kAmber = 0xF5A623u, kRed = 0xE5484Du, kBlue = 0x3E7BFAu, kDarkBlue = 0x21407Du,
+                   kLine = 0x39424Fu;
 
 // Draws in screen coordinates, shifted into the current band. `u` is 1 on a 240-line screen.
 class Canvas {
@@ -362,6 +363,51 @@ void nextDriversView(Canvas& c, const Frame& f, int top, int bottom) {
   }
 }
 
+void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
+  const Snapshot& s = *f.data;
+  const int n = s.coming ? s.coming->size() : 0, left = c.px(10), right = c.w - c.px(8);
+  if (n == 0) return emptyView(c, s.coming ? s.notComing.c_str() : "No races listed yet", top, bottom);
+  const std::vector<ComingRace>& races = *s.coming;
+
+  // When the racer is up, in the largest type: it is read from a step or two away.
+  int y = top;
+  if (f.racer.empty()) {
+    c.text("RACES TO COME", left, y + c.px(13), 11, kBlue);
+    c.text("Add your name in the settings to find yours", left, y + c.px(31), 10, kDim, middle_left, right - left);
+    y += c.px(44);
+  } else {
+    const NextRace up = nextRace(s);
+    int name = c.text(f.racer, right, y + c.px(12), 10, kDim, middle_right, c.w / 2);
+    c.text("YOUR NEXT RACE", left, y + c.px(12), 10, kBlue, middle_left, right - left - name - c.px(8));
+    c.text(up.big, left, y + c.px(34), c.fit(up.big, 20, right - left), up.colour);
+    c.text(up.small, left, y + c.px(57), 11, kDim, middle_left, right - left);
+    y += c.px(69);
+  }
+
+  // The race on now and the next one stay; the rest take turns below them.
+  const int rowH = c.px(24), lines = std::max(3, (bottom - y) / rowH);
+  const int fixed = std::min(n, races[0].onTrack ? 2 : 1), turning = lines - fixed;
+  const int pages = std::max(1, (n - fixed + turning - 1) / turning), page = f.shownMs / kPageMs % pages;
+  for (int line = 0; line < lines; line++) {
+    int i = line < fixed ? line : page * turning + line;
+    if (i >= n) break;
+    const ComingRace& r = races[i];
+    int mid = y + rowH / 2;
+    if (r.mine || r.maybe) c.box(0, y, c.w, rowH, r.mine ? kBlue : kDarkBlue);
+    else if (line % 2 == 0) c.box(0, y, c.w, rowH, kPanel);
+    const char* when = r.onTrack ? "NOW" : i == (races[0].onTrack ? 1 : 0) ? "NEXT" : "";
+    c.text(when, left, mid, 10, r.mine ? kText : r.onTrack ? kGreen : kAmber);
+    int x = c.px(56);
+    x += std::max(c.text(r.title, x, mid, 12, kText), c.px(58)) + c.px(8);
+    // The race on now has its clock where the others have their round.
+    bool clock = (r.onTrack || (i == 0 && s.clock.direction < 0)) && s.clock.known;
+    int end = clock ? c.text(formatClock(s.clock.at(f.now)), right, mid, 13, kText, middle_right)
+                    : c.text(r.round, right, mid, 11, r.mine ? kText : kDim, middle_right);
+    c.text(r.className, x, mid, 12, kText, middle_left, right - end - c.px(8) - x);
+    y += rowH;
+  }
+}
+
 std::string number(float v, int decimals) {
   char b[16];
   snprintf(b, sizeof b, "%.*f", decimals, v);
@@ -448,6 +494,25 @@ int menuRowHeight(int h, const Menu& m) {
 
 }  // namespace
 
+NextRace nextRace(const Snapshot& s) {
+  if (!s.coming) return {"", "", kDim};
+  int before = 0;
+  for (const ComingRace& r : *s.coming) {
+    if (!r.mine && (!r.maybe || r.onTrack)) {  // who moved up is driving, not reading this
+      if (!r.onTrack) before++;
+      continue;
+    }
+    std::string where = r.title + "  " + r.round + (r.car.empty() ? "" : "  Car " + r.car) +
+                        (r.className.empty() ? "" : "  " + r.className);
+    const std::string wait = before == 1 ? "1 race" : std::to_string(before) + " races";
+    if (r.maybe) return {before == 0 ? "Next, if you move up" : wait + ", if you move up", where, before == 0 ? kAmber : kText};
+    if (r.onTrack) return {"You're racing now", where, kGreen};
+    if (before > 0) return {wait + " before you", where, kText};
+    return {s.phase == Phase::Grid ? "On the grid now" : "You're next", where, kAmber};
+  }
+  return {s.notComing, s.racerFound ? "" : "Is your name spelled as in the race lists?", kDim};
+}
+
 void Frame::setTime(const tm& t, const DisplayOptions& d) {
   local = t;
   analogue = d.analogueClock;
@@ -470,6 +535,7 @@ void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
     case View::LastResult: resultView(c, f, y, bottom); break;
     case View::Qualifying: qualifyingView(c, f, y, bottom); break;
     case View::NextDrivers: nextDriversView(c, f, y, bottom); break;
+    case View::MyRaces: myRacesView(c, f, y, bottom); break;
     case View::Weather: weatherView(c, f, y, bottom); break;
   }
 }

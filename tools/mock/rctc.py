@@ -77,6 +77,16 @@ def ticker(day):
             "currentMarshals": [], "marshalsPending": False, "topQualifiers": []}
 
 
+def races(day):
+    """The race list of the public data API, which a real RCTC has switched off until the club turns it on."""
+    from race_day import PROGRAMME, Race
+    start = day.number - day.number % len(PROGRAMME)
+    done = {r.id for r in day.finished}
+    status = {"COUNTDOWN": "PENDING", "RACING": "STOPPED" if day.stopped_at else "RUNNING", "RESULT": "FINISHED"}[day.stage]
+    return [_race(r, status if r.id == day.race.id else "FINISHED" if r.id in done else "PENDING")
+            for r in (Race(n, day.race_seconds) for n in range(start, start + len(PROGRAMME)))]
+
+
 def results(day):
     if not day.finished or not day.meeting_today:
         return {"eventId": None, "eventName": None, "race": None, "results": [], "legs": None}
