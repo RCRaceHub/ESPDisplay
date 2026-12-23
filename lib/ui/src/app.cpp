@@ -86,7 +86,8 @@ bool App::startPicture(const std::string& text) {
 // False when there is none to show, with the reason in noPicture_.
 bool App::showPicture(const std::string& status, uint32_t now) {
   if (pictureUp_ && status == pictureStatus_) return true;
-  const uint32_t retry = scheduler_.isAutomatic() ? kPictureRetryMs : kChosenPictureRetryMs;
+  // A faulty card can take seconds, so it isn't tried again soon. Choosing Picture again does it at once.
+  const uint32_t retry = scheduler_.isAutomatic() || pictureTookMs_ > 1000 ? kPictureRetryMs : kChosenPictureRetryMs;
   if (!noPicture_.empty() && now - pictureTriedAt_ < retry + pictureTookMs_) return false;
   // The strip covers an older one, so only its going needs the picture again.
   if (!pictureUp_ || status.empty()) {

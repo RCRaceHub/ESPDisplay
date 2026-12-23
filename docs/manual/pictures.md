@@ -46,6 +46,6 @@ The Picture screen says what is wrong.
 | Save it again as an ordinary JPG | It's an unusual kind, such as one for printing. Open it in a picture editor and save it as JPG |
 | Too large | Make it 320 x 240 |
 | The file may be damaged | Copy it to the card again |
-| Busy. Try again in a moment | It tries again by itself every few seconds |
+| Busy. Try again in a moment | It tries again by itself. To try at once, choose **Picture** in the menu again |
 
 If `picture.jpg` can't be shown, the logo doesn't take its place. Fix or delete `picture.jpg`.
