@@ -11,6 +11,8 @@
 | RC-Results not reachable | The WiFi has no internet, or the site is down |
 | Can't read the RC-Results page | The site has changed, and the firmware needs updating |
 | RCTC not reachable | Check the address, that the display is on the same network as the laptop, and that the laptop's firewall allows port 8080. Some venue WiFi stops devices talking to each other |
+| No memory card | Push the card in until it stays, with the display off. Try another card |
+| Can't read the card | Format it as FAT32 on a computer, which erases it. Larger cards usually come as exFAT |
 | No sensor found | See [Weather sensor](sensor.md#if-it-isnt-found) |
 | No picture, or can't show one | See [Logo and pictures](pictures.md#if-it-doesnt-show) |
 | No clock | The time comes from the internet, or from the race data if there is none |

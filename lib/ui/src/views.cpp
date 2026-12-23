@@ -592,6 +592,11 @@ void drawMenu(LovyanGFX& g, int w, int h, int top, const Menu& menu) {
     }
     c.text(item.text, x + c.px(10), mid, std::max(10.f, c.fit(item.text, 13, room * 19 / 20)), kText, middle_left, room);
   }
+  int y = menuTop(h) + rowH * menu.items.size() + c.px(22);
+  for (const std::string& note : menu.notes) {
+    c.text(note, c.px(10), y, c.fit(note, 11, w - c.px(20)), kDim, middle_left);
+    y += c.px(22);
+  }
 }
 
 std::vector<std::string> connectingLines() { return {"Connecting", "Looking for a saved WiFi network"}; }

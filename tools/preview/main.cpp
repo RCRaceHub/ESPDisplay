@@ -276,6 +276,12 @@ static void screens(int w, int h) {
   menu("menu-profiles", page(Page::Profiles));
   menu("menu-screens", page(Page::Screens));
   menu("menu-display", page(Page::Display));
+  menu("menu-card", page(Page::Card));
+  menu("menu-card-save", page(Page::SaveToCard));
+  menu("menu-card-load", page(Page::LoadFromCard));
+  Menu saved = page(Page::Card);
+  saved.title = "Settings saved to the card";
+  menu("menu-card-saved", saved);
   config.display.pin = "1234";
   menu("menu-settings-pin", page(Page::Settings));
   config.profiles[0].name = "Glasgow RC, club championship";

@@ -6,13 +6,15 @@
 #include "scheduler.h"
 
 // What the touch menu offers, and what each choice does to the settings.
-enum class Page { None, Views, Settings, Profiles, Screens, Display };
+enum class Page { None, Views, Settings, Profiles, Screens, Display, Card, SaveToCard, LoadFromCard };
 
 enum class Action {
   Open,       // arg: a Page
   ShowView,   // arg: a View
   Automatic,
   SetUpWifi,
+  SaveSettings,
+  LoadSettings,
   // These change the settings; see applyChange.
   UseProfile,  // arg: its index
   ToggleView,  // arg: a View
@@ -41,6 +43,7 @@ struct Menu {
   std::string title;
   int columns = 1;
   std::vector<MenuItem> items;
+  std::vector<std::string> notes = {};  // under the items; only for one column
 };
 
 Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network);
