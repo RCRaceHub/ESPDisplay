@@ -8,7 +8,9 @@
 #include "rctc.h"
 #include "text.h"
 
-static constexpr uint32_t kRetryMs = 30000, kJustNowMs = 3 * 60000;
+static constexpr uint32_t kRetryMs = 30000, kGapMs = 60000;
+static constexpr int kSlowest = 10;    // the wait grows with each try, up to this many times kRetryMs
+static constexpr int kMaxMisses = 10;  // which with those waits takes nearly half an hour
 static constexpr int kNamedLaps = 60;  // columns with a heading; a longer race runs on past them
 
 static const char* const kNoLaps = "Lap times could not be read";
@@ -51,6 +53,22 @@ std::string RaceLog::header() {
   return s + "\r\n";
 }
 
+void RowSearch::add(const char* p, size_t size) {
+  for (const char* end = p + size; p < end; p++) {
+    cutOff = *p != '\n';
+    if (!cutOff) {
+      found |= inRow_;
+      inRow_ = false;
+      last_.clear();
+      continue;
+    }
+    if (found || inRow_) continue;
+    last_ += *p;
+    if (last_.size() > text_.size()) last_.erase(0, 1);
+    inRow_ = last_ == text_;
+  }
+}
+
 std::string RaceLog::summary() const {
   if (racer_.empty()) return "Add your name to log your races on the memory card";
   if (!problem.empty()) return problem;
@@ -58,124 +76,175 @@ std::string RaceLog::summary() const {
 }
 
 void RaceLog::step(const Follower& f) {
-  if (!f.finishedKnown) return;
-  if (!watching_) before_ = f.finished;
-  watching_ = true;
   if (racer_ != f.racer) {
     racer_ = f.racer;
-    handled_.clear();
-    failures_ = 0;
-    waiting_ = false;
+    known_.clear();
+    waiting_.clear();
     problem.clear();
+    watching_ = false;
   }
-  if (racer_.empty()) return;
+  if (!f.reached || !f.finishedKnown) return;  // with no connection there is nothing to try
+  notice(f);
   // The live race goes first. Between races there is time to catch up.
-  if (f.data.phase == Phase::Racing || (waiting_ && out_.millis() - waitFrom_ < kRetryMs)) return;
-  auto next = std::find_if(f.finished.begin(), f.finished.end(), [&](long id) { return !has(handled_, id); });
-  if (next == f.finished.end()) return;
-  const long id = *next;
-  waitFrom_ = out_.millis();
-  waiting_ = !file_.ready();
-  if (waiting_) return;  // nothing is read with no card to write it to
-
+  if (racer_.empty() || f.data.phase == Phase::Racing) return;
+  auto due = std::find_if(waiting_.begin(), waiting_.end(), [&](const Waiting& w) {
+    return w.tries == 0 || out_.millis() - w.triedAt >= kRetryMs * std::min(w.tries, kSlowest);
+  });
+  if (due == waiting_.end() || !file_.ready()) return;  // nothing is read with no card to write it to
   problem.clear();
-  Race race;
-  // The time and temperature are only right for a race that has just ended, not for one read later.
-  race.justNow = id == f.finished.back() && !has(before_, id) && f.racedAt != 0 && out_.millis() - f.racedAt < kJustNowMs;
-  bool mine = false;
-  Result r = f.profile().source == Source::Rctc ? readRctc(f, id, race, mine) : readRcResults(f, id, race, mine);
-  if (r == Result::Done && mine) r = write(race);
-  waiting_ = r == Result::Again;
-  if (waiting_) return;
-  failures_ = 0;
-  handled_.push_back(id);
+  due->tries++;
+  due->triedAt = out_.millis();
+  Result r = f.profile().source == Source::Rctc ? logRctc(f, *due) : logRcResults(f, *due);
+  if (r == Result::Done) waiting_.erase(due);
 }
 
-RaceLog::Result RaceLog::readRcResults(const Follower& f, long id, Race& race, bool& mine) {
+// Puts the races that have finished since the last step in `waiting_`.
+void RaceLog::notice(const Follower& f) {
+  const uint32_t now = out_.millis();
+  const bool rctc = f.profile().source == Source::Rctc, racing = f.data.phase == Phase::Racing, first = !watching_;
+  const bool gap = !first && now - seenAt_ > kGapMs;  // races may have come and gone
+  watching_ = true;
+  seenAt_ = now;
+  if (gap) ends_ += 2;
+  if (!first && wasRacing_ && !racing) {
+    ends_++;
+    tm t;
+    endTime_ = out_.localTime(t) ? minute(t) : "";
+    char b[16] = "";
+    if (weather) snprintf(b, sizeof b, "%.1f", weather->now.celsius);
+    endTemperature_ = b;
+  }
+  wasRacing_ = racing;
+
+  if (f.onTrack != 0) {  // RCTC runs a race again under the same number, and drops its old result
+    known_.erase(std::remove(known_.begin(), known_.end(), f.onTrack), known_.end());
+    waiting_.erase(std::remove_if(waiting_.begin(), waiting_.end(), [&](const Waiting& w) { return w.id == f.onTrack; }), waiting_.end());
+  }
+  std::vector<long> fresh;
+  for (long id : f.finished)
+    if (!has(known_, id)) fresh.push_back(id);
+  if (fresh.empty()) return;
+  // One race was seen to end and one result came out, so they are the same race. In any other case it isn't certain
+  // which is which, such as when a result comes out late, and no time is better than a wrong one.
+  const bool sure = !first && ends_ == 1 && fresh.size() == 1;
+  for (long id : fresh) {
+    Waiting w;
+    w.id = id;
+    if (rctc) {
+      w.event = f.data.event;
+      w.label = f.finishedLabel;
+    }
+    if (sure) {
+      w.time = endTime_;
+      w.temperature = endTemperature_;
+    }
+    known_.push_back(id);
+    waiting_.push_back(std::move(w));
+  }
+  ends_ = 0;
+}
+
+// A page that didn't come or made no sense, though the site is there. Done when it is time to give up.
+RaceLog::Result RaceLog::missed(Waiting& w) { return ++w.misses >= kMaxMisses ? Result::Done : Result::Again; }
+
+bool RaceLog::inFile(const std::string& id, bool& found) {
+  RowSearch search("," + id + ",");
+  if (!file_.read([&](const char* p, size_t n) { search.add(p, n); })) {
+    problem = "The race log on the card could not be read";
+    return false;
+  }
+  found = search.found;
+  cutOff_ = search.cutOff;
+  return true;
+}
+
+RaceLog::Result RaceLog::logRcResults(const Follower& f, Waiting& w) {
   using namespace rcresults;
   const std::string site = f.profile().siteUrl.empty() ? kHost : f.profile().siteUrl;
   const std::string name = toAscii(racer_);
-  std::string body;
-  Snapshot page;
-  if (!out_.get(site + racePath(id), body, "<footer") || !parseRace(body, page) || !parseMeetingOf(body, race.date, race.event)) {
-    problem = "A race result could not be read";
-    return failedTooOften() ? Result::Done : Result::Again;
-  }
+  Race race;
+  long driver = 0;
   int found = 0;
-  for (const Row& r : page.lastResult)
-    if (sameName(r.name, name) && ++found == 1) race.row = r;
-  if (found == 0) return Result::Done;
-  mine = true;
-  race.label = page.lastRace;
-  race.drivers = (int)page.lastResult.size();
-  tm now;
-  if (race.justNow && out_.localTime(now)) race.time = minute(now);
-  const long driver = findDriver(body, name);
-  race.id = "RC-Results " + std::to_string(id) + " " + std::to_string(driver) + " " + race.date;
+  {
+    std::string body;
+    Snapshot page;
+    if (!out_.get(site + racePath(w.id), body, "<footer") || !parseRace(body, page) || !parseMeetingOf(body, race.date, race.event)) {
+      problem = "A race result could not be read";
+      return missed(w);
+    }
+    for (const Row& r : page.lastResult)
+      if (sameName(r.name, name) && ++found == 1) race.row = r;
+    if (found == 0) return Result::Done;
+    race.label = page.lastRace;
+    race.drivers = (int)page.lastResult.size();
+    driver = findDriver(body, name);
+  }  // the page's memory is needed for the card and the laps
+  race.time = w.time;
+  race.id = "RC-Results " + std::to_string(w.id) + " " + std::to_string(driver) + " " + race.date;
+  bool logged = false;
+  if (!inFile(race.id, logged)) return Result::Again;
+  if (logged) return Result::Done;
   if (found > 1) {
     race.row = Row();
     race.note = kNamesake;
-    return Result::Done;
-  }
-  if (race.row.laps == 0) return Result::Done;
-  if (driver == 0 || !out_.get(site + driverPath(id, driver), body, "<footer") || !parseLaps(body, race.lapsMs)) {
-    if (driver > 0 && !failedTooOften()) {
-      problem = kNoLaps;
-      return Result::Again;
+  } else if (race.row.laps > 0) {
+    std::string body;
+    bool ok = driver > 0 && out_.get(site + driverPath(w.id, driver), body, "<footer") && parseLaps(body, race.lapsMs);
+    if (!ok) {
+      if (driver > 0 && missed(w) == Result::Again) {
+        problem = kNoLaps;
+        return Result::Again;
+      }
+      race.note = kNoLaps;
     }
-    race.note = kNoLaps;
   }
-  return Result::Done;
+  return write(race, w);
 }
 
-RaceLog::Result RaceLog::readRctc(const Follower& f, long id, Race& race, bool& mine) {
+RaceLog::Result RaceLog::logRctc(const Follower& f, Waiting& w) {
   rctc::ResultReader result(toAscii(racer_));
-  bool ok = out_.read(f.profile().rctcUrl + "/api/v1/results/" + std::to_string(id),
+  bool ok = out_.read(f.profile().rctcUrl + "/api/v1/results/" + std::to_string(w.id),
                       [&](const char* p, size_t n) { result.add(p, n); });
   if (!ok || result.finishedAt == 0) {
     problem = "A race result could not be read";
-    return failedTooOften() ? Result::Done : Result::Again;
+    return missed(w);
   }
   if (result.found == 0) return Result::Done;
-  mine = true;
+  Race race;
   time_t finished = (time_t)result.finishedAt;
   tm local;
   localtime_r(&finished, &local);
   race.date = day(local);
   race.time = minute(local);
-  race.event = f.data.event;
-  race.label = f.finishedLabel;
+  race.event = w.event;
+  race.label = w.label;
   race.drivers = result.drivers;
-  race.id = "RCTC " + std::to_string(id) + " " + std::to_string(result.entryId) + " " + race.date;
+  // The time it finished tells a race from the same one run again.
+  race.id = "RCTC " + std::to_string(w.id) + " " + std::to_string(result.entryId) + " " + std::to_string(result.finishedAt);
+  bool logged = false;
+  if (!inFile(race.id, logged)) return Result::Again;
+  if (logged) return Result::Done;
   if (result.found > 1) {
     race.note = kNamesake;
-    return Result::Done;
+    return write(race, w);
   }
   race.row = result.row;
   race.lapsMs = std::move(result.lapsMs);
   if (result.absent) race.note = "Did not start";
   else if (result.retired) race.note = "Did not finish";
   else if (race.lapsMs.empty() && race.row.laps > 0) race.note = kNoLaps;
-  return Result::Done;
+  return write(race, w);
 }
 
-RaceLog::Result RaceLog::write(const Race& r) {
-  bool found = false, empty = false;
-  if (!file_.look("," + r.id + ",", found, empty)) {
-    problem = "The race log on the card could not be read";
-    return Result::Again;
-  }
-  if (found) return Result::Done;
-  char temperature[16] = "";
-  if (r.justNow && weather) snprintf(temperature, sizeof temperature, "%.1f", weather->now.celsius);
-  std::string s = empty ? header() : "";
+RaceLog::Result RaceLog::write(const Race& r, const Waiting& w) {
+  std::string s = cutOff_ ? "\r\n" : "";
   s += r.date + "," + r.time;
   for (const std::string& c : {r.event, r.label.round, r.label.title, r.label.className, r.row.name.empty() ? toAscii(racer_) : r.row.name, r.row.car})
     s += "," + cell(c);
   s += "," + number(r.row.pos) + "," + number(r.drivers) + "," + (r.row.pos > 0 ? std::to_string(r.row.laps) : "");
-  s += "," + seconds(r.row.totalMs) + "," + seconds(r.row.bestMs) + "," + temperature + "," + cell(r.note) + "," + r.id + ",";
+  s += "," + seconds(r.row.totalMs) + "," + seconds(r.row.bestMs) + "," + w.temperature + "," + cell(r.note) + "," + r.id + ",";
   for (size_t i = 0; i < r.lapsMs.size(); i++) s += (i ? "," : "") + seconds(r.lapsMs[i]);
-  if (!file_.add(s + "\r\n")) {
+  if (!file_.add(s + "\r\n", header())) {
     problem = "The race log could not be written to the card";
     return Result::Again;
   }

@@ -1233,13 +1233,12 @@ struct FakeCard {
                        asked++;
                        return in;
                      },
-                     [this](const std::string& what, bool& found, bool& empty) {
-                       found = text.find(what) != std::string::npos;
-                       empty = text.empty();
+                     [this](const std::function<void(const char*, size_t)>& use) {
+                       for (size_t at = 0; at < text.size(); at += 5) use(text.data() + at, std::min<size_t>(5, text.size() - at));
                        return reads;
                      },
-                     [this](const std::string& lines) {
-                       if (writes) text += lines;
+                     [this](const std::string& lines, const std::string& header) {
+                       if (writes) text += (text.empty() ? header : "") + lines;
                        return writes;
                      }};
   std::vector<std::string> rows() const {
@@ -1297,6 +1296,15 @@ static void logRcResults() {
   step();
   EQ(card.asked, 0);  // nobody's name is set
   EQ(log.summary(), "Add your name to log your races on the memory card");
+  {
+    // Named, but with no meeting to follow.
+    Follower idle(Profile(), site.outside);
+    idle.racer = "Alex Example";
+    RaceLog quiet(site.outside, card.file);
+    idle.step();
+    quiet.step(idle);
+    EQ(quiet.summary(), "No new races for the log yet");
+  }
   f.racer = "example alex";
   card.in = false;
   int asked = site.count("");
@@ -1373,10 +1381,12 @@ static void logProblems() {
     log.step(f);
     EQ(site.count("DriverResult"), 1);  // not again at once
     EQ(log.problem, "Lap times could not be read");
-    for (int i = 0; i < 4; i++) {
+    EQ(card.text, "");
+    for (int i = 0; i < 60; i++) {
       site.now += 30000;
       log.step(f);
     }
+    EQ(site.count("DriverResult"), 10);
     EQ(card.rows().size(), 2u);
     OK(card.rows()[1].find(",Lap times could not be read,RC-Results") != std::string::npos);
   }
@@ -1391,14 +1401,15 @@ static void logProblems() {
       log.step(f);
     }
     EQ(log.problem, "The race log could not be written to the card");
+    EQ(site.count("RaceResult"), 15);  // less and less often: 4 times in 10 steps, after the 11 above
     card.writes = true;
     card.reads = false;
-    site.now += 30000;
+    site.now += 300000;
     log.step(f);
     EQ(log.problem, "The race log on the card could not be read");
     EQ(card.text, "");
     card.reads = true;
-    site.now += 30000;
+    site.now += 300000;
     log.step(f);
     EQ(log.problem, "");
     EQ(card.rows().size(), 2u);
@@ -1422,6 +1433,142 @@ static void logProblems() {
   }
 }
 
+// A meeting page with a heat list and these results.
+static std::string resultsPage(const std::vector<int>& ids) {
+  std::string s = "<a href=\"Listing?listingId=1\">Heat List</a>";
+  for (int id : ids) s += "<a href=\"RaceResult?raceId=" + std::to_string(id) + "\">Race</a>";
+  return s;
+}
+
+static void logAfterAnOutage() {
+  FakeSite site;
+  site.pages = {{"venueId=1057", fixture("venue.html")},
+                {"LiveRace?meetingId=22334", fixture("live-finished.html")},
+                {"MeetingSummary?meetingId=22334", resultsPage({465402})},
+                {"driverId=1", fixture("driver.html")}};
+  Follower f(clubProfile(), site.outside);
+  f.racer = "Alex Example";
+  FakeCard card;
+  RaceLog log(site.outside, card.file);
+  auto step = [&](int times) {
+    while (times--) {
+      site.now += 30000;
+      f.step();
+      log.step(f);
+    }
+  };
+  step(1);
+  EQ(log.problem, "A race result could not be read");
+  auto pages = site.pages;
+  site.pages.clear();
+  step(40);
+  site.pages = pages;
+  site.pages["RaceResult?raceId=465402"] = fixture("race.html");
+  step(10);
+  EQ(card.rows().size(), 2u);
+
+  // The power went while a row was being written: it is written again on a line of its own.
+  const std::string whole = card.text;
+  for (size_t left : {whole.size() - 2, whole.size() - 60, whole.size() - 180}) {
+    card.text = whole.substr(0, left);
+    RaceLog again(site.outside, card.file);
+    again.step(f);
+    EQ(card.rows().size(), 3u);
+    EQ(card.rows()[2], card.rows()[2].substr(0, 11) + whole.substr(whole.find("\r\n") + 2 + 11, card.rows()[2].size() - 11));
+    RaceLog once(site.outside, card.file);
+    once.step(f);
+    EQ(card.rows().size(), 3u);
+  }
+
+  // Another name, part way through the meeting.
+  f.racer = "Bo Sample";
+  site.pages["RaceResult?raceId=465402"] = changed(fixture("race.html"), "driverId=1\">Bo", "driverId=21\">Bo");
+  site.pages["driverId=21"] = fixture("driver.html");
+  step(1);
+  EQ(card.rows().size(), 4u);
+}
+
+// The time and temperature belong to the race that ended, even when results come out late.
+static void logLateResults() {
+  FakeSite site;
+  const std::string racing = fixture("live-racing.html"), over = fixture("live-finished.html");
+  site.pages = {{"venueId=1057", fixture("venue.html")},
+                {"LiveRace?meetingId=22334", fixture("live-countdown.html")},
+                {"MeetingSummary?meetingId=22334", resultsPage({})},
+                {"raceId=1", fixture("race.html")},
+                {"raceId=2", fixture("race.html")},
+                {"raceId=3", fixture("race.html")},
+                {"driverId=1", fixture("driver.html")}};
+  Follower f(clubProfile(), site.outside);
+  f.racer = "Alex Example";
+  FakeCard card;
+  RaceLog log(site.outside, card.file);
+  auto step = [&](const std::string& live, const std::vector<int>& results, int minute, float celsius) {
+    site.pages["LiveRace?meetingId=22334"] = live;
+    site.pages["MeetingSummary?meetingId=22334"] = resultsPage(results);
+    site.today.tm_hour = 14;
+    site.today.tm_min = minute;
+    log.weather = std::make_shared<const Weather>(Weather{{celsius, 50, 1000}, {}});
+    site.now += 30000;
+    f.step();
+    log.step(f);
+  };
+  step(fixture("live-countdown.html"), {}, 0, 10);
+  step(racing, {}, 1, 11);
+  step(over, {}, 5, 15);   // race 1 ends, with no result yet
+  step(over, {1}, 7, 17);  // and here it is, with the time it ended
+  EQ(card.rows().size(), 2u);
+  EQ(card.rows()[1].substr(0, 17), "2026-12-13,14:05,");
+  OK(card.rows()[1].find(",15.0,,RC-Results 1 ") != std::string::npos);
+  step(racing, {1}, 10, 20);
+  step(over, {1}, 15, 25);    // race 2 ends, with no result before the next starts
+  step(racing, {1}, 16, 26);
+  step(over, {1, 2}, 20, 30);  // race 3 ends, and the result is race 2's
+  EQ(card.rows().size(), 3u);
+  EQ(card.rows()[2].substr(0, 12), "2026-12-13,,");
+  OK(card.rows()[2].find(",10.720,,,RC-Results 2 ") != std::string::npos);
+  step(over, {1, 2, 3}, 21, 31);
+  EQ(card.rows()[3].substr(0, 12), "2026-12-13,,");
+}
+
+static void logRctcQueue() {
+  FakeSite site;
+  const std::string first = changed(fixture("now-next.json"), "\"RUNNING\"", "\"STOPPED\"");
+  site.pages = {{"/boards/now-next", first}, {"/api/v1/results/500", fixture("race-result.json")}};
+  Profile p;
+  p.source = Source::Rctc;
+  p.rctcUrl = "http://10.0.0.2:8080";
+  Follower f(p, site.outside);
+  f.racer = "Zoe Example";
+  FakeCard card;
+  RaceLog log(site.outside, card.file);
+  auto step = [&](const std::string& now) {
+    site.pages["/boards/now-next"] = now;
+    site.now += 30000;
+    f.step();
+    log.step(f);
+  };
+  // The card is out for one race and back after the next: both are logged, each with its own name.
+  card.in = false;
+  step(first);
+  EQ(card.text, "");
+  site.pages["/api/v1/results/501"] = changed(fixture("race-result.json"), "14:05:06", "14:25:06");
+  const std::string second = "{\"eventId\":7,\"eventName\":\"Club Round 3\",\"lastCompletedRace\":{\"raceId\":501,\"roundType\":\"QUALIFIER\",\"heatNumber\":2}}";
+  step(second);
+  card.in = true;
+  step(second);
+  step(second);
+  EQ(card.rows().size(), 3u);
+  OK(card.rows()[1].find(",Heat 1,") != std::string::npos && card.rows()[2].find(",Heat 2,") != std::string::npos);
+  // The second is run again under its number.
+  step("{\"eventId\":7,\"currentRace\":{\"raceId\":501,\"status\":\"RUNNING\"},\"lastCompletedRace\":{\"raceId\":500}}");
+  site.pages["/api/v1/results/501"] = changed(fixture("race-result.json"), "14:05:06", "14:45:06");
+  step(second);
+  EQ(card.rows().size(), 4u);
+  step(second);
+  EQ(card.rows().size(), 4u);
+}
+
 static void logRctc() {
   setenv("TZ", timeZone("Europe/Berlin").rules, 1);
   tzset();
@@ -1440,7 +1587,7 @@ static void logRctc() {
   EQ(log.problem, "");
   EQ(card.rows().size(), 2u);
   EQ(card.rows()[1], "2026-12-23,15:05,Club Round 3,\"Qualifying, round 1\",Heat 1,Stock Buggy,Zoe Example,4,2,3,3,62.310,20.105,,"
-                     "Did not finish,RCTC 500 12 2026-12-23,21.005,,20.105");
+                     "Did not finish,RCTC 500 12 1798034706,21.005,,20.105");
   f.step();
   log.step(f);
   EQ(site.count("/api/v1/results/"), 1);
@@ -1491,6 +1638,9 @@ int main() {
   raceResultPages();
   logRcResults();
   logProblems();
+  logAfterAnOutage();
+  logLateResults();
+  logRctcQueue();
   logRctc();
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;

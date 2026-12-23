@@ -83,7 +83,8 @@ uint32_t Follower::stepRctc() {
   if (ids_.lastId > 0) finished.push_back(ids_.lastId);
   finishedLabel = ids_.last;
   finishedKnown = true;
-  if (data.phase == Phase::Racing) racedAt = std::max<uint32_t>(out_.millis(), 1);
+  onTrack = data.phase == Phase::Racing || data.phase == Phase::Stopped ? ids_.currentId : 0;
+  reached = true;
   if (ids_.currentId > 0) {
     std::string race = base + "/races/" + std::to_string(ids_.currentId);
     if (out_.get(race + "/live-timing", body, nullptr)) rctc::parseLive(body, data);
@@ -408,7 +409,7 @@ uint32_t Follower::stepRcResults() {
   bool racing = data.phase == Phase::Racing;
   if (wasRacing_ && !racing) resultAt_ = 0;  // look for the new result at once
   wasRacing_ = racing;
-  if (racing && ok) racedAt = std::max<uint32_t>(out_.millis(), 1);
+  reached = ok;
   bool lists = need[(size_t)View::Qualifying] || need[(size_t)View::NextDrivers] || need[(size_t)View::MyRaces];
   if ((!racing || (lists && !meetingRead_)) && due(resultAt_, kMinute / 2) &&
       out_.get(site + meetingPath(meeting_), body, "<footer")) {

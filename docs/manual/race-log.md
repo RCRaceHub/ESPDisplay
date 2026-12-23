@@ -23,7 +23,7 @@ One row for each race:
 | Date, event, round, race, class and car number | Yes | Yes |
 | Position, number of drivers, laps, total time and best lap | Yes | Yes |
 | Every lap time, from the **Lap 1** column on | Yes | Yes |
-| Time | When the result came out | When the race finished |
+| Time | When the display saw the race end | When the race finished |
 | Temperature, with a [weather sensor](sensor.md) | Yes | Yes |
 | Whether you didn't start or finish | No | Yes |
 
@@ -32,8 +32,8 @@ Times are in seconds.
 ## Good to know
 
 - Races are read between races, not during them, so a row can take a few minutes to appear.
-- **RC-Results:** switched on late, it fills in the races you have already had that day. Those have no time or temperature.
-- **RCTC:** it only sees the last race to finish, so one that ends while the display is off or has no WiFi may be missed.
+- **RC-Results:** switched on late, it fills in the races you have already had that day. Those have no time or temperature, and nor does a race whose result comes out after the next one has started.
+- **RCTC:** it only sees the last race to finish, so one that ends while the display is off or has no WiFi may be missed. A race that is run again gets a second row. If the club hides your name or shows only initials, none of your races are logged.
 - The result is saved as it was when first read. If the referee changes it later, the log keeps the old one.
 - If two drivers in a race have your name, the row says so and has no result, so you never get somebody else's.
 - In a country where spreadsheets use a decimal comma, choose **English** as the language when you import the file.

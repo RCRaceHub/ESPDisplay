@@ -12,11 +12,11 @@ class RaceLog {
  public:
   // The file, on the card.
   struct File {
-    std::function<bool()> ready;  // whether there is a card to write to; asked only when there is a race to read
-    // Whether the text is in the file, and whether the file is still empty or missing. False when it can't be read.
-    std::function<bool(const std::string& text, bool& found, bool& empty)> look;
-    // Adds whole lines at the end. False when they may not be there.
-    std::function<bool(const std::string& lines)> add;
+    std::function<bool()> ready;  // whether there is a card; asked only when there is a race to read
+    // Reads the file a piece at a time, or nothing if there is none yet. False when it can't be read.
+    std::function<bool(const std::function<void(const char* piece, size_t size)>& use)> read;
+    // Adds whole lines at the end, after the header in a new file. False when they aren't all there.
+    std::function<bool(const std::string& lines, const std::string& header)> add;
   };
 
   RaceLog(const Outside& out, const File& file) : out_(out), file_(file) {}
@@ -27,37 +27,65 @@ class RaceLog {
   std::shared_ptr<const Weather> weather;  // now, at the stand; null with no sensor
   int added = 0;                           // races, since it started
   std::string problem;                     // why the last race isn't in the file, empty for none
-
   std::string summary() const;             // for the settings page
 
   static std::string header();
 
  private:
+  // A finished race that hasn't been dealt with yet, and what is only known as it ends.
+  struct Waiting {
+    long id = 0;
+    std::string event;  // this and the label are for RCTC only
+    RaceLabel label;
+    std::string time, temperature;  // empty when not known
+    int tries = 0;
+    int misses = 0;  // of those, how many when the site was there but the page wasn't
+    uint32_t triedAt = 0;
+  };
   struct Race {
-    std::string date, time;  // 2026-12-23 and 14:05; the time is empty when it isn't known
+    std::string date, time;  // 2026-12-23 and 14:05
     std::string event;
     RaceLabel label;
     Row row;
     int drivers = 0;
     std::vector<long> lapsMs;
     std::string note;
-    std::string id;     // tells it from every other row in the file
-    bool justNow = false;
+    std::string id;  // tells it from every other row in the file
   };
   enum class Result { Done, Again };
 
-  Result readRcResults(const Follower& f, long id, Race& race, bool& mine);
-  Result readRctc(const Follower& f, long id, Race& race, bool& mine);
-  Result write(const Race& race);
-  bool failedTooOften() { return ++failures_ >= 5; }
+  void notice(const Follower& f);
+  Result logRcResults(const Follower& f, Waiting& w);
+  Result logRctc(const Follower& f, Waiting& w);
+  Result missed(Waiting& w);
+  bool inFile(const std::string& id, bool& found);
+  Result write(const Race& race, const Waiting& w);
 
   const Outside& out_;
   const File file_;
-  std::string racer_;         // whose races `handled_` is about
-  std::vector<long> handled_;  // read already, whether or not the racer was in them
-  std::vector<long> before_;   // finished before the display was watching
+  std::string racer_;
+  std::vector<long> known_;     // every race that has been put in `waiting_`
+  std::vector<Waiting> waiting_;
+  bool cutOff_ = false;         // the file ends in part of a row, as when the power went while it was written
+
+  // To know which result belongs to the race that was seen to end.
   bool watching_ = false;
-  int failures_ = 0;           // to read one race
-  bool waiting_ = false;       // to try again, since waitFrom_
-  uint32_t waitFrom_ = 0;
+  bool wasRacing_ = false;
+  uint32_t seenAt_ = 0;
+  int ends_ = 0;  // seen since the last result came out
+  std::string endTime_, endTemperature_;
+};
+
+// Looks for a row in the file, which grows all season, without holding it. A row that was cut off doesn't count.
+class RowSearch {
+ public:
+  explicit RowSearch(const std::string& text) : text_(text) {}
+  void add(const char* piece, size_t size);
+  bool found = false;
+  bool cutOff = false;  // the last row has no end
+
+ private:
+  const std::string text_;
+  std::string last_;
+  bool inRow_ = false;
 };

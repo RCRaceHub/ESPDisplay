@@ -172,35 +172,28 @@ void clubsStep() {
 
 const char* const kLogFile = "/race-log.csv";
 
-// Looks for the text in the race log, in pieces, as it grows all season.
-bool lookInLog(const std::string& what, bool& found, bool& empty) {
+bool readLog(const std::function<void(const char*, size_t)>& use) {
   card::Mounted sd;
   if (!sd) return false;
-  found = false;
-  empty = !sd.files().exists(kLogFile);
-  if (empty) return true;
+  if (!sd.files().exists(kLogFile)) return true;
   File f = sd.files().open(kLogFile, "r");
   if (!f) return false;
   const size_t size = f.size();
-  empty = size == 0;
-  std::string text;
   char piece[512];
   size_t done = 0;
-  while (!found && done < size) {
+  while (done < size) {
     size_t n = f.read((uint8_t*)piece, sizeof piece);
     if (n == 0 || n > sizeof piece) break;
     done += n;
-    text.append(piece, n);
-    found = text.find(what) != std::string::npos;
-    if (text.size() > what.size()) text.erase(0, text.size() - what.size());
+    use(piece, n);
   }
   f.close();
-  return found || done == size;
+  return done == size;
 }
 
-const RaceLog::File logFile{card::present, lookInLog, [](const std::string& lines) {
+const RaceLog::File logFile{card::present, readLog, [](const std::string& lines, const std::string& header) {
                               card::Mounted sd;
-                              return sd.append(kLogFile, lines);
+                              return sd && sd.append(kLogFile, lines, header);
                             }};
 
 void logStep(RaceLog& log, const Follower& follower) {
@@ -211,7 +204,8 @@ void logStep(RaceLog& log, const Follower& follower) {
   const int before = log.added;
   log.step(follower);
   if (log.added > before)
-    Serial.printf("Race logged. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
+    Serial.printf("Race logged. Memory: %u bytes free, %u at the lowest\n", (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL),
+                  (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT | MALLOC_CAP_INTERNAL));
   std::string now = log.summary();
   std::lock_guard<std::mutex> hold(lock);
   logged.swap(now);

@@ -31,7 +31,10 @@ class Follower {
 
   Follower(const Profile& p, const Outside& out) : p_(p), out_(out) {}
 
-  uint32_t step() { return p_.source == Source::Rctc ? stepRctc() : stepRcResults(); }
+  uint32_t step() {
+    reached = false;
+    return p_.source == Source::Rctc ? stepRctc() : stepRcResults();
+  }
 
   Snapshot data;
   Views need;          // the views to read data for, besides the race itself
@@ -43,7 +46,8 @@ class Follower {
   std::vector<long> finished;
   bool finishedKnown = false;  // they have been read, if only to find there are none
   RaceLabel finishedLabel;     // of the last one; RCTC only
-  uint32_t racedAt = 0;        // when a race was last seen on track; 0 = never
+  long onTrack = 0;            // the race on now; RCTC only
+  bool reached = false;        // the last step got the race that is on, so `data` is up to date
   const Profile& profile() const { return p_; }
 
  private:

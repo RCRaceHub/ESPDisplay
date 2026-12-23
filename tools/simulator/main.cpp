@@ -82,13 +82,12 @@ const Outside outside{get, now, localTime, readPieces};
 // The race log, in memory.
 RaceLog::File logFile(std::string& text) {
   return {[] { return true; },
-          [&text](const std::string& what, bool& found, bool& empty) {
-            found = text.find(what) != std::string::npos;
-            empty = text.empty();
+          [&text](const std::function<void(const char*, size_t)>& use) {
+            use(text.data(), text.size());
             return true;
           },
-          [&text](const std::string& lines) {
-            text += lines;
+          [&text](const std::string& lines, const std::string& header) {
+            text += (text.empty() ? header : "") + lines;
             return true;
           }};
 }
