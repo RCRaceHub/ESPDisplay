@@ -346,19 +346,22 @@ bool hasSavedDay(const Config& c) {
   const std::vector<View> views = c.profile().shownViews();
   if (std::find(views.begin(), views.end(), View::MyRaces) == views.end()) return false;
   Outside clock;
-  clock.localTime = timekeeping::now;
+  clock.localTime = timekeeping::sure;
   return SavedDay(storage, clock).load(c.profile(), c.display);
 }
 
 void begin(const Config& c) {
   setConfig(c);
   fetcher = new Fetcher();
-  savedDay = new SavedDay(storage, outside);
   outside.get = [](const std::string& url, std::string& body, const char* stopAt) {
     return fetcher->get(url, body, stopAt);
   };
   outside.millis = [] { return (uint32_t)millis(); };
   outside.localTime = timekeeping::now;
+  static Outside forSaving;
+  forSaving.millis = outside.millis;
+  forSaving.localTime = timekeeping::sure;  // it deletes the races of another day
+  savedDay = new SavedDay(storage, forSaving);
   outside.read = [](const std::string& url, const std::function<void(const char*, size_t)>& use) {
     Pieces pieces(use);
     return fetcher->read(url, pieces) && !pieces.noRoom;

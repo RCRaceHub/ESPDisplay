@@ -17,11 +17,12 @@ CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core
 CORE = $(wildcard lib/core/src/*.cpp)
 
 .PHONY: test
-test: build/test_core build/test_sensor build/test_card build/test_update
+test: build/test_core build/test_sensor build/test_card build/test_update build/test_time
 	./build/test_core
 	./build/test_sensor
 	./build/test_card
 	./build/test_update
+	./build/test_time
 	python3 -m unittest discover -s test/mock
 
 build/test_core: $(LIBS_CHANGED) test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
@@ -47,6 +48,12 @@ build/test_update: $(LIBS_CHANGED) test/host/test_update.cpp $(wildcard test/hos
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DBOARD_CYD -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
 		test/host/test_update.cpp src/card_update.cpp $(CORE)
+
+# The device's own timekeeping, with a pretend clock.
+build/test_time: test/host/test_time.cpp $(wildcard test/host/fake/* src/timekeeping.*)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -Itest/host/fake -Isrc -Wl,--wrap=time,--wrap=settimeofday -o $@ \
+		test/host/test_time.cpp src/timekeeping.cpp
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \

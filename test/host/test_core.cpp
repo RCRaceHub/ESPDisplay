@@ -1011,7 +1011,10 @@ static void followWithoutAMeeting() {
   noTime.timeKnown = false;
   Follower g(clubProfile(), noTime.outside);
   g.step();
-  EQ(g.status, "No internet on this WiFi");  // neither the time servers nor the site answer
+  g.step();
+  EQ(g.status, "Waiting for the time");  // the time servers can take a few seconds
+  g.step();
+  EQ(g.status, "Can't reach the internet");  // neither they nor the site answer
   OK(!g.data.connected);
   noTime.pages["venueId=1057"] = fixture("venue.html");
   g.step();
@@ -1020,7 +1023,12 @@ static void followWithoutAMeeting() {
   Follower h(Profile(), noTime.outside);
   h.step();
   EQ(h.status, "Choose your club in the settings");
-  EQ(noTime.asked.size(), 2u);
+  EQ(noTime.asked.size(), 4u);
+  // A phone gives the time, with the site still out of reach.
+  noTime.pages.clear();
+  noTime.timeKnown = true;
+  g.step();
+  EQ(g.status, "RC-Results not reachable");
 }
 
 static void followRctc() {

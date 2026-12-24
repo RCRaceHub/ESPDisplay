@@ -367,8 +367,11 @@ static void picturesFromThePage() {
   OK(server.picture(HTTP_GET, "logo.jpg").code == 200);
 }
 
-// The phone's time, which needs no PIN. picturesFromThePage() has set the server up.
+// The phone's time, which needs no PIN.
 static void timeFromThePage() {
+  Config config = defaultConfig();
+  config.display.pin = "2468";
+  web::begin(config, [](const Config&) { return true; }, [] {});
   auto put = [](const char* type, const char* body) { return WebServer::last->request(HTTP_PUT, "/api/time", {{"Content-Type", type}}, body); };
   OK(put("text/plain", "{\"time\":1798146000}").code == 415 && offered == 0);  // another website
   OK(put("application/json", "now").code == 400 && offered == 0);

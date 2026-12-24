@@ -47,7 +47,7 @@ A file from **Download settings** works on a card too. It has no WiFi passwords,
 
 ## On a phone or laptop
 
-This has every setting, including what needs typing. On the same WiFi, open the address at the top of the display's **Settings**, or `http://rc-display.local`. Nothing changes until you press **Save**, except the [pictures](#pictures).
+This has every setting, including what needs typing. On the same WiFi, open the address at the top of the display's **Settings**, or `http://rc-display.local`. Nothing changes until you press **Save**, except the [pictures](#pictures) and the time, which a display without one takes from your phone.
 
 Anyone on the same WiFi can open this page, and change things unless you set [a PIN](#name-and-pin). It never shows saved WiFi passwords.
 
@@ -113,7 +113,7 @@ These are under **This page**.
 | Setting | |
 |---|---|
 | The display's name | The page's address: `rc-display` is at `http://rc-display.local`. Give each display its own name if there are several on the same WiFi. Letters, digits and dashes, up to 24 |
-| PIN for changing settings | 4 to 8 digits, or none. The page then asks for it when you save, or change a picture. Anyone on the WiFi can still see the settings, and the touch menu never asks for it |
+| PIN for changing settings | 4 to 8 digits, or none. The page then asks for it when you save, or change a picture. Anyone on the WiFi can still see the settings and give a display without the time theirs, and the touch menu never asks for it |
 
 Forgotten the PIN? Tap the display, then **Settings**, then **Remove the settings page's PIN**.
 

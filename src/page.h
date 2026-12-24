@@ -57,7 +57,7 @@ small{display:block;opacity:.7}
 <label><input data-g="upsideDown" type="checkbox">Turn the picture upside down</label>
 <label><input data-g="analogueClock" type="checkbox">Analogue clock<small>The Clock screen shows a dial</small></label>
 <label><input data-g="twelveHour" type="checkbox">12-hour time<small>Such as 8:41 pm, on every screen</small></label>
-<label>Time zone<select data-g="timeZone"></select><small id="time" role="status"></small></label>
+<label>Time zone<select data-g="timeZone"></select></label><p><small id="time"></small></p>
 <h2>Pictures</h2>
 <small>On the microSD card in the display. These are changed at once, without Save. Any photo or logo will do: it is made to fit first</small>
 <div id="pics"><p>Looking at the card</p></div><button id="again" hidden>Look again</button><input id="photo" type="file" accept="image/*" hidden>
@@ -336,11 +336,13 @@ $('#send').onclick=async()=>{
 const showLog=()=>fetch('/api/race-log').then(async r=>{if(r.ok)$('#log').textContent=await r.text()}).catch(()=>{});
 showLog();setInterval(showLog,30000);
 // Gives the display this device's time, which it takes only if it has none, and says what it goes by.
-const FROM={internet:'from the internet','race data':'from the race data',phone:'from a phone or computer with this page open, as the internet gave none'};
-const showTime=()=>fetch('/api/time',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({time:Math.floor(Date.now()/1000)})}).then(async r=>{
-  if(!r.ok)return;const a=await r.json();
-  $('#time').textContent=a.time?'It is '+new Date(a.time*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:c.display.timeZone})+' on the display'+(FROM[a.from]?', '+FROM[a.from]:''):'The display has no time yet'}).catch(()=>{});
+const FROM={internet:'from the internet','race data':'from the race data',phone:"from a phone or computer with this page open, as it can't reach the internet"};
+async function showTime(){let text='';
+  try{const r=await fetch('/api/time',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({time:Math.floor(Date.now()/1000)})});
+    if(r.ok){const a=await r.json(),timeZone=JSON.parse(seen).display.timeZone;
+      text=a.time?'It is '+new Date(a.time*1000).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone})+' on the display'+(FROM[a.from]?', '+FROM[a.from]:''):'The display has no time yet'}}catch{}
+  $('#time').textContent=text;setTimeout(showTime,30000)}
 // The card has to wait until the display has read the clubs, as it hasn't the memory for both.
-current().then(use).then(()=>{showTime();setInterval(showTime,30000);Promise.race([lookup,wait(15000)]).then(listPictures)}).catch(()=>$('#msg').textContent='The display did not answer');
+current().then(use).then(()=>{showTime();Promise.race([lookup,wait(15000)]).then(listPictures)}).catch(()=>$('#msg').textContent='The display did not answer');
 </script></body></html>
 )html";

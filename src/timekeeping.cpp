@@ -4,11 +4,18 @@
 #include <esp_sntp.h>
 #include <sys/time.h>
 
-#include <atomic>
-
 namespace {
 constexpr time_t kEarliest = 1700000000, kLatest = 4102444800;  // 2023 and 2100: before or after is no real time
-std::atomic<timekeeping::From> source{timekeeping::From::Nowhere};
+
+// Where the time came from. The clock runs on through a restart, so this does too. Random after a power cut.
+constexpr uint32_t kMark = 0x71AE0000;
+RTC_NOINIT_ATTR volatile uint32_t kept;
+
+timekeeping::From source() {
+  const uint32_t from = kept - kMark;
+  return from <= (uint32_t)timekeeping::From::Phone ? (timekeeping::From)from : timekeeping::From::Nowhere;
+}
+void setSource(timekeeping::From from) { kept = kMark + (uint32_t)from; }
 
 bool known(time_t t) { return t > kEarliest; }
 }  // namespace
@@ -16,7 +23,7 @@ bool known(time_t t) { return t > kEarliest; }
 namespace timekeeping {
 
 void begin(const char* zone) {
-  sntp_set_time_sync_notification_cb([](timeval*) { source = From::Internet; });
+  sntp_set_time_sync_notification_cb([](timeval*) { setSource(From::Internet); });
   configTzTime(zone, "pool.ntp.org", "time.google.com");
 }
 
@@ -27,17 +34,20 @@ bool now(tm& local) {
   return known(t);
 }
 
+bool sure(tm& local) { return now(local) && source() != From::Phone; }
+
 void offer(long long sinceEpoch, From from) {
-  if (known(time(nullptr)) || sinceEpoch <= kEarliest || sinceEpoch >= kLatest) return;
+  const bool corrects = from == From::RaceData && source() == From::Phone;
+  if ((known(time(nullptr)) && !corrects) || sinceEpoch <= kEarliest || sinceEpoch >= kLatest) return;
   const timeval tv = {(time_t)sinceEpoch, 0};
   settimeofday(&tv, nullptr);
-  source = from;
+  setSource(from);
 }
 
 std::string state() {
   static const char* const kNames[] = {"", "internet", "race data", "phone"};
   const time_t t = time(nullptr);
-  return "{\"time\":" + std::to_string(known(t) ? (long long)t : 0) + ",\"from\":\"" + kNames[(int)source.load()] + "\"}";
+  return "{\"time\":" + std::to_string(known(t) ? (long long)t : 0) + ",\"from\":\"" + kNames[known(t) ? (int)source() : 0] + "\"}";
 }
 
 }  // namespace timekeeping

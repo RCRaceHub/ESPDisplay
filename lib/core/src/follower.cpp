@@ -405,7 +405,8 @@ uint32_t Follower::stepRcResults() {
     if (!out_.localTime(now)) {
       // Any answer from the site carries the time.
       data.connected = out_.get(site + venuePath(p_.venueId), body, "<tbody");
-      status = data.connected ? "Waiting for the time" : "No internet on this WiFi";
+      failures_ = data.connected ? 0 : failures_ + 1;
+      status = failures_ < 3 ? "Waiting for the time" : "Can't reach the internet";
       return 3000;
     }
     if (now.tm_yday != day_) {
