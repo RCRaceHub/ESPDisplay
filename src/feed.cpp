@@ -82,12 +82,19 @@ class Pieces : public Stream {
   explicit Pieces(const std::function<void(const char*, size_t)>& use) : use_(use) {}
   size_t write(uint8_t c) override { return write(&c, 1); }
   size_t write(const uint8_t* p, size_t n) override {
-    use_((const char*)p, n);
+    if (noRoom) return n;
+    try {
+      use_((const char*)p, n);
+    } catch (const std::bad_alloc&) {  // not let through HTTPClient, which would leave its own memory behind
+      noRoom = true;
+    }
     return n;
   }
   int available() override { return 0; }
   int read() override { return -1; }
   int peek() override { return -1; }
+
+  bool noRoom = false;
 
  private:
   const std::function<void(const char*, size_t)>& use_;
@@ -299,16 +306,28 @@ void run(void*) {
         shared = std::move(data);
         status = follower->status;
       }
+    } catch (const std::bad_alloc&) {
+      // Start again with nothing held, which a restart of the whole display would do too.
+      log_e("Out of memory: %u bytes free, %u in one piece", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+      const Profile profile = follower->profile();
+      delete follower;
+      follower = new Follower(profile, outside);
+      follower->need = need;  // as now, so that it isn't asked to hurry
+      follower->racer = racer;
+      follower->transponders = transponders;
+      {
+        std::lock_guard<std::mutex> hold(lock);
+        shared.connected = false;  // the screen keeps what it has, which can get out of date
+        status = "Short of memory";  // this has to fit too
+      }
+      wait = 10000;
+      waitFrom = millis();
+      continue;
+    }
+    try {
       logStep(*log, *follower);
     } catch (const std::bad_alloc&) {
-      // Start again with nothing held, which a restart of the whole display would do too. The screen keeps what it has.
-      log_e("Out of memory: %u bytes free, %u in one piece", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
-      delete log;
-      delete follower;
-      log = nullptr;
-      follower = nullptr;
-      seen = 0;
-      vTaskDelay(pdMS_TO_TICKS(5000));
+      log_e("Out of memory for the race log");
     }
   }
 }
@@ -336,7 +355,7 @@ void begin(const Config& c) {
   outside.localTime = localTime;
   outside.read = [](const std::string& url, const std::function<void(const char*, size_t)>& use) {
     Pieces pieces(use);
-    return fetcher->read(url, pieces);
+    return fetcher->read(url, pieces) && !pieces.noRoom;
   };
   xTaskCreatePinnedToCore(run, "feed", 12 * 1024, nullptr, 1, nullptr, 0);
 }

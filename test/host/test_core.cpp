@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <new>
 
 #include "config.h"
 #include "club_list.h"
@@ -1858,6 +1859,33 @@ static void logProblems() {
   }
   site.pages["DriverResult?raceId=465402&driverId=1"] = fixture("driver.html");
   {
+    // A result that never fits in memory is given up in the end, and doesn't hold up the ones after it.
+    FakeCard card;
+    Outside small = site.outside;
+    int refused = 0;
+    small.get = [&](const std::string& url, std::string& body, const char* stopAt) {
+      if (url.find("raceId=465401") == std::string::npos) return site.outside.get(url, body, stopAt);
+      refused++;
+      throw std::bad_alloc();
+    };
+    const std::vector<long> finished = f.finished;
+    f.finished = {465401, 465402};
+    RaceLog log(small, card.file);
+    const uint32_t before = site.now;
+    log.step(f);
+    EQ(log.problem, "Not enough memory to read a race result");
+    log.step(f);
+    EQ(log.added, 1);
+    for (int i = 0; i < 100; i++) {
+      site.now += 30000;
+      log.step(f);
+    }
+    EQ(refused, 10);
+    f.finished = finished;
+    site.now = before;
+    site.asked.erase(std::remove_if(site.asked.begin(), site.asked.end(), [](const std::string& u) { return u.find("raceId") != std::string::npos; }), site.asked.end());
+  }
+  {
     // A card that can't be used for a while loses nothing.
     FakeCard card;
     RaceLog log(site.outside, card.file);
@@ -1867,7 +1895,7 @@ static void logProblems() {
       log.step(f);
     }
     EQ(log.problem, "The race log could not be written to the card");
-    EQ(site.count("RaceResult"), 15);  // less and less often: 4 times in 10 steps, after the 11 above
+    EQ(site.count("RaceResult"), 4);  // less and less often: 4 times in 10 steps
     card.writes = true;
     card.reads = false;
     site.now += 300000;

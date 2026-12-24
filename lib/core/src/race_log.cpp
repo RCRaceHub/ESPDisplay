@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <ctime>
+#include <new>
 
 #include "rcresults.h"
 #include "rctc.h"
@@ -94,7 +95,13 @@ void RaceLog::step(const Follower& f) {
   problem.clear();
   due->tries++;
   due->triedAt = out_.millis();
-  Result r = f.profile().source == Source::Rctc ? logRctc(f, *due) : logRcResults(f, *due);
+  Result r;
+  try {
+    r = f.profile().source == Source::Rctc ? logRctc(f, *due) : logRcResults(f, *due);
+  } catch (const std::bad_alloc&) {  // unhandled, it restarts the display
+    problem = "Not enough memory to read a race result";
+    r = missed(*due);
+  }
   if (r == Result::Done) waiting_.erase(due);
 }
 

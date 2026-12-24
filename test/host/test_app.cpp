@@ -42,6 +42,12 @@ static void pagesWithoutRoom() {
   const bool stays = p.noRoom && p.text.empty();
   largestPiece = SIZE_MAX;
   OK(noRoom && stays);
+  // It takes little more than the page itself, not the double.
+  Packed tight;
+  largestPiece = 9000 + 4200;
+  tight.add(page.data(), page.size());
+  largestPiece = SIZE_MAX;
+  OK(tight.text == page);
   Packed fits;
   fits.add(page.data(), page.size());
   OK(!fits.noRoom && !fits.text.empty());
