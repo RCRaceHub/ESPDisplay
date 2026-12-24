@@ -37,7 +37,7 @@ With [your name](settings.md#the-whole-display) in the settings, the LED on the 
 
 It counts the same races as [My races](screens.md#my-races). RCTC only gives out the drivers of this race and the next, so there it goes from off to red with no amber. After a restart with no connection there are only blue flashes.
 
-A case can hide the LED, so it may need a small hole or a piece of clear plastic. Its brightness, or off, is **Race light** in the [settings](settings.md).
+Cover the LED with something frosted, such as frosted tape or thin white paper. Amber is its red and green lit together, and up close they look like two colours without a cover. A case can hide the LED, so it may need a small frosted window. Its brightness, or off, is **Race light** in the [settings](settings.md).
 
 ## If the connection drops
 
