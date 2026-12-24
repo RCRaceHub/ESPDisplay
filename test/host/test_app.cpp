@@ -752,6 +752,24 @@ static void savedRaces() {
   c.display.hostName = "daves-stand";
   m = makeMenu(Page::Settings, c, scheduler, "http://192.168.1.77", "Track WiFi");
   OK(m.title == "http://daves-stand.local" && m.subtitle == "192.168.1.77  on Track WiFi");
+  c.display.hostName = "glasgow-rc-daves-stand-2";
+  OK(makeMenu(Page::Settings, c, scheduler, "http://192.168.1.77", "Track WiFi").title == "glasgow-rc-daves-stand-2.local");
+
+  // A change that can't be saved says so in place of both addresses.
+  Device d;
+  d.config.display.pin = "1234";
+  d.app.setConfig(d.config, d.now);
+  d.canSave = false;
+  openSettings(d, 193);  // Remove the PIN, of seven rows
+  const std::string shown = d.screen();
+  m = makeMenu(Page::Settings, d.config, scheduler, "http://192.168.1.77", "Track WiFi");
+  m.title = "Could not save that change";
+  m.subtitle.clear();
+  drawMenu(d.lcd, 320, 240, 0, m);
+  size_t len = 0;
+  void* png = d.lcd.createPng(&len, 0, 0, 320, 240);
+  OK(shown == std::string((char*)png, len));
+  free(png);
 }
 
 static void picture() {
