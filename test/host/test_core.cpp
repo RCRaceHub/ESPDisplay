@@ -538,6 +538,7 @@ static void scheduler() {
 static void breaks() {
   constexpr uint32_t kMin = 60000;
   Profile p;
+  bool racer = true;
   Snapshot quiet;
   quiet.event = "Club round 3";
   quiet.phase = Phase::Waiting;
@@ -546,23 +547,20 @@ static void breaks() {
     Scheduler sch;
     sch.reset(0);
     bool on = false;
-    for (uint32_t t = 0; t <= minutes * kMin; t += 1000) on = sch.inBreak(p, s, t);
+    for (uint32_t t = 0; t <= minutes * kMin; t += 1000) on = sch.inBreak(p, s, racer, t);
     return on;
   };
-  OK(!after(quiet, 1));
-  OK(after(quiet, 2));
+  OK(!after(quiet, 4));
+  OK(after(quiet, 5));
   Snapshot s = quiet;
   s.phase = Phase::None;  // RCTC, with no race to come
-  OK(after(s, 2));
+  OK(after(s, 5));
   for (Phase on : {Phase::Grid, Phase::Racing, Phase::Stopped}) {
     s.phase = on;
     OK(!after(s, 10));
   }
   s = quiet;
   s.connected = false;
-  OK(!after(s, 10));
-  s = quiet;
-  s.savedAt.tm_mday = 21;
   OK(!after(s, 10));
   s = quiet;
   s.event.clear();  // no meeting today
@@ -573,16 +571,20 @@ static void breaks() {
   s.clock.known = true;
   s.clock.ms = 20 * kMin;
   s.clock.direction = -1;
+  OK(!after(s, 1));
+  OK(after(s, 2));
   OK(after(s, 14));
   OK(!after(s, 15));
   OK(!after(s, 25));  // nothing new was read, but it should have started
   s.clock.ms = 0;
   s.clock.direction = 0;  // nothing is timed
-  OK(after(s, 2));
+  OK(!after(s, 4));
+  OK(after(s, 5));
 
   // Not while the racer is next.
   auto coming = [&](bool mineFirst, bool maybe) {
     ComingRace mine, other;
+    mine.driversKnown = other.driversKnown = true;
     mine.mine = !maybe;
     mine.maybe = maybe;
     s = quiet;
@@ -593,29 +595,42 @@ static void breaks() {
   OK(!coming(true, true));
   OK(coming(false, false));
   s.coming = std::make_shared<const std::vector<ComingRace>>();
-  OK(after(s, 2));
+  OK(after(s, 5));
+  // It may be theirs, unless nobody is named or the races were saved before a restart.
+  ComingRace unknown, open;
+  open.driversKnown = open.open = true;
+  for (const ComingRace& next : {unknown, open}) {
+    s = quiet;
+    s.coming = std::make_shared<const std::vector<ComingRace>>(1, next);
+    OK(!after(s, 10));
+    racer = false;
+    OK(after(s, 5));
+    racer = true;
+    s.savedAt.tm_mday = 21;
+    OK(after(s, 5));
+  }
 
   // Every race starts the wait again, and so does a tap. A chosen view stays.
   Scheduler sch;
   sch.reset(0);
-  sch.inBreak(p, quiet, 0);
-  OK(sch.inBreak(p, quiet, 2 * kMin));
+  sch.inBreak(p, quiet, racer, 0);
+  OK(sch.inBreak(p, quiet, racer, 5 * kMin));
   s = quiet;
   s.phase = Phase::Racing;
-  OK(!sch.inBreak(p, s, 3 * kMin));
-  OK(!sch.inBreak(p, quiet, 4 * kMin));
-  OK(sch.inBreak(p, quiet, 6 * kMin));
-  sch.reset(7 * kMin);
-  OK(!sch.inBreak(p, quiet, 7 * kMin));
-  OK(!sch.inBreak(p, quiet, 8 * kMin));
-  OK(sch.inBreak(p, quiet, 9 * kMin));
+  OK(!sch.inBreak(p, s, racer, 6 * kMin));
+  OK(!sch.inBreak(p, quiet, racer, 7 * kMin));
+  OK(sch.inBreak(p, quiet, racer, 12 * kMin));
+  sch.reset(13 * kMin);
+  OK(!sch.inBreak(p, quiet, racer, 13 * kMin));
+  OK(!sch.inBreak(p, quiet, racer, 17 * kMin));
+  OK(sch.inBreak(p, quiet, racer, 18 * kMin));
   sch.choose(View::Clock);
-  OK(!sch.inBreak(p, quiet, 20 * kMin));
-  sch.automatic(20 * kMin);
-  OK(!sch.inBreak(p, quiet, 20 * kMin));
-  OK(sch.inBreak(p, quiet, 22 * kMin));
+  OK(!sch.inBreak(p, quiet, racer, 40 * kMin));
+  sch.automatic(40 * kMin);
+  OK(!sch.inBreak(p, quiet, racer, 40 * kMin));
+  OK(sch.inBreak(p, quiet, racer, 45 * kMin));
   p.logoInBreaks = false;
-  OK(!sch.inBreak(p, quiet, 30 * kMin));
+  OK(!sch.inBreak(p, quiet, racer, 60 * kMin));
 
   // On for settings saved before there was a choice.
   Config c;
@@ -907,6 +922,55 @@ static void followRcResultsLists() {
   site.setDay(14, 11, 347);
   f.step();
   OK(!f.data.qualifying && f.data.drivers.empty());
+}
+
+// Whether the logo comes up, with the races as each system tells of them.
+static void breaksInAMeeting() {
+  FakeSite site;
+  auto logoAfter = [&](Follower& f, int minutes) {
+    Scheduler sch;
+    sch.reset(site.now);
+    bool on = false;
+    for (int i = 0; i <= minutes * 12; i++, site.now += 5000) {
+      f.step();
+      on = sch.inBreak(f.profile(), f.data, !f.racer.empty(), site.now);
+    }
+    return on;
+  };
+  std::string& live = site.pages["LiveRace?meetingId=22334"];
+  site.pages["venueId=1057"] = fixture("venue.html");
+  site.pages["MeetingSummary?meetingId=22334"] = fixture("meeting.html");
+  site.pages["listingId=128541"] = fixture("heat-list.html");
+  site.pages["listingId=128620"] = fixture("final-list.html");
+  live = fixture("live-finished.html");  // the last race of the day
+  Follower club(clubProfile(), site.outside);
+  club.racer = "Gus Example";
+  club.need.set((size_t)View::MyRaces);
+  OK(!logoAfter(club, 4));
+  OK(logoAfter(club, 5));
+  live = fixture("live-racing.html");
+  OK(!logoAfter(club, 10));
+  site.setDay(14, 11, 347);  // no meeting
+  OK(!logoAfter(club, 10));
+
+  site.pages = {{"/boards/now-next", "{\"eventId\":7,\"eventName\":\"Club day\",\"nextRace\":{\"raceId\":502,\"roundType\":\"FINAL\",\"finalLetter\":\"A\"}}"},
+                {"/boards/ticker", fixture("ticker.json")}};
+  Profile p;
+  p.source = Source::Rctc;
+  p.rctcUrl = "http://10.0.0.2:8080";
+  auto rctcLogo = [&](const char* racer) {
+    Follower f(p, site.outside);
+    f.racer = racer;
+    f.need.set((size_t)View::MyRaces);
+    return logoAfter(f, 6);
+  };
+  OK(rctcLogo("Nobody Listed"));
+  OK(!rctcLogo("Zoe Example"));
+  site.pages["/boards/ticker"] = changed(fixture("ticker.json"), "\"marshalsPending\": false", "\"marshalsPending\": true");
+  OK(!rctcLogo("Nobody Listed"));  // they can still move up into it
+  site.pages.erase("/boards/ticker");
+  OK(!rctcLogo("Nobody Listed"));
+  OK(rctcLogo(""));
 }
 
 static void followWithoutAMeeting() {
@@ -1799,6 +1863,7 @@ static void myRacesRctc() {
   site.now += 30000;
   f.step();
   EQ(f.data.notComing, "Next drivers not final");
+  OK((*f.data.coming)[0].open);
   int asked = site.count("ticker");
   site.now += 5000;
   f.step();
@@ -2293,6 +2358,7 @@ int main() {
   exampleSettings();
   scheduler();
   breaks();
+  breaksInAMeeting();
   weatherLog();
   screensPerSource();
   followRcResults();

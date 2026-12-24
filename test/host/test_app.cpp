@@ -900,15 +900,15 @@ static void logoInBreaks() {
     return s;
   };
   int reads = d.reads;
-  OK(wait(115) != logo && d.reads == reads);
-  OK(wait(10) == logo && d.reads == reads + 1);  // the logo, though there is a picture.jpg
+  OK(wait(290) != logo && d.reads == reads);
+  OK(wait(20) == logo && d.reads == reads + 1);  // the logo, though there is a picture.jpg
   OK(wait(300) == logo && d.reads == reads + 1);  // read only once
   OK(wait(1, "Slow") != logo);
   OK(wait(1) == logo);
   d.tap(160, 120);
   OK(d.screen() == first);  // not the menu, and from the first screen
-  OK(wait(100) != logo);
-  OK(wait(30) == logo);
+  OK(wait(290) != logo);
+  OK(wait(20) == logo);
   d.data.phase = Phase::Racing;
   d.config.profiles[0].followRace = false;
   OK(wait(1) != logo);
@@ -922,11 +922,11 @@ static void logoInBreaks() {
   d.card.files.clear();
   reads = d.reads;
   std::vector<std::string> seen;
-  for (int i = 0; i < 300; i++) {
+  for (int i = 0; i < 1200; i++) {
     const std::string s = wait(1);
     if (std::find(seen.begin(), seen.end(), s) == seen.end()) seen.push_back(s);
   }
-  OK(seen.size() == 2 && d.reads >= reads + 2 && d.reads <= reads + 4);
+  OK(seen.size() == 2 && d.reads >= reads + 3 && d.reads <= reads + 4);
 }
 
 int main() {

@@ -12,6 +12,8 @@ constexpr uint32_t kMenuTimeoutMs = 20000;
 constexpr uint32_t kSettleMs = 300;
 // Looking for a card that isn't there holds up touch for a moment. Sooner when somebody is waiting for the picture.
 constexpr uint32_t kPictureRetryMs = 60000, kChosenPictureRetryMs = 5000;
+// Most displays have no logo, and nobody is waiting for it.
+constexpr uint32_t kLogoRetryMs = 5 * 60000;
 }  // namespace
 
 template <class Draw>
@@ -84,7 +86,9 @@ bool App::startPicture(const std::string& text) {
 bool App::showPicture(Picture& p, const std::string& status, uint32_t now) {
   if (pictureUp_ == &p && status == pictureStatus_) return true;
   // Choosing Picture again tries at once.
-  if (p.resting(scheduler_.isAutomatic() || p.tookMs > 1000 ? kPictureRetryMs : kChosenPictureRetryMs, now)) return false;
+  const uint32_t retry = &p == &logo_ ? kLogoRetryMs
+                         : scheduler_.isAutomatic() || p.tookMs > 1000 ? kPictureRetryMs : kChosenPictureRetryMs;
+  if (p.resting(retry, now)) return false;
   // The strip covers an older one, so only its going needs the picture again.
   if (pictureUp_ != &p || status.empty()) {
     p.triedAt = now;
@@ -218,7 +222,7 @@ void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
   }
   Frame f;
   data_.picture = !picture_.resting(kPictureRetryMs, now);
-  bool picture = scheduler_.inBreak(config_.profile(), data_, now) && showPicture(logo_, status, now);
+  bool picture = scheduler_.inBreak(config_.profile(), data_, !config_.display.racer.empty(), now) && showPicture(logo_, status, now);
   if (picture) {
     scheduler_.rewind(now);  // so that racing starts with the first screen
     f.view = View::Picture;

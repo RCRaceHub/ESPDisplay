@@ -4,16 +4,21 @@ static bool raceOn(const Snapshot& s) {
   return s.phase == Phase::Racing || s.phase == Phase::Grid || s.phase == Phase::Stopped;
 }
 
-// The usual few minutes between two races aren't a break: racers want the last result and the countdown then.
-static constexpr uint32_t kBreakMs = 2 * 60000;
+// The usual few minutes between two races aren't a break: racers want the last result and what is next then.
+// With a long countdown running it is sure to be one, so that takes less.
+static constexpr uint32_t kBreakMs = 5 * 60000, kTimedBreakMs = 2 * 60000;
 static constexpr long kStartsSoonMs = 5 * 60000;
 
-static bool nothingOn(const Snapshot& s, uint32_t now) {
+static bool countingDown(const Snapshot& s) { return s.clock.known && s.clock.direction < 0; }
+
+static bool nothingOn(const Snapshot& s, bool racerNamed, uint32_t now) {
   // With no connection there is no telling, and what was read last is worth more than a logo.
-  if (!s.connected || s.isSaved() || s.event.empty() || raceOn(s)) return false;
-  if (s.clock.known && s.clock.direction < 0 && s.clock.at(now) <= kStartsSoonMs) return false;
-  // The racer whose race is next has to see that.
-  return !s.coming || s.coming->empty() || !(s.coming->front().mine || s.coming->front().maybe);
+  if (!s.connected || s.event.empty() || raceOn(s)) return false;
+  if (countingDown(s) && s.clock.at(now) <= kStartsSoonMs) return false;
+  // A racer whose race is next has to see that, also when it only may be theirs. Saved races can be long over.
+  if (!racerNamed || s.isSaved() || !s.coming || s.coming->empty()) return true;
+  const ComingRace& next = s.coming->front();
+  return !next.mine && !next.maybe && !next.open && next.driversKnown;
 }
 
 static bool hasData(View v, const Snapshot& s) {
@@ -59,11 +64,11 @@ Views Scheduler::needed(const Profile& p) const {
   return n;
 }
 
-bool Scheduler::inBreak(const Profile& p, const Snapshot& s, uint32_t now) {
+bool Scheduler::inBreak(const Profile& p, const Snapshot& s, bool racerNamed, uint32_t now) {
   const bool was = quiet_;
-  quiet_ = nothingOn(s, now);
+  quiet_ = nothingOn(s, racerNamed, now);
   if (quiet_ && !was) quietSince_ = now;
-  return quiet_ && !chosen_ && p.logoInBreaks && now - quietSince_ >= kBreakMs;
+  return quiet_ && !chosen_ && p.logoInBreaks && now - quietSince_ >= (countingDown(s) ? kTimedBreakMs : kBreakMs);
 }
 
 View Scheduler::pick(const Profile& p, const Snapshot& s, uint32_t now) {
