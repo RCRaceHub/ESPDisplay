@@ -58,7 +58,7 @@ bool App::readPicture(Picture& p, const std::string& drawn) {
     const int w = std::min(sw, (int)(info.width * zoom + 0.5f)), h = std::min(sh, (int)(info.height * zoom + 0.5f));
     const int x = (sw - w) / 2, y = (sh - h) / 2;
     // The library only says that it failed, which would pass for a damaged file.
-    void* room = malloc(4096);
+    void* volatile room = malloc(4096);  // volatile, as newer compilers take out one that is only freed
     free(room);
     if (!room) {
       p.busy = true;
