@@ -997,6 +997,15 @@ static void followWithoutAMeeting() {
   site.timeKnown = true;
   f.step();
   EQ(f.status, "No meeting on RC-Results today");
+  EQ(site.count("venueId"), 4);  // only the one while the time was missing
+
+  // Back after a WiFi drop, it looks at once.
+  f.data.connected = false;
+  f.step();
+  OK(f.data.connected);
+  EQ(site.count("venueId"), 5);
+  f.step();
+  EQ(site.count("venueId"), 5);
 
   FakeSite noTime;
   noTime.timeKnown = false;

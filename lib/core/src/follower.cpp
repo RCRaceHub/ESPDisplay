@@ -423,6 +423,7 @@ uint32_t Follower::stepRcResults() {
       place_ = Place();
     }
     if (meeting_ == 0) {
+      if (!data.connected) venueAt_ = 0;  // back after a WiFi drop, so look at once
       if (!due(venueAt_, 2 * kMinute)) {
         status = kNoMeeting;  // again, if the time was missing for a moment
         return 2000;
