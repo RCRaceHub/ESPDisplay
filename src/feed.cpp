@@ -142,8 +142,6 @@ class Fetcher {
   HTTPClient http_;
 };
 
-bool localTime(tm& now) { return getLocalTime(&now, 0); }
-
 Fetcher* fetcher;
 Outside outside;
 const SavedDay::Storage storage{store::loadDay, [](const std::string& text) {
@@ -349,6 +347,13 @@ void run(void*) {
 }  // namespace
 
 namespace feed {
+
+// Not Arduino's getLocalTime: with no time to wait, it now and then gives up before it has looked at the clock.
+bool localTime(tm& now) {
+  const time_t t = time(nullptr);
+  localtime_r(&t, &now);
+  return now.tm_year > 2016 - 1900;
+}
 
 bool hasSavedDay(const Config& c) {
   const std::vector<View> views = c.profile().shownViews();

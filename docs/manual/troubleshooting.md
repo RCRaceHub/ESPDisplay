@@ -9,6 +9,7 @@
 | WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
 | `rc-display.local` doesn't open | Tap the screen, then **Settings**, and use the address at the top |
 | No meeting on RC-Results today | The club has nothing listed under today's date yet. It checks every 2 minutes |
+| Waiting for the time | It needs the date to find the meeting, and gets it from the internet a few seconds after joining the WiFi. If it stays, the WiFi has no internet |
 | RC-Results not reachable | The WiFi has no internet, or the site is down |
 | Can't read the RC-Results page | The site has changed, and the firmware needs updating |
 | RCTC not reachable | Check the address, that the display is on the same network as the laptop, and that the laptop's firewall allows port 8080. Some venue WiFi stops devices talking to each other |

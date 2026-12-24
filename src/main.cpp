@@ -63,7 +63,7 @@ static App app(lcd, {useConfig,
                        ESP.restart();
                      },
                      address, [] { return std::string(WiFi.SSID().c_str()); },
-                     [](tm& t) { return getLocalTime(&t, 0); }, readPicture,
+                     feed::localTime, readPicture,
                      [] { return backup::save(config); }, loadFromCard,
                      update::find, update::request, update::version()});
 

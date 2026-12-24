@@ -990,6 +990,14 @@ static void followWithoutAMeeting() {
   f.step();
   EQ(site.count("venueId"), 3);  // every 2 minutes
 
+  // The time missing for a moment doesn't leave its message up until the next look.
+  site.timeKnown = false;
+  f.step();
+  EQ(f.status, "Waiting for the time");
+  site.timeKnown = true;
+  f.step();
+  EQ(f.status, "No meeting on RC-Results today");
+
   FakeSite noTime;
   noTime.timeKnown = false;
   Follower g(clubProfile(), noTime.outside);

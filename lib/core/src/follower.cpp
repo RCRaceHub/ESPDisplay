@@ -8,6 +8,7 @@
 #include "text.h"
 
 static constexpr uint32_t kMinute = 60000, kSecond = 1000;
+static const char* const kNoMeeting = "No meeting on RC-Results today";
 static constexpr size_t kMaxComing = 80;  // a long day, and a limit if a page is misread
 
 bool Follower::due(uint32_t& last, uint32_t every) {
@@ -422,7 +423,10 @@ uint32_t Follower::stepRcResults() {
       place_ = Place();
     }
     if (meeting_ == 0) {
-      if (!due(venueAt_, 2 * kMinute)) return 2000;
+      if (!due(venueAt_, 2 * kMinute)) {
+        status = kNoMeeting;  // again, if the time was missing for a moment
+        return 2000;
+      }
       long found = 0;
       bool ok = out_.get(site + venuePath(p_.venueId), body, "</tbody>") &&
                 findMeeting(body, now.tm_mday, now.tm_mon + 1, now.tm_year + 1900, found);
@@ -434,7 +438,7 @@ uint32_t Follower::stepRcResults() {
       }
       data.connected = true;
       if (found == 0) {
-        status = "No meeting on RC-Results today";
+        status = kNoMeeting;
         listsRead = true;  // there are none
         return 2000;
       }
