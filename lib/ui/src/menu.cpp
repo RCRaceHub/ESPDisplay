@@ -109,12 +109,13 @@ Menu updateMenu(const CardUpdate& found, const std::string& running) {
 Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network) {
   switch (page) {
     case Page::Settings: {
-      Menu m{address.empty() ? "No WiFi" : address + "  on " + network,
+      Menu m{address.empty() ? "No WiFi" : "http://" + c.display.hostName + ".local",
              1,
              {link("Profile", Page::Profiles, c.profile().name), link("Screens", Page::Screens),
               link("Display", Page::Display), {"WiFi setup", Action::SetUpWifi}, link("Memory card", Page::Card)}};
       // For a forgotten one: whoever can touch the display may change it anyway.
       if (!c.display.pin.empty()) m.items.push_back({"Remove the settings page's PIN", Action::RemovePin});
+      if (!address.empty()) m.subtitle = (address.find("http://") == 0 ? address.substr(7) : address) + "  on " + network;
       m.items.push_back(link("Back", Page::Views));
       return m;
     }

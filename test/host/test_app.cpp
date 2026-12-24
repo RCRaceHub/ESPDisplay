@@ -746,7 +746,12 @@ static void savedRaces() {
   OK(up({next}).big == s.notComing);
 
   Scheduler scheduler;
-  OK(makeMenu(Page::Settings, defaultConfig(), scheduler, "", "").title == "No WiFi");
+  Config c = defaultConfig();
+  Menu m = makeMenu(Page::Settings, c, scheduler, "", "");
+  OK(m.title == "No WiFi" && m.subtitle.empty());
+  c.display.hostName = "daves-stand";
+  m = makeMenu(Page::Settings, c, scheduler, "http://192.168.1.77", "Track WiFi");
+  OK(m.title == "http://daves-stand.local" && m.subtitle == "192.168.1.77  on Track WiFi");
 }
 
 static void picture() {

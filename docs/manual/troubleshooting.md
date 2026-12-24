@@ -7,7 +7,7 @@
 | Touches land in the wrong place | Please open an issue with the board's exact name and which corner you touched |
 | "No WiFi yet" along the bottom | It is showing saved races and still trying your saved networks. For a new network, tap the screen, then **Settings**, **WiFi setup** |
 | WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
-| `rc-display.local` doesn't open | Tap the screen, then **Settings**, and use the address at the top |
+| `rc-display.local` doesn't open | Tap the screen, then **Settings**, and use the address with numbers at the top |
 | No meeting on RC-Results today | The club has nothing listed under today's date yet. It checks every 2 minutes |
 | RC-Results not reachable | The WiFi has no internet, or the site is down |
 | Can't read the RC-Results page | The site has changed, and the firmware needs updating |

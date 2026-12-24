@@ -316,6 +316,7 @@ static void screens(int w, int h) {
   saved.title = "Settings saved to the card";
   menu("menu-card-saved", saved);
   config.display.pin = "1234";
+  config.display.hostName = "glasgow-rc-daves-stand-2";  // as long as it can be
   menu("menu-settings-pin", page(Page::Settings));
   config.profiles[0].name = "Glasgow RC, club championship";
   for (const char* name : {"Phone hotspot", "Bury Metro", "Test"}) {

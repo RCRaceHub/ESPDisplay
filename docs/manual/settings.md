@@ -47,7 +47,7 @@ A file from **Download settings** works on a card too. It has no WiFi passwords,
 
 ## On a phone or laptop
 
-This has every setting, including what needs typing. On the same WiFi, open the address at the top of the display's **Settings**, or `http://rc-display.local`. Nothing changes until you press **Save**, except the [pictures](#pictures).
+This has every setting, including what needs typing. On the same WiFi, open the address at the top of the display's **Settings**, such as `http://rc-display.local`. If that doesn't open, use the one with numbers under it. Nothing changes until you press **Save**, except the [pictures](#pictures).
 
 Anyone on the same WiFi can open this page, and change things unless you set [a PIN](#name-and-pin). It never shows saved WiFi passwords.
 
