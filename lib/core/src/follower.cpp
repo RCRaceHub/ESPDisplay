@@ -448,16 +448,17 @@ uint32_t Follower::stepRcResults() {
   wasRacing_ = racing;
   reached = ok;
   bool lists = need[(size_t)View::Qualifying] || need[(size_t)View::NextDrivers] || need[(size_t)View::MyRaces];
-  if ((!racing || (lists && !meetingRead_)) && due(resultAt_, kMinute / 2) &&
-      out_.get(site + meetingPath(meeting_), body, "<footer")) {
-    std::vector<long> results = finishedRaces(body);
-    long newest = results.empty() ? 0 : results.back();
-    Listings found = {findListing(body, "Practice List"), findListing(body, "Heat List"),
-                      findListing(body, "Final List"), findListing(body, "Qualifying - Round"), newest};
+  if ((!racing || (lists && !meetingRead_)) && due(resultAt_, kMinute / 2)) {
+    std::string().swap(body);  // its memory is needed for the connection
+    MeetingPage page;
+    const bool whole = out_.read(site + meetingPath(meeting_), [&](const char* p, size_t n) { page.add(p, n); });
+    if (!whole) page = MeetingPage();
+    const long newest = page.finished.empty() ? 0 : page.finished.back();
+    const Listings found = {page.practice, page.heats, page.finals, page.order, newest};
     if (found.practice || found.heats || found.finals || found.order) {  // else it may not be the meeting's page
       listings_ = found;
       meetingRead_ = true;
-      finished = std::move(results);
+      finished = std::move(page.finished);
       finishedKnown = true;
     }
     if (newest > 0 && newest != lastRace_ && out_.get(site + racePath(newest), body, "<footer") &&

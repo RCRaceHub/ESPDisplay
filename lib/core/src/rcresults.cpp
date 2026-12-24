@@ -1,6 +1,7 @@
 #include "rcresults.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 
@@ -213,35 +214,47 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* plac
   return true;
 }
 
-std::vector<long> finishedRaces(const std::string& html) {
-  const std::string link = "RaceResult?raceId=";
-  std::vector<long> ids;
-  for (size_t at = 0; (at = html.find(link, at)) != std::string::npos;) {
-    at += link.size();
-    long id = atol(html.c_str() + at);
-    if (id > 0) ids.push_back(id);
+void MeetingPage::add(const char* p, size_t size) {
+  constexpr size_t kLongest = 1024;  // far more than a link takes, and a limit if one has no end
+  for (const char* end = p + size; p < end; p++) {
+    if (*p == '<' && link_.size() < 3) link_.clear();
+    link_ += *p;
+    const size_t n = link_.size();
+    if (n <= 3) {  // "<a " or nothing of interest
+      if (link_[n - 1] != "<a "[n - 1] && !(n == 3 && isspace((unsigned char)*p))) link_.clear();
+    } else if (*p == '>' && link_.compare(n - 4, 4, "</a>") == 0) {
+      link(link_);
+      link_.clear();
+    } else if (n > 5 && link_.compare(n - 3, 3, "<a ") == 0) {  // the last one had no end
+      link(link_);
+      link_ = "<a ";
+    } else if (n > kLongest) {
+      link_.clear();
+    }
   }
-  std::sort(ids.begin(), ids.end());  // the site numbers them as they are run
-  ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
-  return ids;
 }
 
-long newestRace(const std::string& html) {
-  const std::vector<long> ids = finishedRaces(html);
-  return ids.empty() ? 0 : ids.back();
-}
-
-long findListing(const std::string& html, const std::string& name) {
-  const std::string link = "Listing?listingId=";
-  long newest = 0;
-  for (size_t at = 0; (at = html.find(link, at)) != std::string::npos;) {
-    at += link.size();
-    size_t open = html.find('>', at), close = html.find('<', at);
-    if (open == std::string::npos || close == std::string::npos) break;
-    if (close > open && htmlText(html.substr(open + 1, close - open - 1)).rfind(name, 0) == 0)
-      newest = std::max(newest, atol(html.c_str() + at));
+void MeetingPage::link(const std::string& html) {
+  static const std::string kRace = "RaceResult?raceId=", kListing = "Listing?listingId=";
+  size_t at = html.find(kRace);
+  if (at != std::string::npos) {
+    const long id = atol(html.c_str() + at + kRace.size());
+    auto place = std::lower_bound(finished.begin(), finished.end(), id);  // the site numbers them as they are run
+    if (id > 0 && (place == finished.end() || *place != id)) finished.insert(place, id);
+    return;
   }
-  return newest;
+  at = html.find(kListing);
+  const size_t open = at == std::string::npos ? at : html.find('>', at);
+  if (open == std::string::npos) return;
+  const long id = atol(html.c_str() + at + kListing.size());
+  const std::string name = htmlText(html.substr(open + 1));
+  auto newest = [&](const char* start, long& listing) {
+    if (name.rfind(start, 0) == 0) listing = std::max(listing, id);
+  };
+  newest("Practice List", practice);
+  newest("Heat List", heats);
+  newest("Final List", finals);
+  newest("Qualifying - Round", order);
 }
 
 bool parseListing(const std::string& html, std::vector<Table>& out) {

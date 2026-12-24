@@ -32,12 +32,17 @@ class RaceLog {
   static std::string header();
 
  private:
-  // A finished race that hasn't been dealt with yet, and what is only known as it ends.
-  struct Waiting {
-    long id = 0;
+  // What is only known of a race as it ends.
+  struct Seen {
     std::string event;  // this and the label are for RCTC only
     RaceLabel label;
     std::string time, temperature;  // empty when not known
+  };
+  // A finished race that hasn't been dealt with yet. There can be hundreds, when the display is switched on late in a
+  // long day, and nothing was seen of those.
+  struct Waiting {
+    long id = 0;
+    std::unique_ptr<Seen> seen;  // null for nothing
     int tries = 0;
     int misses = 0;  // of those, how many when the site was there but the page wasn't
     uint32_t triedAt = 0;

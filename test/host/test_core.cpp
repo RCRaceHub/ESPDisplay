@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <new>
 
 #include "config.h"
 #include "club_list.h"
@@ -100,6 +101,13 @@ static void livePhases() {
   EQ(s.live[1].gapMs, -1);
 }
 
+// As it arrives in pieces of this size.
+static rcresults::MeetingPage meetingPage(const std::string& html, size_t piece = 7) {
+  rcresults::MeetingPage page;
+  for (size_t at = 0; at < html.size(); at += piece) page.add(html.data() + at, std::min(piece, html.size() - at));
+  return page;
+}
+
 static void rcResultsPages() {
   long id = -1;
   OK(rcresults::findMeeting(fixture("venue.html"), 29, 11, 2026, id));
@@ -108,8 +116,7 @@ static void rcResultsPages() {
   EQ(id, 0);
   OK(!rcresults::findMeeting("<html>down for maintenance</html>", 1, 1, 2026, id));
 
-  EQ(rcresults::newestRace(fixture("meeting.html")), 465402);
-  EQ(rcresults::newestRace("<html></html>"), 0);
+  OK(meetingPage("<html></html>").finished.empty());
 
   Snapshot s;
   OK(rcresults::parseRace(fixture("race.html"), s));
@@ -130,11 +137,24 @@ static std::vector<Table> listing(const std::string& html) {
 
 static void listings() {
   using namespace rcresults;
-  const std::string page = fixture("meeting.html");
-  EQ(findListing(page, "Heat List"), 128541);
-  EQ(findListing(page, "Final List"), 128620);
-  EQ(findListing(page, "Qualifying - Round"), 128618);  // the newest of four
-  EQ(findListing(page, "Practice List"), 0);
+  for (size_t piece : {1, 7, 1000000}) {
+    const MeetingPage page = meetingPage(fixture("meeting.html"), piece);
+    EQ(page.heats, 128541);
+    EQ(page.finals, 128620);
+    EQ(page.order, 128618);  // the newest of four
+    EQ(page.practice, 0);
+    EQ(page.finished.size(), 18u);
+    EQ(page.finished.front(), 465090);
+    EQ(page.finished.back(), 465402);
+  }
+  // Out of order, twice, with other tags and links about, and one that never ends.
+  const MeetingPage odd = meetingPage("a < b <abbr>x</abbr><<a\n class=\"x\" href=\"RaceResult?raceId=9\">9</a><a href=\"RaceResult?raceId=7\">7</a>"
+                                      "<a href=\"RaceResult?raceId=9\"><b>9</b></a><a name=\"top\"></a><a href=\"RaceResult?raceId=8\">8"
+                                      "<a href=\"Listing?listingId=5\"> <b>Practice</b> List </a><a href=\"RaceResult?raceId=1\">" + std::string(3000, 'x') +
+                                      "<a href=\"Listing?listingId=6\">Heat List</a>");
+  OK(odd.finished == std::vector<long>({7, 8, 9}));
+  EQ(odd.practice, 5);
+  EQ(odd.heats, 6);
 
   auto heats = listing(fixture("heat-list.html"));
   EQ(heats.size(), 3u);
@@ -602,11 +622,14 @@ static void screensPerSource() {
 struct FakeSite {
   std::map<std::string, std::string> pages;
   std::vector<std::string> asked;
+  std::vector<std::string> held;  // of those, the ones read as a whole and not in pieces
+  std::string cutOff;             // the end of a URL that gives only half its page
   uint32_t now = 1000;
   tm today{};
   bool timeKnown = true;
   Outside outside{[this](const std::string& url, std::string& body, const char*) {
                     asked.push_back(url);
+                    held.push_back(url);
                     for (auto& p : pages)
                       if (url.size() >= p.first.size() &&
                           url.compare(url.size() - p.first.size(), p.first.size(), p.first) == 0) {
@@ -624,6 +647,11 @@ struct FakeSite {
                   [this](const std::string& url, const std::function<void(const char*, size_t)>& use) {
                     std::string body;
                     bool ok = outside.get(url, body, nullptr);
+                    held.pop_back();
+                    if (!cutOff.empty() && url.find(cutOff) != std::string::npos) {
+                      body.resize(body.size() / 2);
+                      ok = false;
+                    }
                     for (size_t at = 0; at < body.size(); at += 7) use(body.data() + at, std::min<size_t>(7, body.size() - at));
                     return ok;
                   }};
@@ -1310,6 +1338,9 @@ static void findsTransponders() {
   // One meeting only when the profile has it.
   Profile one;
   one.meetingId = 22334;
+  site.cutOff = "MeetingSummary";
+  EQ(find(one, "Alex").problem, "Some lists could not be read. Try again");
+  site.cutOff.clear();
   EQ(find(one, "Alex").found.size(), 2u);
   // A list that can't be read doesn't stop the others.
   site.pages.erase("listingId=128541");
@@ -1736,9 +1767,6 @@ static void raceResultPages() {
   EQ(date, "2026-12-13");
   EQ(event, "MicroB Championship");
   OK(!rcresults::parseMeetingOf("<h4>Glasgow RC</h4><h4>Soon</h4>", date, event));
-  const std::vector<long> ids = rcresults::finishedRaces(fixture("meeting.html"));
-  EQ(ids.size(), 18u);
-  EQ(ids.front(), 465090);
 }
 
 static void logRcResults() {
@@ -1858,6 +1886,33 @@ static void logProblems() {
   }
   site.pages["DriverResult?raceId=465402&driverId=1"] = fixture("driver.html");
   {
+    // A result that never fits in memory is given up in the end, and doesn't hold up the ones after it.
+    FakeCard card;
+    Outside small = site.outside;
+    int refused = 0;
+    small.get = [&](const std::string& url, std::string& body, const char* stopAt) {
+      if (url.find("raceId=465401") == std::string::npos) return site.outside.get(url, body, stopAt);
+      refused++;
+      throw std::bad_alloc();
+    };
+    const std::vector<long> finished = f.finished;
+    f.finished = {465401, 465402};
+    RaceLog log(small, card.file);
+    const uint32_t before = site.now;
+    log.step(f);
+    EQ(log.problem, "Not enough memory to read a race result");
+    log.step(f);
+    EQ(log.added, 1);
+    for (int i = 0; i < 100; i++) {
+      site.now += 30000;
+      log.step(f);
+    }
+    EQ(refused, 10);
+    f.finished = finished;
+    site.now = before;
+    site.asked.erase(std::remove_if(site.asked.begin(), site.asked.end(), [](const std::string& u) { return u.find("raceId") != std::string::npos; }), site.asked.end());
+  }
+  {
     // A card that can't be used for a while loses nothing.
     FakeCard card;
     RaceLog log(site.outside, card.file);
@@ -1867,7 +1922,7 @@ static void logProblems() {
       log.step(f);
     }
     EQ(log.problem, "The race log could not be written to the card");
-    EQ(site.count("RaceResult"), 15);  // less and less often: 4 times in 10 steps, after the 11 above
+    EQ(site.count("RaceResult"), 4);  // less and less often: 4 times in 10 steps
     card.writes = true;
     card.reads = false;
     site.now += 300000;
@@ -1995,6 +2050,40 @@ static void logLateResults() {
   OK(card.rows()[2].find(",10.720,,,RC-Results 2 ") != std::string::npos);
   step(over, {1, 2, 3}, 21, 31);
   EQ(card.rows()[3].substr(0, 12), "2026-12-13,,");
+}
+
+// Switched on late in a day of more races than there is memory for their page. Each is read, and the racer's logged.
+static void logLongDay() {
+  FakeSite site;
+  std::vector<int> ids;
+  for (int id = 1001; id <= 1300; id++) ids.push_back(id);
+  site.pages = {{"venueId=1057", fixture("venue.html")},
+                {"LiveRace?meetingId=22334", fixture("live-finished.html")},
+                {"MeetingSummary?meetingId=22334", resultsPage(ids)},
+                {"driverId=1", fixture("driver.html")}};
+  for (int id : ids) site.pages["raceId=" + std::to_string(id)] = fixture("race.html");
+  Follower f(clubProfile(), site.outside);
+  f.racer = "Alex Example";
+  FakeCard card;
+  RaceLog log(site.outside, card.file);
+  for (int i = 0; i < 301; i++) {
+    site.now += 5000;
+    f.step();
+    log.step(f);
+  }
+  EQ(f.finished.size(), 300u);
+  for (const std::string& url : site.held) OK(url.find("MeetingSummary") == std::string::npos);
+  // Half of the page is as good as none.
+  site.cutOff = "MeetingSummary";
+  site.now += 60000;
+  f.step();
+  EQ(f.finished.size(), 300u);
+  EQ(f.finished.back(), 1300);
+  Follower fresh(clubProfile(), site.outside);
+  fresh.step();
+  OK(!fresh.finishedKnown && fresh.finished.empty());
+  EQ(card.rows().size(), 301u);
+  EQ(log.added, 300);
 }
 
 static void logRctcQueue() {
@@ -2137,6 +2226,7 @@ int main() {
   logProblems();
   logAfterAnOutage();
   logLateResults();
+  logLongDay();
   logRctcQueue();
   logRctc();
   savedDay();

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <utility>
 
 #include "card.h"
@@ -56,7 +57,7 @@ class Body : public Stream {
     std::string& text = page.text;
     size_t from = text.size() > 32 ? text.size() - 32 : 0;
     page.add((const char*)p, n);
-    if (text.size() > kMaxBody) {
+    if (page.noRoom || text.size() > kMaxBody) {
       tooBig = done_ = true;
       return n;
     }
@@ -81,12 +82,19 @@ class Pieces : public Stream {
   explicit Pieces(const std::function<void(const char*, size_t)>& use) : use_(use) {}
   size_t write(uint8_t c) override { return write(&c, 1); }
   size_t write(const uint8_t* p, size_t n) override {
-    use_((const char*)p, n);
+    if (noRoom) return n;
+    try {
+      use_((const char*)p, n);
+    } catch (const std::bad_alloc&) {  // not let through HTTPClient, which would leave its own memory behind
+      noRoom = true;
+    }
     return n;
   }
   int available() override { return 0; }
   int read() override { return -1; }
   int peek() override { return -1; }
+
+  bool noRoom = false;
 
  private:
   const std::function<void(const char*, size_t)>& use_;
@@ -99,7 +107,7 @@ class Fetcher {
   bool get(const std::string& url, std::string& out, const char* stopAt) {
     Body body(stopAt);
     bool ok = read(url, body) && !body.tooBig;
-    if (body.tooBig) log_w("%s is too big", url.c_str());
+    if (body.tooBig) log_w("%s is too big%s", url.c_str(), body.page.noRoom ? " for the memory left" : "");
     out.swap(body.page.text);
     return ok;
   }
@@ -159,11 +167,20 @@ void searchStep() {
       running = new DriverSearch(search.where, outside, search.name);
     }
   }
-  if (!running || !running->step()) return;
+  if (!running) return;
+  std::string answer;
+  try {
+    if (!running->step()) return;
+    answer = running->json();
+  } catch (const std::bad_alloc&) {  // unhandled, it restarts the display
+    delete running;
+    running = nullptr;
+    answer = "{\"done\":true,\"problem\":\"Not enough memory. Try again\",\"note\":\"\",\"drivers\":[]}";
+  }
   // For checking on the board: a long list is held next to the follower's.
   Serial.printf("Driver search done. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
   std::lock_guard<std::mutex> hold(lock);
-  if (search.number == number) search.answer = running->json();
+  if (search.number == number) search.answer.swap(answer);
   delete running;
   running = nullptr;
 }
@@ -176,7 +193,12 @@ void clubsStep() {
     if (!clubs.empty() && millis() - clubsAt > 10000) std::string().swap(clubs);
     if (!clubsWanted) return;
   }
-  std::string answer = clubList(outside);
+  std::string answer;
+  try {
+    answer = clubList(outside);
+  } catch (const std::bad_alloc&) {
+    answer = "{\"done\":true,\"problem\":\"Not enough memory. Try again\",\"clubs\":[]}";
+  }
   Serial.printf("Clubs read. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
   std::lock_guard<std::mutex> hold(lock);
   clubsWanted = false;
@@ -286,18 +308,41 @@ void run(void*) {
     clubsStep();
     searchStep();
     if (millis() - waitFrom < wait) continue;
-    wait = follower->step();
-    waitFrom = millis();
-    Snapshot data = savedDay->shown(*follower);
-    savedDay->keep(*follower);
-    {
-      std::lock_guard<std::mutex> hold(lock);
-      // The profile or the racer changed while this was being fetched.
-      if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;
-      shared = std::move(data);
-      status = follower->status;
+    try {
+      wait = follower->step();
+      waitFrom = millis();
+      Snapshot data = savedDay->shown(*follower);
+      savedDay->keep(*follower);
+      {
+        std::lock_guard<std::mutex> hold(lock);
+        // The profile or the racer changed while this was being fetched.
+        if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;
+        shared = std::move(data);
+        status = follower->status;
+      }
+    } catch (const std::bad_alloc&) {
+      // Start again with nothing held, which a restart of the whole display would do too.
+      log_e("Out of memory: %u bytes free, %u in one piece", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+      const Profile profile = follower->profile();
+      delete follower;
+      follower = new Follower(profile, outside);
+      follower->need = need;  // as now, so that it isn't asked to hurry
+      follower->racer = racer;
+      follower->transponders = transponders;
+      {
+        std::lock_guard<std::mutex> hold(lock);
+        shared.connected = false;  // the screen keeps what it has, which can get out of date
+        status = "Short of memory";  // this has to fit too
+      }
+      wait = 10000;
+      waitFrom = millis();
+      continue;
     }
-    logStep(*log, *follower);
+    try {
+      logStep(*log, *follower);
+    } catch (const std::bad_alloc&) {
+      log_e("Out of memory for the race log");
+    }
   }
 }
 
@@ -324,7 +369,7 @@ void begin(const Config& c) {
   outside.localTime = localTime;
   outside.read = [](const std::string& url, const std::function<void(const char*, size_t)>& use) {
     Pieces pieces(use);
-    return fetcher->read(url, pieces);
+    return fetcher->read(url, pieces) && !pieces.noRoom;
   };
   xTaskCreatePinnedToCore(run, "feed", 12 * 1024, nullptr, 1, nullptr, 0);
 }

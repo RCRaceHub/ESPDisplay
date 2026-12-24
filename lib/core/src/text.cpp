@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <new>
 #include <vector>
 
 std::string trim(const std::string& s) {
@@ -112,7 +113,18 @@ bool between(const std::string& s, const std::string& open, const std::string& c
 }
 
 void Packed::add(const char* piece, size_t size) {
+  if (noRoom) return;
+  try {
+    append(piece, size);
+  } catch (const std::bad_alloc&) {  // unhandled, it restarts the display
+    noRoom = true;
+    std::string().swap(text);
+  }
+}
+
+void Packed::append(const char* piece, size_t size) {
   static const std::string kClass = " class=\"";
+  constexpr size_t kStep = 4096;
   for (size_t i = 0; i < size; i++) {
     char c = piece[i];
     if (inClass_) {
@@ -121,6 +133,13 @@ void Packed::add(const char* piece, size_t size) {
     }
     if (c == '\n' || c == '\r' || c == '\t') c = ' ';
     if (c == ' ' && !text.empty() && text.back() == ' ') continue;
+    if (text.size() == text.capacity() && text.size() >= kStep) {
+      // A string doubles when it grows by itself, which takes a larger piece of memory than there may be.
+      std::string larger;
+      larger.reserve(text.size() + kStep);
+      larger = text;
+      text.swap(larger);
+    }
     text += c;
     if (c == '"' && text.size() >= kClass.size() &&
         text.compare(text.size() - kClass.size(), kClass.size(), kClass) == 0) {

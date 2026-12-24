@@ -16,7 +16,7 @@ struct Outside {
   std::function<uint32_t()> millis;
   std::function<bool(tm& now)> localTime;  // false until the time is known
   // Fetches a URL whose answer may be too big to hold, a piece at a time. False when it didn't all arrive.
-  std::function<bool(const std::string& url, const std::function<void(const char* piece, size_t size)>& use)> read = nullptr;
+  std::function<bool(const std::string& url, const std::function<void(const char* piece, size_t size)>& use)> read;
 };
 
 // Follows the meeting one profile points at. Each step makes the requests that are due and

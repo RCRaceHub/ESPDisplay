@@ -58,10 +58,11 @@ bool DriverSearch::step() {
     for (const Table& t : tables)
       for (const Row& r : t.rows) add(r.name, r.transponder, t.name);
   } else if (!meetings_.empty()) {
-    bool ok = out_.get(site_ + meetingPath(meetings_.front()), body, "<footer");
+    MeetingPage page;
+    bool ok = out_.read(site_ + meetingPath(meetings_.front()), [&](const char* p, size_t n) { page.add(p, n); });
     failed_ |= !ok;
     meetings_.erase(meetings_.begin());
-    listing_ = ok ? findListing(body, "Heat List") : 0;
+    listing_ = ok ? page.heats : 0;
   }
   return listing_ == 0 && (meetings_.empty() || listsLeft_ == 0) &&
          finish(failed_ ? "Some lists could not be read. Try again" : listed_ ? "" : "No heat lists published yet");

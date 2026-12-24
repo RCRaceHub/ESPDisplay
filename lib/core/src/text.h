@@ -15,8 +15,10 @@ class Packed {
  public:
   void add(const char* piece, size_t size);
   std::string text;
+  bool noRoom = false;  // it didn't fit in the memory there is, and `text` has been emptied
 
  private:
+  void append(const char* piece, size_t size);
   bool inClass_ = false;
 };
 // Whether both have the same words, in any order: "Dave Smith" is "SMITH, Dave" but not "Dave Smith Jnr". Both ASCII.
