@@ -1,10 +1,15 @@
 // Runs src/card.cpp against a pretend card. Run with: make test
 #include "backup.h"
 #include "card.h"
+#include "feed.h"
+#include "pictures.h"
+#include "web.h"
 
 #include <SD.h>
+#include <WebServer.h>
 #include <esp_heap_caps.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -181,6 +186,9 @@ static void reading() {
   // The power went between the two.
   std::filesystem::rename(root / "a.json", root / "a.json.old");
   OK(sd.read("/a.json", text, 100) && text == "first");
+  // Or just after them, when the older one mustn't come back later.
+  std::ofstream(root / "a.json.old") << "older";
+  OK(sd.size("/a.json") == 5 && !std::filesystem::exists(root / "a.json.old"));
   OK(sd.replace("/a.json", "second") && sd.read("/a.json", text, 100) && text == "second");
   OK(!std::filesystem::exists(root / "a.json.old"));
 }
@@ -214,12 +222,153 @@ static void backups() {
   OK(SD.mounts == SD.unmounts);
 }
 
+static std::string file(const std::string& path) {
+  std::ifstream f(path);
+  return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+static void changingPictures() {
+  const std::string logo = file("tools/mock/card/logo.jpg"), map = file("tools/mock/card/picture.jpg");
+  const std::string none = "{\"problem\":\"\",\"pictures\":[]}";
+  auto upload = [](const char* name, const std::string& data, size_t size) {
+    pictures::start(name, size);
+    for (size_t at = 0; at < data.size(); at += 1436) pictures::add(data.data() + at, std::min<size_t>(1436, data.size() - at));
+    return pictures::finish();
+  };
+  auto send = [&](const char* name, const std::string& data) { return upload(name, data, data.size()); };
+  auto listed = [](const std::string& s) { return "{\"problem\":\"\",\"pictures\":[" + s + "]}"; };
+  OK(logo.size() > 1436 && map.size() > 1436);
+  OK(pictures::known("logo4.jpg") && !pictures::known("logo5.jpg") && !pictures::known("rc-display.json") && !pictures::known(""));
+
+  fit();
+  OK(pictures::list() == none);
+  OK(send("logo.jpg", logo).empty() && content("logo.jpg") == logo);
+  OK(pictures::list() == listed("{\"name\":\"logo.jpg\",\"size\":" + std::to_string(logo.size()) + "}"));
+  OK(send("logo.jpg", map).empty() && content("logo.jpg") == map);
+
+  // What can't be used leaves the old one, and nothing behind.
+  auto unchanged = [&] {
+    size_t files = 0;
+    for (auto& f : std::filesystem::directory_iterator(root)) files += f.exists();
+    return files == 1 && content("logo.jpg") == map && SD.mounts == SD.unmounts;
+  };
+  OK(send("logo.jpg", "a text file") == "It isn't a JPG picture" && unchanged());
+  OK(send("logo.jpg", file("test/host/fixtures/progressive.jpg")) == "Save it as a JPG that isn't progressive" && unchanged());
+  OK(upload("logo.jpg", logo.substr(0, 3000), logo.size()) == "Only part of the picture arrived" && unchanged());
+  failSync = true;
+  OK(send("logo.jpg", logo) == "Could not write to the card" && unchanged());
+  failSync = false;
+  for (int at : {1, 2}) {
+    failRename = at;
+    OK(send("logo.jpg", logo) == "Could not write to the card" && failRename == 0 && unchanged());
+  }
+  pictures::start("logo.jpg", logo.size());
+  pictures::add(logo.data(), 1000);
+  std::thread([] { OK(Mounted(10).state == State::Busy); }).join();
+  pictures::cancel();
+  OK(unchanged());
+  OK(!pictures::finish().empty());
+  pictures::start("logo.jpg", logo.size());  // the last one was never finished
+  pictures::add(logo.data(), 1000);
+  OK(send("logo.jpg", map).empty() && unchanged());
+
+  // The other ending counts as the same picture.
+  std::filesystem::rename(root / "logo.jpg", root / "logo.jpeg");
+  OK(pictures::list() == listed("{\"name\":\"logo.jpg\",\"size\":" + std::to_string(map.size()) + "}"));
+  OK(send("logo.jpg", logo).empty() && !std::filesystem::exists(root / "logo.jpeg"));
+
+  // It is there all the same, but it isn't the only one.
+  std::filesystem::create_directories(root / "logo.jpeg" / "x");  // can't be deleted
+  OK(!send("logo.jpg", logo).empty() && content("logo.jpg") == logo);
+  std::filesystem::remove_all(root / "logo.jpeg");
+
+  // Deleted for good: one left from a replacement that was cut short doesn't come back.
+  std::filesystem::copy(root / "logo.jpg", root / "logo.jpg.old");
+  std::filesystem::copy(root / "logo.jpg", root / "logo.jpeg");
+  OK(pictures::remove("logo.jpg").empty() && pictures::list() == none && std::filesystem::is_empty(root));
+  OK(pictures::remove("logo.jpg").empty());
+
+  SD.contents["/logo2.jpeg"] = "x";  // what is read comes from memory here
+  std::ofstream(root / "logo2.jpeg") << "x";
+  size_t size = 0;
+  OK(pictures::read("logo2.jpg", [&](fs::File& f) { size = f.size(); }).empty() && size == 1);
+  OK(!pictures::read("logo.jpg", [&](fs::File&) { size = 0; }).empty() && size == 1);
+
+  OK(SD.mounts == SD.unmounts);
+  SPI.fitted = false;
+  OK(send("logo.jpg", logo) == card::problem(State::Missing) && pictures::remove("logo.jpg") == card::problem(State::Missing));
+  OK(pictures::list() == "{\"problem\":\"No memory card\",\"pictures\":[]}");
+}
+
+namespace feed {
+std::string findDrivers(const std::string&, long, long) { return ""; }
+std::string findClubs() { return ""; }
+std::string raceLog() { return ""; }
+}  // namespace feed
+WebServer* WebServer::last = nullptr;
+static uint32_t clockMs = 100000;
+uint32_t millis() { return clockMs; }
+
+// The display's own code behind the settings page's addresses.
+static void picturesFromThePage() {
+  const std::string logo = file("tools/mock/card/logo.jpg"), map = file("tools/mock/card/picture.jpg");
+  Config config = defaultConfig();
+  int changes = 0;
+  web::begin(config, [](const Config&) { return true; }, [&] { changes++; });
+  WebServer& server = *WebServer::last;
+  std::map<std::string, String> jpg = {{"Content-Type", "image/jpeg"}};
+  auto put = [&](const std::string& body, auto... more) { return server.picture(HTTP_PUT, "logo.jpg", jpg, body, more...); };
+  auto kept = [&](const std::string& what) { return content("logo.jpg") == what && SD.mounts == SD.unmounts; };
+  fit();
+  OK(put(logo).code == 200 && changes == 1 && kept(logo));
+
+  // Refused, with the old one still there. A good one works straight after each.
+  OK(server.picture(HTTP_PUT, "rc-display.json", jpg, map).code == 404 && std::distance(std::filesystem::directory_iterator(root), {}) == 1);
+  OK(server.picture(HTTP_PUT, "logo.jpg", {{"Content-Type", "text/plain"}}, map).code == 415 && kept(logo));
+  OK(put(map, -2, true).code == 415 && kept(logo));  // a form
+  OK(put("").code == 400 && kept(logo));
+  OK(put("not a picture").code == 500 && kept(logo));
+  for (int length : {-1, (int)pictures::kLargest + 1}) OK(put(map, length).code == 0 && server.client().stopped && kept(logo));
+  OK(changes == 1);
+  OK(put(map).code == 200 && changes == 2 && kept(map));
+  // The phone goes away halfway.
+  OK(put(logo.substr(0, 5000), logo.size()).code == 0 && kept(map));
+  OK(put(map, -2, true).code == 415 && kept(map));
+  OK(put(logo).code == 200 && kept(logo));
+  // Too slow: the screen can't wait for ever.
+  OK(put(map, -2, false, [] { clockMs += 6000; }).code == 0 && server.client().stopped && kept(logo));
+  OK(put(map).code == 200 && kept(map));
+  unused = 20000;
+  OK(put(logo).text == card::problem(State::Busy) && kept(map));
+  OK(server.picture(HTTP_DELETE, "logo.jpg").text == card::problem(State::Busy) && kept(map));
+  unused = 100000;
+
+  config.display.pin = "2468";
+  changes = 0;
+  OK(put(logo).code == 401 && server.picture(HTTP_DELETE, "logo.jpg").code == 401 && kept(map));
+  jpg["X-Pin"] = "1111";
+  OK(put(logo).code == 401 && kept(map));
+  jpg["X-Pin"] = "2468";
+  OK(put(logo).code == 401 && kept(map));  // too soon after a wrong one
+  clockMs += 3000;
+  OK(changes == 0);
+  OK(put(logo).code == 200 && kept(logo));
+  OK(server.picture(HTTP_DELETE, "rc-display.json", jpg).code == 404);
+  OK(server.picture(HTTP_DELETE, "logo.jpg", jpg).code == 200 && changes == 2 && std::filesystem::is_empty(root));
+  OK(server.picture(HTTP_GET, "logo.jpg").code == 503 && server.picture(HTTP_GET, "x").code == 404);
+  std::ofstream(root / "logo.jpg") << "x";
+  SD.contents["/logo.jpg"] = "x";
+  OK(server.picture(HTTP_GET, "logo.jpg").code == 200);
+}
+
 int main() {
   finding();
   sharing();
   writing();
   reading();
   backups();
+  changingPictures();
+  picturesFromThePage();
   std::filesystem::remove_all(root);
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;

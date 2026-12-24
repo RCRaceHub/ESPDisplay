@@ -25,6 +25,8 @@ The Cheap Yellow Display has too little memory for a full-screen buffer, so each
 
 RC-Results is read as web pages. Every parser returns false when a page no longer looks as expected and leaves the last data alone, so a changed site shows a message instead of nonsense.
 
+The settings page makes every picture 320 x 240 and turns it into a plain JPG before it sends it, as the display has no memory for that. `src/pictures` writes the pieces to the card as they arrive and keeps the old picture until the new one is complete and has been checked.
+
 ## Updates and going back
 
 The flash has two halves for the firmware, of 1,966,080 bytes each. An update goes in the half that isn't running. A build that doesn't fit in one can't be installed at all, over USB either, so keep an eye on the size that `python dev.py build` prints.

@@ -4,6 +4,7 @@ Needs Playwright: pip install -r test/page/requirements.txt && playwright instal
 Run with: python test/page/test_settings_page.py
 """
 
+import base64
 import json
 import os
 import re
@@ -47,7 +48,9 @@ class SettingsPageTest(unittest.TestCase):
                         "twelveHour": False, "timeZone": "Europe/London", "hostName": "rc-display"},
             "networks": [{"ssid": "Track", "password": "secret"}],
             "profiles": [profile(), profile(name="<b>RCTC</b>", source="rctc", rctcUrl="http://10.0.0.2:8080")]}))
-        web = server.serve(0, RaceDay(), self.file, "127.0.0.1")
+        self.card = Path(folder.name) / "card"
+        self.card.mkdir()
+        web = server.serve(0, RaceDay(), self.file, "127.0.0.1", self.card)
         threading.Thread(target=web.serve_forever, daemon=True).start()
         self.addCleanup(web.server_close)
         self.addCleanup(web.shutdown)
@@ -425,6 +428,195 @@ class SettingsPageTest(unittest.TestCase):
         saved = self.save()
         self.assertEqual(saved["profiles"][0]["views"], ["now-next", "last-result", "clock"])
         self.assertEqual(saved["networks"], [{"ssid": "Track", "password": "new"}, {"ssid": "Phone", "password": "hotspot"}])
+
+    def draw(self, width, height, code, kind="image/png"):
+        """A picture drawn by the browser: `code` has the canvas's context as g."""
+        url = self.page.evaluate("""([w, h, code, kind]) => {const c = document.createElement('canvas'); c.width = w; c.height = h;
+            new Function('g', code)(c.getContext('2d')); return c.toDataURL(kind)}""", [width, height, code, kind])
+        return base64.b64decode(url.split(",")[1])
+
+    def choose(self, slot, name, kind, data):
+        with self.page.expect_file_chooser() as chooser:
+            self.page.locator(f"#pics [data-name='{slot}'] button").first.click()
+        chooser.value.set_files({"name": name, "mimeType": kind, "buffer": data})
+
+    def send(self, slot):
+        self.page.click("#send")
+        expect(self.page.locator("#picmsg")).to_have_text("Sent. It is on the card now")
+        return (self.card / slot).read_bytes()
+
+    def pixels(self, jpg, *points):
+        """The colours at these points, each as a word."""
+        return self.page.evaluate("""async ([data, points]) => {const i = new Image(); i.src = 'data:image/jpeg;base64,' + data; await i.decode();
+            const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+            const name = {'000': 'black', '111': 'white', '100': 'red', '010': 'green', '001': 'blue'};
+            return points.map(([x, y]) => name[[...g.getImageData(x, y, 1, 1).data].slice(0, 3).map(v => +(v > 127)).join('')])}""",
+                                  [base64.b64encode(jpg).decode(), points])
+
+    def test_sends_a_photo(self):
+        rows, editor = self.page.locator("#pics .row"), self.page.locator("#edit")
+        expect(rows).to_have_count(2)  # a logo and the picture
+        expect(rows.first).to_contain_text("None yet")
+        # Large, on its side as phones save them, with a stripe down the left once it's the right way up.
+        jpg = self.draw(3000, 4000, "g.fillStyle = '#00f'; g.fillRect(0, 0, 3000, 4000); g.fillStyle = '#f00'; g.fillRect(0, 3600, 3000, 400)", "image/jpeg")
+        turned = b"\xff\xe1\x00\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0"
+        self.choose("picture.jpg", "IMG_1.JPG", "image/jpeg", jpg[:2] + turned + jpg[2:])
+        expect(self.page.locator("#fit")).to_have_value("all")
+        self.assertEqual(list(self.card.iterdir()), [])  # not before it is sent
+        sent = self.send("picture.jpg")
+        # One the display can draw: plain, 320 x 240 and small. See lib/core/src/picture.cpp.
+        frame = sent.index(b"\xff\xc0")
+        self.assertEqual(sent[frame + 4:frame + 10], bytes([8, 0, 240, 1, 64, 3]))
+        self.assertIn(sent[frame + 11], (0x11, 0x21, 0x22))
+        self.assertEqual((sent[frame + 14], sent[frame + 17]), (0x11, 0x11))
+        self.assertLess(len(sent), 100_000)
+        self.assertEqual(self.pixels(sent, (5, 120), (60, 5), (315, 235)), ["red", "blue", "blue"])
+        expect(editor).to_be_hidden()
+        expect(rows.nth(1).locator("img")).to_have_count(1)
+        # A tall one: whole, clear of the messages, or filling the screen.
+        tall = self.draw(100, 400, "g.fillStyle = '#0f0'; g.fillRect(0, 0, 100, 400); g.fillStyle = '#00f'; g.fillRect(0, 0, 100, 20)")
+        self.choose("logo.jpg", "tall.png", "image/png", tall)
+        expect(self.page.locator("#fit")).to_have_value("above")
+        points = (160, 4), (160, 210), (160, 230), (5, 120)
+        self.assertEqual(self.pixels(self.send("logo.jpg"), *points), ["blue", "green", "black", "black"])
+        for fit, colours in ("all", ["blue", "green", "green", "black"]), ("fill", ["green"] * 4):
+            self.choose("logo.jpg", "tall.png", "image/png", tall)
+            self.page.select_option("#fit", fit)
+            self.assertEqual(self.pixels(self.send("logo.jpg"), *points), colours)
+        expect(rows).to_have_count(3)  # with a place for a second logo
+        self.choose("logo2.jpg", "ready.png", "image/png", self.draw(320, 240, "g.fillRect(0, 0, 320, 240)"))
+        expect(self.page.locator("#fit")).to_have_value("all")  # it was made for this screen
+
+    def test_a_logo_can_be_read_on_its_background(self):
+        words = "g.fillStyle = '{}'; g.fillRect(40, 40, 120, 20)"
+        for colour, background in ("#000", "white"), ("#fff", "black"), ("#f00", "white"):
+            self.choose("logo.jpg", "logo.png", "image/png", self.draw(200, 100, words.format(colour)))
+            sent = self.send("logo.jpg")
+            self.assertEqual(self.pixels(sent, (5, 5), (315, 235), (20, 110)), [background] * 3)
+        # What isn't see-through goes by its corners, and the choice can be changed.
+        paper = "g.fillStyle = '#fff'; g.fillRect(0, 0, 200, 100); "
+        self.choose("logo.jpg", "logo.png", "image/png", self.draw(200, 100, paper + words.format("#000")))
+        expect(self.page.locator("#back")).to_have_value("#fff")
+        self.page.select_option("#back", "#000")
+        self.assertEqual(self.pixels(self.send("logo.jpg"), (5, 5), (20, 110)), ["black", "white"])
+        # A drawing without a size of its own.
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 24"><rect width="32" height="24" fill="#f00"/></svg>'
+        self.choose("logo.jpg", "logo.svg", "image/svg+xml", svg)
+        self.assertEqual(self.pixels(self.send("logo.jpg"), (160, 110)), ["red"])
+
+    def test_pictures_on_the_card(self):
+        logo = (ROOT / "tools/mock/card/logo.jpg").read_bytes()
+        for name in "logo.jpg", "logo2.jpg", "logo4.jpg":
+            (self.card / name).write_bytes(logo)
+        (self.card / "picture.jpg").write_bytes(logo + bytes(1_100_000))  # copied there by hand
+        self.page.reload()
+        rows = self.page.locator("#pics .row")
+        expect(rows).to_have_count(5)
+        expect(rows.nth(2)).to_contain_text("None yet")
+        expect(self.page.locator("#pics img")).to_have_count(3)  # and not the large one
+        self.page.once("dialog", lambda d: d.dismiss())
+        rows.nth(1).get_by_role("button", name="Delete").click()
+        self.assertTrue((self.card / "logo2.jpg").exists())
+        self.page.once("dialog", lambda d: d.accept())
+        rows.nth(1).get_by_role("button", name="Delete").click()
+        expect(self.page.locator("#picmsg")).to_have_text("Deleted")
+        self.assertFalse((self.card / "logo2.jpg").exists())
+        expect(rows).to_have_count(4)
+
+    def test_what_can_go_wrong_with_a_picture(self):
+        message, edit = self.page.locator("#picmsg"), self.page.locator("#edit")
+        self.choose("logo.jpg", "notes.jpg", "image/jpeg", b"not a picture")
+        expect(message).to_contain_text("can't open that file")
+        expect(edit).to_be_hidden()
+        square = self.draw(50, 50, "g.fillRect(0, 0, 50, 50)")
+        self.choose("logo.jpg", "a.png", "image/png", square)
+        expect(edit).to_be_visible()
+        self.page.click("#drop")
+        expect(edit).to_be_hidden()
+        # What the display says. The picture stays, to send it again.
+        self.page.route("**/api/pictures/logo.jpg", lambda r: r.fulfill(status=500, body="Could not write to the card"))
+        self.choose("logo.jpg", "a.png", "image/png", square)
+        self.page.click("#send")
+        expect(message).to_have_text("Not sent: Could not write to the card")
+        self.page.unroute("**/api/pictures/logo.jpg")
+        self.send("logo.jpg")
+        # No card.
+        (self.card / "logo.jpg").unlink()
+        self.card.rmdir()
+        self.page.reload()
+        expect(self.page.locator("#pics")).to_have_text("No memory card")
+        self.card.mkdir()
+        self.page.click("#again")
+        expect(self.page.locator("#pics .row")).to_have_count(2)
+
+    def test_one_change_at_a_time(self):
+        held, square = [], self.draw(50, 50, "g.fillRect(0, 0, 50, 50)")
+        logo, picture = (self.page.locator(f"#pics [data-name='{n}'] button") for n in ("logo.jpg", "picture.jpg"))
+        self.page.route("**/api/pictures/*", lambda r: held.append(r) if r.request.method == "PUT" else r.continue_())
+        self.choose("logo.jpg", "a.png", "image/png", square)
+        with self.page.expect_request("**/api/pictures/logo.jpg"):
+            self.page.click("#send")
+        expect(self.page.locator("#picmsg")).to_have_text("Sending")
+        for button in logo, picture, self.page.locator("#send"), self.page.locator("#drop"):
+            expect(button).to_be_disabled()
+        held[0].continue_()
+        expect(self.page.locator("#picmsg")).to_have_text("Sent. It is on the card now")
+        expect(picture).to_be_enabled()
+        # Lists that overlap show each picture once.
+        self.page.evaluate("listPictures(); listPictures()")
+        expect(self.page.locator("#pics img")).to_have_count(1)
+        # A list that comes while a file is being chosen.
+        with self.page.expect_file_chooser() as chooser:
+            self.page.locator("#pics [data-name='logo2.jpg'] button").click()
+        (self.card / "logo.jpg").unlink()
+        self.page.evaluate("listPictures()")
+        expect(self.page.locator("#pics .row")).to_have_count(2)
+        chooser.value.set_files({"name": "a.png", "mimeType": "image/png", "buffer": square})
+        expect(self.page.locator("#edit")).to_be_visible()
+
+    def test_waits_for_a_busy_card(self):
+        logo, asked = (ROOT / "tools/mock/card/logo.jpg").read_bytes(), []
+        (self.card / "logo.jpg").write_bytes(logo)
+        busy = "Busy. Try again in a moment"
+
+        def reply(route):  # busy the first time for each
+            what = route.request.method + route.request.url
+            asked.append(what)
+            if asked.count(what) > 1:
+                route.continue_()
+            elif what.endswith("/pictures"):
+                route.fulfill(json={"problem": busy, "pictures": []})
+            else:
+                route.fulfill(status=503, body=busy)
+        self.page.route(re.compile("/api/pictures"), reply)
+        self.page.reload()
+        expect(self.page.locator("#pics img")).to_have_count(1)
+        self.choose("logo.jpg", "a.png", "image/png", self.draw(50, 50, "g.fillRect(0, 0, 50, 50)"))
+        self.assertNotEqual(self.send("logo.jpg"), logo)
+        # It isn't asked at all before the clubs are there.
+        asked.clear()
+        self.page.route("**/api/clubs", lambda r: (asked.append("clubs"), r.continue_()))
+        self.page.reload()
+        expect(self.page.locator("#pics img")).to_have_count(1)
+        self.assertEqual(asked[0], "clubs")
+
+    def test_pictures_need_the_pin(self):
+        settings = json.loads(self.file.read_text())
+        settings["display"]["pin"] = "2468"
+        self.file.write_text(json.dumps(settings))
+        self.page.reload()
+        self.page.fill("[data-k=name]", "Unsaved")
+        self.choose("logo.jpg", "a.png", "image/png", self.draw(50, 50, "g.fillRect(0, 0, 50, 50)"))
+        self.page.click("#send")
+        expect(self.page.locator("#picmsg")).to_contain_text("Type the PIN")
+        self.assertEqual(list(self.card.iterdir()), [])
+        self.page.fill("#given", "2468")
+        self.send("logo.jpg")
+        expect(self.page.locator("#given")).to_be_hidden()
+        expect(self.page.locator("[data-k=name]")).to_have_value("Unsaved")  # pictures leave the rest alone
+        self.page.once("dialog", lambda d: d.accept())
+        self.page.locator("#pics").get_by_role("button", name="Delete").click()
+        expect(self.page.locator("#picmsg")).to_have_text("Deleted")  # without asking for it again
 
     def test_says_how_the_race_log_is_doing(self):
         expect(self.page.locator("#log")).to_have_text("2 races added to the log")

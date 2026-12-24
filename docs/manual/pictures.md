@@ -1,8 +1,24 @@
 # Logo and pictures
 
-The display can show your club's logo while it starts and in breaks between races, and a logo, track map or any other picture on its own screen. They come from a microSD card. Everything else works without one.
+The display can show your club's logo while it starts and in breaks between races, and a logo, track map or any other picture on its own screen. They are kept on a microSD card in the display. Everything else works without one.
 
 ![Example logo at start-up](../images/picture-start.png)
+
+## Sending them from your phone or PC
+
+1. Put a card in the display: 32GB or less, formatted as **FAT32**.
+2. On the same WiFi, open `http://rc-display.local` or the address at the top of the display's **Settings**.
+3. Under **Pictures**, press **Choose** or **Replace** and pick a photo or logo. It can be any size and any kind your browser can open, such as JPG or PNG.
+4. Look at the preview, which is what the display will show, and change it if you like:
+    - **Size:** a logo starts above the bottom of the screen, where messages go. It can also be as large as it goes, or fill the screen.
+    - **Background:** black or white, for a logo that is see-through or doesn't fill the screen. The page picks one that the logo can be read on.
+5. Press **Send to the display**. If the page has [a PIN](settings.md#name-and-pin), type it at the bottom.
+
+![The pictures on the settings page](../images/settings-pictures.png)
+
+There is no need to press **Save**, and changes that you haven't saved stay on the page. The display uses the new picture straight away. It stands still while the picture arrives, usually for a second or two. **Delete** takes one off the card.
+
+Your browser turns the picture into the kind of file the display needs, so the rest of this page is only for copying files to the card yourself.
 
 ## The files
 
@@ -21,7 +37,7 @@ Any of them works without the others. If there is no `logo.jpg`, the display sta
 
 Windows may hide the end of a name, so a file that shows as `logo.jpg` can really be `logo.jpg.png`. In File Explorer, choose **View**, **Show**, **File name extensions** to check.
 
-## Putting them on the card
+## Copying them to the card yourself
 
 1. Use a card of 32GB or less, formatted as **FAT32**.
 2. Copy the files to the card's main folder, not inside another folder.
@@ -31,9 +47,9 @@ Windows may hide the end of a name, so a file that shows as `logo.jpg` can reall
 
 Tap the screen, then **Picture**. To have it come up by itself, [add it to **Automatic**](settings.md#on-the-display), which skips it when there is no picture.
 
-After changing a picture, choose **Picture** in the menu again.
-
 ## If it doesn't show
+
+Sending it from the settings page avoids most of these.
 
 The Picture screen says what is wrong.
 
@@ -41,11 +57,11 @@ The Picture screen says what is wrong.
 |---|---|
 | No memory card | Switch off, and push the card in again |
 | Can't read the card. Is it FAT32? | Format it as FAT32 on a PC. That deletes what is on it |
-| No picture | Check the file's name, and that it's in the main folder |
+| No picture | Send one from the settings page, or check the file's name, and that it's in the main folder |
 | It isn't a JPG picture | Open it in a picture editor and save it as JPG. Changing the end of its name isn't enough |
 | Save it as a JPG that isn't progressive | Save it again with "progressive" turned off |
 | Save it again as an ordinary JPG | It's an unusual kind, such as one for printing. Open it in a picture editor and save it as JPG |
-| Too large | Make it 320 x 240 |
+| Too large | Make it 320 x 240, or send it from the settings page |
 | The file may be damaged | Copy it to the card again |
 | Busy. Try again in a moment | It tries again by itself. To try at once, choose **Picture** in the menu again |
 

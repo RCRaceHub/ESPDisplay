@@ -157,6 +157,12 @@ void App::setConfig(const Config& c, uint32_t now) {
   scheduler_.reset(now);
 }
 
+void App::picturesChanged() {
+  pictureUp_ = nullptr;
+  picture_.problem.clear();
+  logo_.problem.clear();
+}
+
 Views App::needed() const {
   Views n = scheduler_.needed(config_.profile());
   // The LED goes by the same races, whichever screen is up.

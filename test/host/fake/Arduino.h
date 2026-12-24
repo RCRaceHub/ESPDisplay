@@ -1,8 +1,19 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <string>
 
 void delay(uint32_t ms);
+uint32_t millis();
+
+struct String : std::string {
+  using std::string::string;
+  String(const std::string& s) : std::string(s) {}
+  bool isEmpty() const { return empty(); }
+  bool startsWith(const char* s) const { return rfind(s, 0) == 0; }
+  long toInt() const { return atol(c_str()); }
+};
 
 #define OUTPUT 3
 #define LOW 0

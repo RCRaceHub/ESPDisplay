@@ -31,6 +31,7 @@ namespace {
 
 std::string settingsPath, settingsAddress;
 const char* const kCardFile = "build/card.json";  // stands in for the memory card
+const std::string kPictures = "build/simulator-card";  // and this for its pictures
 std::mutex lock;
 Config config;     // guarded by lock
 int version = 0;   // guarded by lock
@@ -106,9 +107,9 @@ const SavedDay::Storage storage{[] {
                                   return (bool)(std::ofstream(settingsPath + ".day") << text);
                                 }};
 
-long changedAt() {
+long changedAt(const std::string& path = settingsPath) {
   struct stat s;
-  return stat(settingsPath.c_str(), &s) == 0 ? s.st_mtim.tv_sec * 1000L + s.st_mtim.tv_nsec / 1000000 : 0;
+  return stat(path.c_str(), &s) == 0 ? s.st_mtim.tv_sec * 1000L + s.st_mtim.tv_nsec / 1000000 : 0;
 }
 
 bool readSettings(Config& c) {
@@ -176,6 +177,9 @@ int window(bool* open) {
   readSettings(c);
   long loaded = changedAt();
 
+  mock::Card card;
+  for (const char* name : {"/logo.jpg", "/logo2.jpg", "/logo3.jpg", "/logo4.jpg", "/picture.jpg"}) card.files[name] = kPictures + name;
+  long picturesFrom = changedAt(kPictures);
   App* appPointer = nullptr;
   bool setup = false, update = false;
   auto change = [&](const Config& chosen) {
@@ -187,7 +191,7 @@ int window(bool* open) {
   };
   App app(lcd, {change,
                 [&] { setup = true; }, [] { return settingsAddress; }, [] { return std::string("this computer"); },
-                localTime, mock::Card{{{"/logo.jpg", "tools/mock/card/logo.jpg"}, {"/picture.jpg", "tools/mock/card/picture.jpg"}}}.reader(),
+                localTime, card.reader(),
                 [&] {
                   std::lock_guard<std::mutex> hold(lock);
                   std::ofstream f(kCardFile);
@@ -242,6 +246,10 @@ int window(bool* open) {
         useConfig(c);
         app.setConfig(c, now());
       }
+    }
+    if (changedAt(kPictures) != picturesFrom) {
+      picturesFrom = changedAt(kPictures);
+      app.picturesChanged();
     }
     int32_t x = 0, y = 0;
     bool pressed = lcd.getTouch(&x, &y);

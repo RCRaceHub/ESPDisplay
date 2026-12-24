@@ -2,6 +2,8 @@
 #include <FS.h>
 
 #include <cstdint>
+#include <cstdio>
+#include <functional>
 #include <string>
 
 // The microSD card. Everything works without one, and it can be put in or taken out at any time.
@@ -45,6 +47,11 @@ class Mounted {
   explicit operator bool() const { return state == State::Ready; }
   fs::FS& files();
 
+  // Its size, or -1 when there is none.
+  long size(const std::string& path);
+  // True when it is gone, or never was there.
+  bool remove(const std::string& path);
+
   // A small file as replace() left it, up to `most` bytes. False when there is none or it's larger.
   bool read(const std::string& path, std::string& text, size_t most);
 
@@ -57,6 +64,26 @@ class Mounted {
   bool replace(const std::string& path, const std::string& text);
 
   const State state;
+};
+
+// Replaces a whole file with one that comes in pieces, as Mounted::replace() does. Close every other file first. The
+// old one stays until finish() is true.
+class Replacement {
+ public:
+  Replacement(Mounted& sd, const std::string& path);
+  ~Replacement();
+  Replacement(const Replacement&) = delete;
+  Replacement& operator=(const Replacement&) = delete;
+
+  // False once a piece could not be written.
+  bool add(const void* data, size_t n);
+  // `good` can read what was written, and refuse it.
+  bool finish(const std::function<bool(FILE*)>& good = {});
+
+ private:
+  const std::string file_, part_;
+  FILE* f_ = nullptr;
+  bool ok_ = false;
 };
 
 }  // namespace card

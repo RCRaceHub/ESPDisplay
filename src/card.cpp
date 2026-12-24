@@ -75,19 +75,42 @@ card::State mount(uint32_t waitMs) {
 }
 
 // File's own write() and close() don't report what the card said, so these use the C library.
-bool put(const std::string& file, const char* mode, const std::string& text) {
-  FILE* f = fopen(file.c_str(), mode);
-  if (!f) return false;
-  bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
-  ok = fflush(f) == 0 && ok;
+bool finishWriting(FILE* f) {
+  bool ok = fflush(f) == 0;
   ok = fsync(fileno(f)) == 0 && ok;
   return fclose(f) == 0 && ok;
 }
 
-// Puts the old file back if replace() was stopped between its two renames.
+bool put(const std::string& file, const char* mode, const std::string& text) {
+  FILE* f = fopen(file.c_str(), mode);
+  if (!f) return false;
+  bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
+  return finishWriting(f) && ok;
+}
+
+// Tidies up after a replacement that was cut short: the old file goes back if the new one isn't in place yet, and goes
+// if it is, or it would come back when the new one is deleted.
 void recover(const std::string& file) {
+  const std::string old = file + ".old";
   struct stat s;
-  if (stat(file.c_str(), &s) != 0 && errno == ENOENT) rename((file + ".old").c_str(), file.c_str());
+  if (stat(file.c_str(), &s) == 0) remove(old.c_str());
+  else if (errno == ENOENT) rename(old.c_str(), file.c_str());
+}
+
+// Moves a finished file into place. A FAT card won't rename over another file.
+bool swapIn(const std::string& part, const std::string& file) {
+  const std::string old = file + ".old";
+  struct stat s;
+  if (stat(file.c_str(), &s) == 0) {
+    remove(old.c_str());
+    if (rename(file.c_str(), old.c_str()) != 0) return false;
+  }
+  if (rename(part.c_str(), file.c_str()) != 0) {
+    recover(file);
+    return false;
+  }
+  remove(old.c_str());
+  return true;
 }
 
 void makeFolders(const std::string& path) {
@@ -148,25 +171,24 @@ bool Mounted::append(const std::string& path, const std::string& text, const std
 }
 
 bool Mounted::replace(const std::string& path, const std::string& text) {
-  if (state != State::Ready) return false;
-  makeFolders(path);
-  const std::string file = CARD_ROOT + path, part = file + ".new", old = file + ".old";
+  Replacement r(*this, path);
+  return r.add(text.data(), text.size()) && r.finish();
+}
+
+long Mounted::size(const std::string& path) {
+  if (state != State::Ready) return -1;
+  const std::string file = CARD_ROOT + path;
   recover(file);
-  if (!put(part, "w", text)) {
-    remove(part.c_str());
-    return false;
-  }
-  // A FAT card won't rename over another file.
   struct stat s;
-  if (stat(file.c_str(), &s) == 0) {
-    remove(old.c_str());
-    if (rename(file.c_str(), old.c_str()) != 0) return false;
-  }
-  if (rename(part.c_str(), file.c_str()) != 0) {
-    recover(file);
-    return false;
-  }
-  remove(old.c_str());
+  return stat(file.c_str(), &s) == 0 ? (long)s.st_size : -1;
+}
+
+bool Mounted::remove(const std::string& path) {
+  if (state != State::Ready) return false;
+  const std::string file = CARD_ROOT + path;
+  // The older one goes first, or it would come back in its place.
+  for (const char* end : {".old", ".new", ""})
+    if (::remove((file + end).c_str()) != 0 && errno != ENOENT) return false;
   return true;
 }
 
@@ -182,6 +204,36 @@ bool Mounted::read(const std::string& path, std::string& text, size_t most) {
   bool ok = fread(&text[0], 1, text.size(), f) == text.size();
   fclose(f);
   return ok;
+}
+
+Replacement::Replacement(Mounted& sd, const std::string& path) : file_(CARD_ROOT + path), part_(file_ + ".new") {
+  if (!sd) return;
+  makeFolders(path);
+  recover(file_);
+  f_ = fopen(part_.c_str(), "w");
+  ok_ = f_;
+}
+
+Replacement::~Replacement() {
+  if (!f_) return;
+  fclose(f_);
+  ::remove(part_.c_str());
+}
+
+bool Replacement::add(const void* data, size_t n) { return ok_ = ok_ && fwrite(data, 1, n, f_) == n; }
+
+bool Replacement::finish(const std::function<bool(FILE*)>& good) {
+  if (!f_) return false;
+  bool ok = finishWriting(f_) && ok_;
+  f_ = nullptr;
+  if (ok && good) {
+    FILE* written = fopen(part_.c_str(), "r");
+    ok = written && good(written);
+    if (written) fclose(written);
+  }
+  if (ok && swapIn(part_, file_)) return true;
+  ::remove(part_.c_str());
+  return false;
 }
 
 }  // namespace card
