@@ -110,7 +110,13 @@ static Snapshot myRaces(const std::string& racer, const std::string& live, bool 
                                                       : "";
                     return !body.empty();
                   },
-                  [] { return 0u; }, [](tm&) { return false; }};
+                  [] { return 0u; }, [](tm&) { return false; },
+                  [&](const std::string& url, const std::function<void(const char*, size_t)>& use) {
+                    std::string body;
+                    bool ok = outside.get(url, body, nullptr);
+                    use(body.data(), body.size());
+                    return ok;
+                  }};
   Follower f(p, outside);
   f.need.set((size_t)View::MyRaces);
   f.racer = racer;

@@ -137,13 +137,14 @@ void RaceLog::notice(const Follower& f) {
   for (long id : fresh) {
     Waiting w;
     w.id = id;
+    if (rctc || sure) w.seen = std::make_unique<Seen>();
     if (rctc) {
-      w.event = f.data.event;
-      w.label = f.finishedLabel;
+      w.seen->event = f.data.event;
+      w.seen->label = f.finishedLabel;
     }
     if (sure) {
-      w.time = endTime_;
-      w.temperature = endTemperature_;
+      w.seen->time = endTime_;
+      w.seen->temperature = endTemperature_;
     }
     known_.push_back(id);
     waiting_.push_back(std::move(w));
@@ -186,7 +187,7 @@ RaceLog::Result RaceLog::logRcResults(const Follower& f, Waiting& w) {
     race.drivers = (int)page.lastResult.size();
     driver = findDriver(body, name);
   }  // the page's memory is needed for the card and the laps
-  race.time = w.time;
+  if (w.seen) race.time = w.seen->time;
   race.id = "RC-Results " + std::to_string(w.id) + " " + std::to_string(driver) + " " + race.date;
   bool logged = false;
   if (!inFile(race.id, logged)) return Result::Again;
@@ -223,8 +224,8 @@ RaceLog::Result RaceLog::logRctc(const Follower& f, Waiting& w) {
   localtime_r(&finished, &local);
   race.date = day(local);
   race.time = minute(local);
-  race.event = w.event;
-  race.label = w.label;
+  race.event = w.seen->event;
+  race.label = w.seen->label;
   race.drivers = result.drivers;
   // The time it finished tells a race from the same one run again.
   race.id = "RCTC " + std::to_string(w.id) + " " + std::to_string(result.entryId) + " " + std::to_string(result.finishedAt);
@@ -249,7 +250,7 @@ RaceLog::Result RaceLog::write(const Race& r, const Waiting& w) {
   for (const std::string& c : {r.event, r.label.round, r.label.title, r.label.className, r.row.name.empty() ? toAscii(racer_) : r.row.name, r.row.car})
     s += "," + cell(c);
   s += "," + number(r.row.pos) + "," + number(r.drivers) + "," + (r.row.pos > 0 ? std::to_string(r.row.laps) : "");
-  s += "," + seconds(r.row.totalMs) + "," + seconds(r.row.bestMs) + "," + w.temperature + "," + cell(r.note) + "," + r.id + ",";
+  s += "," + seconds(r.row.totalMs) + "," + seconds(r.row.bestMs) + "," + (w.seen ? w.seen->temperature : "") + "," + cell(r.note) + "," + r.id + ",";
   for (size_t i = 0; i < r.lapsMs.size(); i++) s += (i ? "," : "") + seconds(r.lapsMs[i]);
   if (!file_.add(s + "\r\n", header())) {
     problem = "The race log could not be written to the card";

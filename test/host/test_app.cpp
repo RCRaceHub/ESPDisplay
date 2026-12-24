@@ -9,6 +9,7 @@
 #include "app.h"
 #include "mock/card.h"
 #include "race_light.h"
+#include "rcresults.h"
 #include "text.h"
 
 static int checks = 0, failures = 0;
@@ -51,6 +52,14 @@ static void pagesWithoutRoom() {
   Packed fits;
   fits.add(page.data(), page.size());
   OK(!fits.noRoom && !fits.text.empty());
+  // The meeting page only leaves its links behind, however long the day.
+  std::string day;
+  for (int id = 1; id <= 500; id++) day += "<tr><td class=\"text-nowrap\"><a href=\"/Viewer/Main/RaceResult?raceId=" + std::to_string(id) + "\">Race</a></td></tr>";
+  rcresults::MeetingPage links;
+  largestPiece = 9000;
+  links.add(day.data(), day.size());
+  largestPiece = SIZE_MAX;
+  OK(links.finished.size() == 500);
 }
 
 struct Device {

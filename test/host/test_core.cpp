@@ -101,6 +101,13 @@ static void livePhases() {
   EQ(s.live[1].gapMs, -1);
 }
 
+// As it arrives in pieces of this size.
+static rcresults::MeetingPage meetingPage(const std::string& html, size_t piece = 7) {
+  rcresults::MeetingPage page;
+  for (size_t at = 0; at < html.size(); at += piece) page.add(html.data() + at, std::min(piece, html.size() - at));
+  return page;
+}
+
 static void rcResultsPages() {
   long id = -1;
   OK(rcresults::findMeeting(fixture("venue.html"), 29, 11, 2026, id));
@@ -109,8 +116,7 @@ static void rcResultsPages() {
   EQ(id, 0);
   OK(!rcresults::findMeeting("<html>down for maintenance</html>", 1, 1, 2026, id));
 
-  EQ(rcresults::newestRace(fixture("meeting.html")), 465402);
-  EQ(rcresults::newestRace("<html></html>"), 0);
+  OK(meetingPage("<html></html>").finished.empty());
 
   Snapshot s;
   OK(rcresults::parseRace(fixture("race.html"), s));
@@ -131,11 +137,24 @@ static std::vector<Table> listing(const std::string& html) {
 
 static void listings() {
   using namespace rcresults;
-  const std::string page = fixture("meeting.html");
-  EQ(findListing(page, "Heat List"), 128541);
-  EQ(findListing(page, "Final List"), 128620);
-  EQ(findListing(page, "Qualifying - Round"), 128618);  // the newest of four
-  EQ(findListing(page, "Practice List"), 0);
+  for (size_t piece : {1, 7, 1000000}) {
+    const MeetingPage page = meetingPage(fixture("meeting.html"), piece);
+    EQ(page.heats, 128541);
+    EQ(page.finals, 128620);
+    EQ(page.order, 128618);  // the newest of four
+    EQ(page.practice, 0);
+    EQ(page.finished.size(), 18u);
+    EQ(page.finished.front(), 465090);
+    EQ(page.finished.back(), 465402);
+  }
+  // Out of order, twice, with other tags and links about, and one that never ends.
+  const MeetingPage odd = meetingPage("a < b <abbr>x</abbr><<a\n class=\"x\" href=\"RaceResult?raceId=9\">9</a><a href=\"RaceResult?raceId=7\">7</a>"
+                                      "<a href=\"RaceResult?raceId=9\"><b>9</b></a><a name=\"top\"></a><a href=\"RaceResult?raceId=8\">8"
+                                      "<a href=\"Listing?listingId=5\"> <b>Practice</b> List </a><a href=\"RaceResult?raceId=1\">" + std::string(3000, 'x') +
+                                      "<a href=\"Listing?listingId=6\">Heat List</a>");
+  OK(odd.finished == std::vector<long>({7, 8, 9}));
+  EQ(odd.practice, 5);
+  EQ(odd.heats, 6);
 
   auto heats = listing(fixture("heat-list.html"));
   EQ(heats.size(), 3u);
@@ -1737,9 +1756,6 @@ static void raceResultPages() {
   EQ(date, "2026-12-13");
   EQ(event, "MicroB Championship");
   OK(!rcresults::parseMeetingOf("<h4>Glasgow RC</h4><h4>Soon</h4>", date, event));
-  const std::vector<long> ids = rcresults::finishedRaces(fixture("meeting.html"));
-  EQ(ids.size(), 18u);
-  EQ(ids.front(), 465090);
 }
 
 static void logRcResults() {
@@ -2025,6 +2041,30 @@ static void logLateResults() {
   EQ(card.rows()[3].substr(0, 12), "2026-12-13,,");
 }
 
+// Switched on late in a day of more races than there is memory for their page. Each is read, and the racer's logged.
+static void logLongDay() {
+  FakeSite site;
+  std::vector<int> ids;
+  for (int id = 1001; id <= 1300; id++) ids.push_back(id);
+  site.pages = {{"venueId=1057", fixture("venue.html")},
+                {"LiveRace?meetingId=22334", fixture("live-finished.html")},
+                {"MeetingSummary?meetingId=22334", resultsPage(ids)},
+                {"driverId=1", fixture("driver.html")}};
+  for (int id : ids) site.pages["raceId=" + std::to_string(id)] = fixture("race.html");
+  Follower f(clubProfile(), site.outside);
+  f.racer = "Alex Example";
+  FakeCard card;
+  RaceLog log(site.outside, card.file);
+  for (int i = 0; i < 301; i++) {
+    site.now += 5000;
+    f.step();
+    log.step(f);
+  }
+  EQ(f.finished.size(), 300u);
+  EQ(card.rows().size(), 301u);
+  EQ(log.added, 300);
+}
+
 static void logRctcQueue() {
   FakeSite site;
   const std::string first = changed(fixture("now-next.json"), "\"RUNNING\"", "\"STOPPED\"");
@@ -2165,6 +2205,7 @@ int main() {
   logProblems();
   logAfterAnOutage();
   logLateResults();
+  logLongDay();
   logRctcQueue();
   logRctc();
   savedDay();

@@ -40,14 +40,19 @@ struct Place {
 // The live race page. Sets event, phase, current, next, clock and live.
 bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* place = nullptr);
 
-// The newest race with a result on a meeting page; 0 when there is none yet.
-long newestRace(const std::string& html);
+// Picks the links out of a meeting page as it arrives. The page has several for each race that has been run, so by the
+// end of a long day there isn't the memory to hold it.
+class MeetingPage {
+ public:
+  void add(const char* piece, size_t size);
+  std::vector<long> finished;  // every race with a result, in running order
+  // The newest listing of each kind; 0 when there is none.
+  long practice = 0, heats = 0, finals = 0, order = 0;
 
-// Every race with a result on a meeting page, in running order.
-std::vector<long> finishedRaces(const std::string& html);
-
-// The newest listing on a meeting page whose name starts with `name`, such as "Heat List"; 0 when there is none.
-long findListing(const std::string& html, const std::string& name);
+ private:
+  void link(const std::string& html);
+  std::string link_;  // the one being read
+};
 
 // A listing page, a table for each race or class. False when it has no drivers in it, or isn't a listing.
 bool parseListing(const std::string& html, std::vector<Table>& out);
