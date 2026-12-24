@@ -102,7 +102,9 @@ void RaceLog::step(const Follower& f) {
     problem = "Not enough memory to read a race result";
     r = missed(*due);
   }
-  if (r == Result::Done) waiting_.erase(due);
+  if (r != Result::Done) return;
+  waiting_.erase(due);
+  if (waiting_.capacity() > 2 * waiting_.size() + 8) waiting_.shrink_to_fit();  // the card needs the memory
 }
 
 // Puts the races that have finished since the last step in `waiting_`.
@@ -134,6 +136,9 @@ void RaceLog::notice(const Follower& f) {
   // One race was seen to end and one result came out, so they are the same race. In any other case it isn't certain
   // which is which, such as when a result comes out late, and no time is better than a wrong one.
   const bool sure = !first && ends_ == 1 && fresh.size() == 1;
+  // Room for all of them first, so that running out of memory can't leave one known but not waiting.
+  known_.reserve(known_.size() + fresh.size());
+  waiting_.reserve(waiting_.size() + fresh.size());
   for (long id : fresh) {
     Waiting w;
     w.id = id;

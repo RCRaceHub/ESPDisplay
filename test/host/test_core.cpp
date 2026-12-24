@@ -622,11 +622,14 @@ static void screensPerSource() {
 struct FakeSite {
   std::map<std::string, std::string> pages;
   std::vector<std::string> asked;
+  std::vector<std::string> held;  // of those, the ones read as a whole and not in pieces
+  std::string cutOff;             // the end of a URL that gives only half its page
   uint32_t now = 1000;
   tm today{};
   bool timeKnown = true;
   Outside outside{[this](const std::string& url, std::string& body, const char*) {
                     asked.push_back(url);
+                    held.push_back(url);
                     for (auto& p : pages)
                       if (url.size() >= p.first.size() &&
                           url.compare(url.size() - p.first.size(), p.first.size(), p.first) == 0) {
@@ -644,6 +647,11 @@ struct FakeSite {
                   [this](const std::string& url, const std::function<void(const char*, size_t)>& use) {
                     std::string body;
                     bool ok = outside.get(url, body, nullptr);
+                    held.pop_back();
+                    if (!cutOff.empty() && url.find(cutOff) != std::string::npos) {
+                      body.resize(body.size() / 2);
+                      ok = false;
+                    }
                     for (size_t at = 0; at < body.size(); at += 7) use(body.data() + at, std::min<size_t>(7, body.size() - at));
                     return ok;
                   }};
@@ -1330,6 +1338,9 @@ static void findsTransponders() {
   // One meeting only when the profile has it.
   Profile one;
   one.meetingId = 22334;
+  site.cutOff = "MeetingSummary";
+  EQ(find(one, "Alex").problem, "Some lists could not be read. Try again");
+  site.cutOff.clear();
   EQ(find(one, "Alex").found.size(), 2u);
   // A list that can't be read doesn't stop the others.
   site.pages.erase("listingId=128541");
@@ -2061,6 +2072,16 @@ static void logLongDay() {
     log.step(f);
   }
   EQ(f.finished.size(), 300u);
+  for (const std::string& url : site.held) OK(url.find("MeetingSummary") == std::string::npos);
+  // Half of the page is as good as none.
+  site.cutOff = "MeetingSummary";
+  site.now += 60000;
+  f.step();
+  EQ(f.finished.size(), 300u);
+  EQ(f.finished.back(), 1300);
+  Follower fresh(clubProfile(), site.outside);
+  fresh.step();
+  OK(!fresh.finishedKnown && fresh.finished.empty());
   EQ(card.rows().size(), 301u);
   EQ(log.added, 300);
 }

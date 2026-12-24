@@ -167,11 +167,20 @@ void searchStep() {
       running = new DriverSearch(search.where, outside, search.name);
     }
   }
-  if (!running || !running->step()) return;
+  if (!running) return;
+  std::string answer;
+  try {
+    if (!running->step()) return;
+    answer = running->json();
+  } catch (const std::bad_alloc&) {  // unhandled, it restarts the display
+    delete running;
+    running = nullptr;
+    answer = "{\"done\":true,\"problem\":\"Not enough memory. Try again\",\"note\":\"\",\"drivers\":[]}";
+  }
   // For checking on the board: a long list is held next to the follower's.
   Serial.printf("Driver search done. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
   std::lock_guard<std::mutex> hold(lock);
-  if (search.number == number) search.answer = running->json();
+  if (search.number == number) search.answer.swap(answer);
   delete running;
   running = nullptr;
 }
@@ -184,7 +193,12 @@ void clubsStep() {
     if (!clubs.empty() && millis() - clubsAt > 10000) std::string().swap(clubs);
     if (!clubsWanted) return;
   }
-  std::string answer = clubList(outside);
+  std::string answer;
+  try {
+    answer = clubList(outside);
+  } catch (const std::bad_alloc&) {
+    answer = "{\"done\":true,\"problem\":\"Not enough memory. Try again\",\"clubs\":[]}";
+  }
   Serial.printf("Clubs read. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
   std::lock_guard<std::mutex> hold(lock);
   clubsWanted = false;
