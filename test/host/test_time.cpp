@@ -27,7 +27,8 @@ extern "C" int __wrap_settimeofday(const timeval* tv, const void*) {
   theTime = tv->tv_sec;
   return 0;
 }
-void configTzTime(const char*, const char*, const char*) {}
+static bool oneServer = false;
+void configTzTime(const char*, const char* first, const char* second, const char* third) { oneServer = first && !second && !third; }
 void sntp_set_time_sync_notification_cb(void (*callback)(timeval*)) { synced = callback; }
 
 static void fromTheServers(time_t t) {
@@ -41,6 +42,7 @@ int main() {
   constexpr long long day = 86400, today = 1798146000;
   tm t;
   begin("GMT0");
+  OK(oneServer);  // two make it flood a name server that refuses
   OK(!now(t) && !sure(t) && state() == "{\"time\":0,\"from\":\"\"}");
   for (long long wrong : {0LL, -1LL, 1600000000LL, 4200000000LL, today * 1000}) offer(wrong, From::Phone);
   OK(!now(t));

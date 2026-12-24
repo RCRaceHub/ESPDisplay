@@ -24,7 +24,9 @@ namespace timekeeping {
 
 void begin(const char* zone) {
   sntp_set_time_sync_notification_cb([](timeval*) { setSource(From::Internet); });
-  configTzTime(zone, "pool.ntp.org", "time.google.com");
+  // Only one: with two, when a name server refuses to look them up, the ESP32 goes from one to the other without a
+  // pause. That is thousands of lookups a minute, for which name servers block it. With one it waits longer each time.
+  configTzTime(zone, "pool.ntp.org");
 }
 
 // Not Arduino's getLocalTime: with no time to wait, it now and then gives up before it has looked at the clock.
