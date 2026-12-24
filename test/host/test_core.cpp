@@ -1011,10 +1011,11 @@ static void followWithoutAMeeting() {
   noTime.timeKnown = false;
   Follower g(clubProfile(), noTime.outside);
   g.step();
-  EQ(g.status, "Waiting for the time");
-  OK(!g.data.connected);  // the site doesn't answer either
+  EQ(g.status, "No internet on this WiFi");  // neither the time servers nor the site answer
+  OK(!g.data.connected);
   noTime.pages["venueId=1057"] = fixture("venue.html");
   g.step();
+  EQ(g.status, "Waiting for the time");
   OK(g.data.connected);
   Follower h(Profile(), noTime.outside);
   h.step();

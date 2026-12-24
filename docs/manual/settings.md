@@ -99,7 +99,7 @@ The first four are for [**Automatic**](using.md#automatic).
 | Turn the picture upside down | For a stand that holds the board the other way up |
 | Analogue clock | Tick for a dial on the **Clock** screen instead of figures |
 | 12-hour time | Tick for 8:41 pm instead of 20:41, on the **Clock** screen and in the corner of the others |
-| Time zone | UK, Central Europe (such as Germany) or Eastern Europe. Summer time is automatic |
+| Time zone | UK, Central Europe (such as Germany) or Eastern Europe. Summer time is automatic. Below it is the time on the display and where that came from |
 | WiFi networks | Add as many as you like. It joins one it can find |
 
 ### Pictures

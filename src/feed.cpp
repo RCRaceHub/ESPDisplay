@@ -4,7 +4,6 @@
 #include <NetworkClientSecure.h>
 #include <WiFi.h>
 #include <WiFiMulti.h>
-#include <sys/time.h>
 
 #include <algorithm>
 #include <memory>
@@ -20,6 +19,7 @@
 #include "saved_day.h"
 #include "store.h"
 #include "text.h"
+#include "timekeeping.h"
 
 namespace {
 
@@ -123,20 +123,14 @@ class Fetcher {
     http_.collectHeaders(kHeaders, 1);
     int code = http_.GET();
     bool ok = code == HTTP_CODE_OK && http_.writeToStream(&to) >= 0;
-    if (ok) setTimeFrom(http_.header("Date").c_str());
+    // For a track network with no internet, where the time servers can't be reached.
+    if (ok) timekeeping::offer(parseHttpDate(http_.header("Date").c_str()), timekeeping::From::RaceData);
     else log_w("GET %s: %d", url.c_str(), code);
     http_.end();
     return ok;
   }
 
  private:
-  // For a track network with no internet, where the time servers can't be reached.
-  static void setTimeFrom(const char* date) {
-    if (time(nullptr) > 1700000000) return;
-    timeval tv = {(time_t)parseHttpDate(date), 0};
-    if (tv.tv_sec > 0) settimeofday(&tv, nullptr);
-  }
-
   NetworkClient plain_;
   NetworkClientSecure tls_;
   HTTPClient http_;
@@ -348,18 +342,11 @@ void run(void*) {
 
 namespace feed {
 
-// Not Arduino's getLocalTime: with no time to wait, it now and then gives up before it has looked at the clock.
-bool localTime(tm& now) {
-  const time_t t = time(nullptr);
-  localtime_r(&t, &now);
-  return now.tm_year > 2016 - 1900;
-}
-
 bool hasSavedDay(const Config& c) {
   const std::vector<View> views = c.profile().shownViews();
   if (std::find(views.begin(), views.end(), View::MyRaces) == views.end()) return false;
   Outside clock;
-  clock.localTime = localTime;
+  clock.localTime = timekeeping::now;
   return SavedDay(storage, clock).load(c.profile(), c.display);
 }
 
@@ -371,7 +358,7 @@ void begin(const Config& c) {
     return fetcher->get(url, body, stopAt);
   };
   outside.millis = [] { return (uint32_t)millis(); };
-  outside.localTime = localTime;
+  outside.localTime = timekeeping::now;
   outside.read = [](const std::string& url, const std::function<void(const char*, size_t)>& use) {
     Pieces pieces(use);
     return fetcher->read(url, pieces) && !pieces.noRoom;

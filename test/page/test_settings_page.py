@@ -11,6 +11,7 @@ import re
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -277,6 +278,22 @@ class SettingsPageTest(unittest.TestCase):
         self.save()  # no more about the name
         ids = re.findall(r'\{"(Europe/\w+)"', (ROOT / "lib/core/src/config.cpp").read_text())
         self.assertEqual(self.page.evaluate("Object.keys(ZONES)"), ids)
+
+    def test_gives_the_display_the_time_and_says_where_it_got_it(self):
+        note, sent = self.page.locator("#time"), []
+        expect(note).to_have_text(re.compile(r"^It is \d\d:\d\d on the display, from the internet$"))
+        answer = {"time": 1782907500, "from": "phone"}  # 13:05 in summer, in London
+
+        def reply(route):
+            sent.append(route.request.post_data_json["time"])
+            route.fulfill(json=answer)
+        self.page.route("**/api/time", reply)
+        self.page.reload()
+        expect(note).to_contain_text("It is 13:05 on the display, from a phone")
+        self.assertAlmostEqual(sent[0], time.time(), delta=60)
+        answer.update({"time": 0, "from": ""})
+        self.page.reload()
+        expect(note).to_have_text("The display has no time yet")
 
     def test_a_loaded_file_leaves_what_is_this_displays_own(self):
         zone, name = self.page.get_by_label("Time zone"), self.page.get_by_label("The display's name")

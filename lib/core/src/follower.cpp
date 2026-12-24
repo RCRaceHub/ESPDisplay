@@ -403,9 +403,9 @@ uint32_t Follower::stepRcResults() {
     }
     tm now;
     if (!out_.localTime(now)) {
-      status = "Waiting for the time";
       // Any answer from the site carries the time.
       data.connected = out_.get(site + venuePath(p_.venueId), body, "<tbody");
+      status = data.connected ? "Waiting for the time" : "No internet on this WiFi";
       return 3000;
     }
     if (now.tm_yday != day_) {

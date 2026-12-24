@@ -1,5 +1,6 @@
 #include "web.h"
 
+#include <ArduinoJson.h>
 #include <WebServer.h>
 #include <uri/UriBraces.h>
 
@@ -7,6 +8,7 @@
 #include "feed.h"
 #include "page.h"
 #include "pictures.h"
+#include "timekeeping.h"
 
 namespace {
 WebServer server(80);
@@ -41,13 +43,29 @@ bool allowed() {
   return !problem;
 }
 
-void putConfig() {
-  // Another website open in the same browser can't send this content type here without permission.
-  if (!server.header("Content-Type").startsWith("application/json")) {
-    server.send(415, "text/plain", "Send JSON");
+// Another website open in the same browser can't send this content type here without permission.
+bool sentJson() {
+  if (server.header("Content-Type").startsWith("application/json")) return true;
+  server.send(415, "text/plain", "Send JSON");
+  return false;
+}
+
+// The page sends its phone's time each time it opens, for a display that can't reach the time servers. Needs no PIN, as
+// it is only used while the display has no time.
+void putTime() {
+  if (!sentJson()) return;
+  JsonDocument sent;
+  if (deserializeJson(sent, server.arg("plain").c_str())) {
+    server.send(400, "text/plain", "That isn't a time");
     return;
   }
-  if (!allowed()) return;
+  timekeeping::offer(sent["time"] | 0LL, timekeeping::From::Phone);
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", timekeeping::state().c_str());
+}
+
+void putConfig() {
+  if (!sentJson() || !allowed()) return;
   Config c;
   if (!configFromJson(server.arg("plain").c_str(), *config, c)) {
     server.send(400, "text/plain", "That isn't a settings file");
@@ -170,6 +188,7 @@ void begin(const Config& current, std::function<bool(const Config&)> onSave, std
   server.on("/", HTTP_GET, [] { server.send_P(200, "text/html; charset=utf-8", kPage); });
   server.on("/api/config", HTTP_GET, sendConfig);
   server.on("/api/config", HTTP_PUT, putConfig);
+  server.on("/api/time", HTTP_PUT, putTime);
   server.on("/api/clubs", HTTP_GET, findClubs);
   server.on("/api/race-log", HTTP_GET, raceLog);
   server.on("/api/drivers", HTTP_GET, findDrivers);

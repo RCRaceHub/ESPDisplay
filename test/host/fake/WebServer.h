@@ -44,11 +44,19 @@ class WebServer {
   void send_P(int code, const char*, const char* text) { answer_ = {code, text}; }
   void streamFile(fs::File& f, const char*) { answer_ = {200, std::string(f.size(), 'x')}; }
   String header(const char* name) { return headers_[name]; }
-  String arg(const char*) { return ""; }
+  String arg(const char* name) { return strcmp(name, "plain") == 0 ? body_ : String(); }
   String pathArg(int) { return name_; }
   int clientContentLength() { return length_; }
   Client& client() { return client_; }
   HTTPRaw& raw() { return raw_; }
+
+  Answer request(HTTPMethod m, const char* uri, std::map<std::string, String> headers, const std::string& body) {
+    headers_ = std::move(headers);
+    body_ = body;
+    answer_ = {};
+    handlers_.at({uri, m}).first();
+    return answer_;
+  }
 
   // `length` is what the request says, and `body` what comes. `pause` runs before each piece.
   Answer picture(HTTPMethod m, const std::string& name, std::map<std::string, String> headers = {}, const std::string& body = "",
@@ -84,7 +92,7 @@ class WebServer {
  private:
   std::map<std::pair<std::string, HTTPMethod>, std::pair<Handler, Handler>> handlers_;
   std::map<std::string, String> headers_;
-  String name_;
+  String name_, body_;
   int length_ = 0;
   Client client_;
   HTTPRaw raw_ = {};

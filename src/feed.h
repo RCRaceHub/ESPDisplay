@@ -1,5 +1,4 @@
 #pragma once
-#include <ctime>
 #include <memory>
 #include <string>
 
@@ -9,7 +8,6 @@
 // Fetches race data in its own task, so a slow server never holds up the screen or the touch.
 namespace feed {
 void begin(const Config& c);
-bool localTime(tm& now);  // false until the time is known
 // Whether My races has something to show without a connection, kept from before a restart. Call before begin.
 bool hasSavedDay(const Config& c);
 void setConfig(const Config& c);  // switches to the active profile and drops the old data
