@@ -40,6 +40,7 @@ void App::message(const std::vector<std::string>& lines) {
 // Draws straight to the screen: decoding it once for every band would take six times as long.
 bool App::readPicture(Picture& p, const std::string& drawn) {
   p.found.clear();
+  p.busy = p.touched = false;
   p.problem = {"No picture", "Put picture.jpg or logo.jpg on the microSD card"};
   const std::string problem = hooks_.readPicture(p.names, [&](const char* name, lgfx::DataWrapper& file) {
     p.found = name;
@@ -60,10 +61,12 @@ bool App::readPicture(Picture& p, const std::string& drawn) {
     void* room = malloc(4096);
     free(room);
     if (!room) {
+      p.busy = true;
       p.problem = {"Busy. Try again in a moment"};
       return;
     }
     file.seek(0);
+    p.touched = true;
     lcd_.startWrite();
     if (zoom < 1) lcd_.fillScreen(0);  // a picture made smaller can end up a line short
     lcd_.fillRect(0, 0, sw, y, 0);
@@ -111,12 +114,17 @@ bool App::showPicture(const std::string& status, uint32_t now) {
 // there is none on screen in the end.
 bool App::nextLogo(std::string drawn) {
   std::vector<const char*>& names = logo_.names;
-  for (size_t tries = names.size(); tries > 0; tries--) {
+  const uint32_t from = lgfx::millis();
+  std::string first;  // round to this one again, and none of them can be shown
+  // A card that takes seconds to fail isn't asked for all of them.
+  while (lgfx::millis() - from < 1000) {
     const bool shown = readPicture(logo_, drawn);
-    if (logo_.found.empty()) break;  // it's the card, or there are none
+    if (logo_.found.empty() || logo_.busy) break;  // it's the card, there are none, or it may work later
     while (names.back() != logo_.found) std::rotate(names.begin(), names.begin() + 1, names.end());
     if (shown) return true;
-    drawn.clear();  // a damaged one can be drawn in part
+    if (logo_.touched) drawn.clear();
+    if (logo_.found == first) break;
+    if (first.empty()) first = logo_.found;
   }
   return !drawn.empty();
 }
@@ -124,20 +132,19 @@ bool App::nextLogo(std::string drawn) {
 // False when there is none to show.
 bool App::showLogo(const std::string& status, uint32_t now) {
   const bool up = pictureUp_ == &logo_, same = up && status == pictureStatus_;
-  const bool due = up && now - logo_.triedAt >= logoForMs_;
+  const bool due = up && now - logo_.triedAt >= logoForMs_ + logo_.tookMs;  // in full, however long it took to draw
   if (same && !due) return true;
-  if (!up && logo_.resting(kLogoRetryMs, now)) return false;
+  if (!up && logo_.resting(logo_.busy ? kPictureRetryMs : kLogoRetryMs, now)) return false;
   if (!up || due || status.empty()) {
-    const std::string before = same && status.empty() ? logoOnScreen_ : "";
+    const std::string before = same ? logoOnScreen_ : "";
     logo_.triedAt = now;
     const uint32_t from = lgfx::millis();
     pictureUp_ = nextLogo(before) ? &logo_ : nullptr;
     logo_.tookMs = lgfx::millis() - from;
     if (!pictureUp_) return false;
     // With only one there is no need to keep looking for others.
-    const bool alone = !before.empty() && (logo_.found.empty() || logo_.found == before);
-    logoForMs_ = alone ? kLogoRetryMs : config_.profile().dwellSec * 1000;
-    if (!logo_.found.empty()) logoOnScreen_ = logo_.found;
+    logoForMs_ = !logo_.problem.empty() ? kPictureRetryMs : logo_.found == before ? kLogoRetryMs : config_.profile().dwellSec * 1000;
+    if (logo_.problem.empty()) logoOnScreen_ = logo_.found;
   }
   if (!status.empty()) drawStrip(lcd_, lcd_.width(), lcd_.height(), status, true);
   pictureStatus_ = status;

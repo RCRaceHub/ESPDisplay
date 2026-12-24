@@ -3,8 +3,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
+#include <chrono>
 #include <cstdint>
 #include <new>
+#include <thread>
 
 #include "app.h"
 #include "mock/card.h"
@@ -32,6 +34,11 @@ __attribute__((noinline)) void* operator new(size_t size) {
 }
 __attribute__((noinline)) void operator delete(void* p) noexcept { free(p); }
 __attribute__((noinline)) void operator delete(void* p, size_t) noexcept { free(p); }
+
+// Refuses the piece that drawing a picture needs, while it is set.
+static bool noRoomToDraw = false;
+extern "C" void* __real_malloc(size_t);
+extern "C" void* __wrap_malloc(size_t size) { return noRoomToDraw && size == 4096 ? nullptr : __real_malloc(size); }
 
 static void pagesWithoutRoom() {
   const std::string page = std::string(9000, 'y'), more(1000, 'x');
@@ -77,6 +84,7 @@ struct Device {
   tm time = {};
   mock::Card card;
   int reads = 0;  // of the card
+  int readMs = 0;
   App app{lcd,
           {[this](const Config& c) {
              if (!canSave) return false;
@@ -92,6 +100,7 @@ struct Device {
            },
            [this](auto& names, auto& use) {
              reads++;
+             if (readMs) std::this_thread::sleep_for(std::chrono::milliseconds(readMs));
              return card.reader()(names, use);
            },
            [this] { cardUses += "save "; now += cardMs; return std::string("Saved"); }, [this] { cardUses += "load "; return cardOutcome; },
@@ -956,7 +965,7 @@ static void severalLogos() {
       const int reads = d.reads;
       d.now += 9000;
       OK(d.screen() == s && d.reads == reads);
-      d.now += 1000;
+      d.now += 1100;  // reading them takes some of it
     }
     return seen;
   };
@@ -983,8 +992,49 @@ static void severalLogos() {
     OK(turns(d, 3) == "aaa");
     d.card.files.erase("/logo2.jpg");
     d.now += 5 * 60000;
-    OK(turns(d, 1) == "-");
+    // The last one stays up, unless a damaged one was drawn over it.
+    OK(turns(d, 1) == (std::string(bad) == "cut-short.jpg" ? "-" : "a"));
+
+    // The only one there is, so it is found twice. A card that takes long over it isn't asked again.
+    Device only;
+    only.card.files = {{"/logo.jpg", std::string(FIXTURES "/") + bad}};
+    inBreak(only);
+    int before = only.reads;
+    only.screen();
+    OK(only.reads == before + 2);
+    only.now += 5 * 60000 + 1000;
+    only.readMs = 1100;
+    before = only.reads;
+    only.screen();
+    OK(only.reads == before + 1);
   }
+
+  // With no room to draw the next one, or a card that can't be read for a moment, the one on screen stays a minute more.
+  for (bool memory : {true, false}) {
+    Device d;
+    d.card.files = {{"/logo.jpg", kA}, {"/logo2.jpg", kB}};
+    inBreak(d);
+    OK(turns(d, 1) == "a");
+    if (memory) noRoomToDraw = true;
+    else d.card.problem = "Can't read the card";
+    const int before = d.reads;
+    OK(d.screen() == a && d.reads == before + 1);
+    noRoomToDraw = false;
+    d.card.problem.clear();
+    d.now += 59000;
+    OK(d.screen() == a && d.reads == before + 1);
+    d.now += 2000;
+    OK(turns(d, 2) == "ba");
+  }
+
+  // A problem that lasts doesn't have the only one drawn again and again.
+  Device strip;
+  strip.card.files = {{"/logo.jpg", kA}};
+  inBreak(strip);
+  const std::string slow = strip.screen("Slow");
+  const int drawn = strip.reads;
+  for (int i = 0; i < 25; i++, strip.now += 10000) OK(strip.screen("Slow") == slow);
+  OK(strip.reads == drawn + 1);
 
   // The only one is looked for again now and then, not drawn again. It stays when the card goes.
   Device one;

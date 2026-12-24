@@ -51,6 +51,8 @@ class App {
   struct Picture {
     std::vector<const char*> names;
     std::string found = {};  // the one of them that was there at the last try
+    bool busy = false;       // then, with too little memory for it
+    bool touched = false;    // then, what was on screen before
     std::vector<std::string> problem = {};  // why the last try failed; empty when it didn't
     uint32_t triedAt = 0, tookMs = 0;
     // A faulty card can take seconds, so it isn't tried again soon.

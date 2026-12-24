@@ -81,7 +81,7 @@ test-app: build/test_app
 	./build/test_app
 
 build/test_app: $(LIBS_CHANGED) test/host/test_app.cpp tools/mock/card.h $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
-	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -o $@ test/host/test_app.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
+	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -Wl,--wrap=malloc -o $@ test/host/test_app.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
 		$(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
 # The display in a window, with a mock race day. Also needs libcurl4-openssl-dev.
