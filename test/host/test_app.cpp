@@ -901,8 +901,8 @@ static void logoInBreaks() {
   };
   int reads = d.reads;
   OK(wait(290) != logo && d.reads == reads);
-  OK(wait(20) == logo && d.reads == reads + 1);  // the logo, though there is a picture.jpg
-  OK(wait(300) == logo && d.reads == reads + 1);  // read only once
+  OK(wait(20) == logo && d.reads <= reads + 2);  // the logo, though there is a picture.jpg
+  OK(wait(300) == logo && d.reads <= reads + 3);  // only now and then a look for other logos
   OK(wait(1, "Slow") != logo);
   OK(wait(1) == logo);
   d.tap(160, 120);
@@ -929,10 +929,88 @@ static void logoInBreaks() {
   OK(seen.size() == 2 && d.reads >= reads + 3 && d.reads <= reads + 4);
 }
 
+// Several logos take turns in a break.
+static void severalLogos() {
+  const char *kA = "tools/mock/card/logo.jpg", *kB = "tools/mock/card/picture.jpg", *kC = FIXTURES "/wide.jpg";
+  auto picture = [](const char* file) {  // as it looks on screen
+    Device d;
+    d.card.files["/picture.jpg"] = file;
+    d.tap(160, 120);
+    d.tap(kLeft, kView5);
+    return d.screen();
+  };
+  const std::string a = picture(kA), b = picture(kB), c = picture(kC);
+  auto inBreak = [](Device& d) {
+    d.config.profiles[0].dwellSec = 10;
+    d.app.setConfig(d.config, d.now);
+    d.data.event = "Club round 3";
+    d.data.phase = Phase::Waiting;
+    d.screen();
+    d.now += 5 * 60000;
+  };
+  auto turns = [&](Device& d, int count) {  // which come up, and that each stays for its 10 seconds
+    std::string seen;
+    for (int i = 0; i < count; i++) {
+      const std::string s = d.screen();
+      seen += s == a ? 'a' : s == b ? 'b' : s == c ? 'c' : '-';
+      const int reads = d.reads;
+      d.now += 9000;
+      OK(d.screen() == s && d.reads == reads);
+      d.now += 1000;
+    }
+    return seen;
+  };
+  Device three;
+  three.card.files = {{"/logo.jpg", kA}, {"/logo2.jpg", kB}, {"/logo4.jpg", kC}};
+  OK(three.app.startPicture("Connecting"));
+  inBreak(three);
+  OK(turns(three, 7) == "abcabca");
+  three.tap(160, 120);
+  OK(three.screen() != b);  // back to the screens, whichever logo was up
+  three.now += 5 * 60000;
+  OK(turns(three, 2) == "bc");
+  // A problem along the bottom, which goes again.
+  OK(three.screen("Slow") != a);
+  OK(turns(three, 3).find('-') == std::string::npos);
+
+  // One that can't be shown is left out, wherever it is.
+  for (const char* bad : {"progressive.jpg", "cut-short.jpg"}) {
+    Device d;
+    d.card.files = {{"/logo.jpg", std::string(FIXTURES "/") + bad}, {"/logo2.jpg", kA}, {"/logo3.jpg", std::string(FIXTURES "/") + bad}, {"/logo4.jpg", kB}};
+    inBreak(d);
+    OK(turns(d, 4) == "abab");
+    d.card.files = {{"/logo2.jpg", kA}, {"/logo3.jpg", std::string(FIXTURES "/") + bad}};
+    OK(turns(d, 3) == "aaa");
+    d.card.files.erase("/logo2.jpg");
+    d.now += 5 * 60000;
+    OK(turns(d, 1) == "-");
+  }
+
+  // The only one is looked for again now and then, not drawn again. It stays when the card goes.
+  Device one;
+  one.card.files = {{"/logo2.jpg", kB}};
+  inBreak(one);
+  OK(turns(one, 1) == "b");
+  int reads = one.reads;
+  for (int i = 0; i < 28; i++) {
+    OK(one.screen() == b);
+    one.now += 10000;
+  }
+  OK(one.reads == reads + 1);
+  one.card.problem = "No memory card";
+  one.now += 60000;
+  OK(one.screen() == b && one.reads == reads + 2);
+  one.card.problem.clear();
+  one.card.files["/logo3.jpg"] = kA;
+  one.now += 5 * 60000;
+  OK(one.screen() == a);
+}
+
 int main() {
   savedRaces();
   picture();
   logoInBreaks();
+  severalLogos();
   views();
   settings();
   screenSettings();

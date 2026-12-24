@@ -40,7 +40,7 @@ small{display:block;opacity:.7}
 </div>
 <h2>Screens</h2><div id="views"></div>
 <label><input data-k="followRace" type="checkbox">Go to the live race while one is on</label>
-<label><input data-k="logoInBreaks" type="checkbox">Show the logo in breaks<small>logo.jpg from the microSD card, when no race is on or about to start. Tap it to see your races</small></label>
+<label><input data-k="logoInBreaks" type="checkbox">Show the logo in breaks<small>logo.jpg from the microSD card, and logo2.jpg to logo4.jpg in turn, when no race is on or about to start. Tap it to see your races</small></label>
 <label>Seconds on each screen<input data-k="dwellSec" type="number" min="3" max="600"></label>
 <label>Drivers listed<input data-k="rows" type="number" min="0" max="30"><small>0 shows as many as fit. Qualifying turns a page after this many</small></label>
 </div>
