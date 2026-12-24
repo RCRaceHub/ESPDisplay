@@ -23,7 +23,7 @@ from race_day import RaceDay  # noqa: E402
 
 def profile(**values):
     return {"name": "Club", "source": "rc-results", "venueId": 1057, "meetingId": 0, "siteUrl": "", "rctcUrl": "",
-            "eventId": 0, "views": ["now-next", "clock"], "followRace": True, "dwellSec": 10, "rows": 0, **values}
+            "eventId": 0, "views": ["now-next", "clock"], "followRace": True, "logoInBreaks": True, "dwellSec": 10, "rows": 0, **values}
 
 
 class SettingsPageTest(unittest.TestCase):
@@ -76,6 +76,7 @@ class SettingsPageTest(unittest.TestCase):
 
     def test_saves_changes(self):
         self.page.fill("[data-k=name]", "Glasgow")
+        self.page.uncheck("[data-k=logoInBreaks]")
         self.page.check("[data-g=invertColours]")
         self.page.check("[data-g=twelveHour]")
         self.page.locator("[data-g=led]").fill("0")
@@ -84,6 +85,7 @@ class SettingsPageTest(unittest.TestCase):
         self.page.click("#addnet")
         saved = self.save()
         self.assertEqual(saved["profiles"][0]["name"], "Glasgow")
+        self.assertFalse(saved["profiles"][0]["logoInBreaks"])
         self.assertTrue(saved["display"]["invertColours"])
         self.assertTrue(saved["display"]["twelveHour"])
         self.assertFalse(saved["display"]["analogueClock"])

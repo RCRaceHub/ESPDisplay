@@ -4,6 +4,23 @@ static bool raceOn(const Snapshot& s) {
   return s.phase == Phase::Racing || s.phase == Phase::Grid || s.phase == Phase::Stopped;
 }
 
+// The usual few minutes between two races aren't a break: racers want the last result and what is next then.
+// With a long countdown running it is sure to be one, so that takes less.
+static constexpr uint32_t kBreakMs = 5 * 60000, kTimedBreakMs = 2 * 60000;
+static constexpr long kStartsSoonMs = 5 * 60000;
+
+static bool countingDown(const Snapshot& s) { return s.clock.known && s.clock.direction < 0; }
+
+static bool nothingOn(const Snapshot& s, bool racerNamed, uint32_t now) {
+  // With no connection there is no telling, and what was read last is worth more than a logo.
+  if (!s.connected || s.event.empty() || raceOn(s)) return false;
+  if (countingDown(s) && s.clock.at(now) <= kStartsSoonMs) return false;
+  // A racer whose race is next has to see that, also when it only may be theirs. Saved races can be long over.
+  if (!racerNamed || s.isSaved() || !s.coming || s.coming->empty()) return true;
+  const ComingRace& next = s.coming->front();
+  return !next.mine && !next.maybe && !next.open && next.driversKnown;
+}
+
 static bool hasData(View v, const Snapshot& s) {
   switch (v) {
     case View::Clock: return true;
@@ -19,9 +36,14 @@ static bool hasData(View v, const Snapshot& s) {
   return false;
 }
 
-void Scheduler::reset(uint32_t now) {
+void Scheduler::rewind(uint32_t now) {
   index_ = 0;
   since_ = now;
+}
+
+void Scheduler::reset(uint32_t now) {
+  rewind(now);
+  quiet_ = false;
 }
 
 void Scheduler::choose(View v) {
@@ -40,6 +62,13 @@ Views Scheduler::needed(const Profile& p) const {
   else
     for (View v : p.shownViews()) n.set((size_t)v);
   return n;
+}
+
+bool Scheduler::inBreak(const Profile& p, const Snapshot& s, bool racerNamed, uint32_t now) {
+  const bool was = quiet_;
+  quiet_ = nothingOn(s, racerNamed, now);
+  if (quiet_ && !was) quietSince_ = now;
+  return quiet_ && !chosen_ && p.logoInBreaks && now - quietSince_ >= (countingDown(s) ? kTimedBreakMs : kBreakMs);
 }
 
 View Scheduler::pick(const Profile& p, const Snapshot& s, uint32_t now) {

@@ -65,6 +65,7 @@ struct ComingRace {
   std::string car;        // their number in it, if known
   uint32_t otherTransponder = 0;  // what they are listed with, if it isn't one of theirs
   bool namesake = false;  // two drivers in it have the racer's name, and nothing tells which one they are
+  bool open = false;  // more drivers can still be added; RCTC only
 };
 
 struct Snapshot {

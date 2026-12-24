@@ -37,6 +37,7 @@ Loading a file on the settings page replaces the profiles and display settings. 
 | `eventId` | 0 | Page | RCTC: 0 follows the event that is on |
 | `views` | now-next, last-result, clock | Menu, page | What **Automatic** steps through, in order: `my-races`, `live`, `now-next`, `last-result`, `qualifying`, `next-drivers`, `clock`, `weather`, `picture`. Any the `source` can't show are kept but skipped |
 | `followRace` | true | Menu, page | Whether **Automatic** goes to the live race while one is on |
+| `logoInBreaks` | true | Menu, page | Whether **Automatic** shows `logo.jpg` [in breaks](using.md#the-logo-in-breaks) |
 | `dwellSec` | 10 | Menu, page | Seconds on each screen, 3 to 600 |
 | `rows` | 0 | Menu, page | Drivers listed, up to 30. 0 shows as many as fit |
 

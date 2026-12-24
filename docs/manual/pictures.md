@@ -1,6 +1,6 @@
 # Logo and pictures
 
-The display can show your club's logo while it starts, and a logo, track map or any other picture on its own screen. They come from a microSD card. Everything else works without one.
+The display can show your club's logo while it starts and in breaks between races, and a logo, track map or any other picture on its own screen. They come from a microSD card. Everything else works without one.
 
 ![Example logo at start-up](../images/picture-start.png)
 
@@ -8,7 +8,7 @@ The display can show your club's logo while it starts, and a logo, track map or 
 
 | File | Where it shows |
 |---|---|
-| `logo.jpg` | At start-up, and on the **Picture** screen if there is no `picture.jpg` |
+| `logo.jpg` | At start-up, [in breaks](using.md#the-logo-in-breaks), and on the **Picture** screen if there is no `picture.jpg` |
 | `picture.jpg` | On the **Picture** screen, such as a track map |
 
 Either works without the other.

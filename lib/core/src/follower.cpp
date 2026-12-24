@@ -167,7 +167,10 @@ void Follower::listRctcRaces() {
     add(data.current, now);
     coming.back().onTrack = true;
   }
-  if (ids_.nextId > 0) add(data.next, next);
+  if (ids_.nextId > 0) {
+    add(data.next, next);
+    coming.back().open = driversOpen_;
+  }
   for (const auto& l : listed_)
     if (l.toCome && l.id != ids_.currentId && l.id != ids_.nextId && coming.size() < kMaxComing) coming.push_back(l.race);
   data.racerFound = true;  // or not in a race so far; there is no telling

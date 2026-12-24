@@ -245,8 +245,10 @@ static void screenSettings() {
     OK(p().rows == want);
   }
   OK(!d.config.profiles[1].followRace && d.config.profiles[1].dwellSec == 10);  // the other profile is left alone
+  d.tap(kLeft, kTile7);
+  OK(!p().logoInBreaks);
   d.now += 15000;
-  d.tap(kLeft, kTile7);  // Back, as each tap starts the 20 seconds again
+  d.tap(kRight, kTile7);  // Back, as each tap starts the 20 seconds again
   d.now += 15000;
   d.tap(160, kDisplay);
   d.tap(kRight, kRow1);
@@ -867,9 +869,70 @@ static void picture() {
   OK(s.app.startPicture("Connecting"));
 }
 
+// Automatic shows the logo while there is no racing, and a tap brings the screens back for a while.
+static void logoInBreaks() {
+  Device d;
+  d.card.files["/logo.jpg"] = "tools/mock/card/logo.jpg";
+  d.card.files["/picture.jpg"] = "tools/mock/card/picture.jpg";
+  d.tap(160, 120);
+  d.tap(kLeft, kView5);
+  const std::string map = d.screen();
+  d.card.files.erase("/picture.jpg");
+  d.tap(160, 120);
+  d.tap(kLeft, kView5);
+  const std::string logo = d.screen();
+  OK(logo != map);
+  d.card.files["/picture.jpg"] = "tools/mock/card/picture.jpg";
+  d.config.profiles[0].views = {View::NowNext, View::Clock};
+  d.app.setConfig(d.config, d.now);
+  d.tap(160, 120);
+  d.tap(kRight, kView5);  // Automatic
+  d.data.event = "Club round 3";
+  d.data.phase = Phase::Waiting;
+  const std::string first = d.screen();
+  OK(first != logo);
+  auto wait = [&](int seconds, const std::string& status = "") {
+    std::string s;
+    for (int i = 0; i < seconds; i++) {
+      d.now += 1000;
+      s = d.screen(status);
+    }
+    return s;
+  };
+  int reads = d.reads;
+  OK(wait(290) != logo && d.reads == reads);
+  OK(wait(20) == logo && d.reads == reads + 1);  // the logo, though there is a picture.jpg
+  OK(wait(300) == logo && d.reads == reads + 1);  // read only once
+  OK(wait(1, "Slow") != logo);
+  OK(wait(1) == logo);
+  d.tap(160, 120);
+  OK(d.screen() == first);  // not the menu, and from the first screen
+  OK(wait(290) != logo);
+  OK(wait(20) == logo);
+  d.data.phase = Phase::Racing;
+  d.config.profiles[0].followRace = false;
+  OK(wait(1) != logo);
+  d.data.phase = Phase::Waiting;
+  OK(wait(1) == first);
+  d.tap(160, 120);  // the menu again
+  OK(d.screen() != first);
+  d.tap(300, 10);
+
+  // Without one the screens carry on in turn, and the card is looked at only now and then.
+  d.card.files.clear();
+  reads = d.reads;
+  std::vector<std::string> seen;
+  for (int i = 0; i < 1200; i++) {
+    const std::string s = wait(1);
+    if (std::find(seen.begin(), seen.end(), s) == seen.end()) seen.push_back(s);
+  }
+  OK(seen.size() == 2 && d.reads >= reads + 3 && d.reads <= reads + 4);
+}
+
 int main() {
   savedRaces();
   picture();
+  logoInBreaks();
   views();
   settings();
   screenSettings();

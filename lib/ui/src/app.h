@@ -47,8 +47,16 @@ class App {
   void draw(const Snapshot& data, const std::string& status, uint32_t now);
 
  private:
-  bool readPicture(const std::vector<const char*>& names);
-  bool showPicture(const std::string& status, uint32_t now);
+  // One that is read from the memory card, the first of these files that is there.
+  struct Picture {
+    const std::vector<const char*> names;
+    std::vector<std::string> problem = {};  // why the last try failed; empty when it didn't
+    uint32_t triedAt = 0, tookMs = 0;
+    // A faulty card can take seconds, so it isn't tried again soon.
+    bool resting(uint32_t retryMs, uint32_t now) const { return !problem.empty() && now - triedAt < retryMs + tookMs; }
+  };
+  bool readPicture(Picture& p);
+  bool showPicture(Picture& p, const std::string& status, uint32_t now);
   template <class Draw>
   void show(Draw draw);
   Menu menu() const;
@@ -72,10 +80,11 @@ class App {
   std::string outcome_;  // of the last thing chosen from the menu, instead of its title
   bool welcoming_ = false;
   uint32_t welcomeUntil_ = 0;
-  bool pictureUp_ = false;       // on screen now, with pictureStatus_ along the bottom
+  // The names Windows and phones give a JPG. A card's names are the same in capitals.
+  Picture logo_{{"/logo.jpg", "/logo.jpeg"}};  // at start-up and in breaks
+  Picture picture_{{"/picture.jpg", "/picture.jpeg", "/logo.jpg", "/logo.jpeg"}};  // for the Picture screen
+  const Picture* pictureUp_ = nullptr;  // on screen now, with pictureStatus_ along the bottom
   std::string pictureStatus_;
-  std::vector<std::string> noPicture_;  // why the last try failed; empty when it didn't
-  uint32_t pictureTriedAt_ = 0, pictureTookMs_ = 0;
   bool down_ = false;
   bool ignored_ = false;  // this press came too soon after the last tap
   uint32_t tappedAt_ = 0;

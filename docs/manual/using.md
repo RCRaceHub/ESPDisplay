@@ -18,6 +18,21 @@ It steps through the screens you chose, 10 seconds each. A new display has **My 
 
 The strip at the top left shows what's happening: **green** racing, **amber** on the grid, **red** stopped (RCTC only), **blue** waiting.
 
+### The logo in breaks
+
+With a [`logo.jpg` on the memory card](pictures.md), **Automatic** shows only the logo while there is a break in the racing, such as lunch, or once the last race is over.
+
+![Example logo](../images/picture-logo.png)
+
+| | |
+|---|---|
+| It comes up | After 5 minutes with no race on or on the grid, or 2 minutes if the club runs a countdown with more than 5 minutes left. RCTC doesn't give out its countdown |
+| It goes away | When a race goes to the grid, or 5 minutes before the start with a countdown. It then starts with the first of your screens |
+| It stays away | While your race is the next one, or may be as its drivers aren't known yet, if **My races** is one of your screens or the [race light](#the-race-light) is on. Also while the connection is lost, and on days with no meeting (unless a meeting is chosen by its number) |
+| To see your races | Tap the logo. Your screens are back for at least 2 minutes, and another tap opens the menu |
+
+A screen you chose from the menu stays, break or not. To turn this off, set **Logo in breaks** to Off under **Settings**, **Screens**.
+
 ## The race light
 
 | Amber | Red | Green |

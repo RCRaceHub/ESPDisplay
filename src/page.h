@@ -40,6 +40,7 @@ small{display:block;opacity:.7}
 </div>
 <h2>Screens</h2><div id="views"></div>
 <label><input data-k="followRace" type="checkbox">Go to the live race while one is on</label>
+<label><input data-k="logoInBreaks" type="checkbox">Show the logo in breaks<small>logo.jpg from the microSD card, when no race is on or about to start. Tap it to see your races</small></label>
 <label>Seconds on each screen<input data-k="dwellSec" type="number" min="3" max="600"></label>
 <label>Drivers listed<input data-k="rows" type="number" min="0" max="30"><small>0 shows as many as fit. Qualifying turns a page after this many</small></label>
 </div>
@@ -82,7 +83,7 @@ const SHOWS={
     'next-drivers':'Who is in the next race, in grid order',clock:'Time and date',weather:WEATHER,picture:PICTURE}};
 // What a settings file may leave out. The same as in lib/core/src/config.h.
 const PROFILE={name:'New profile',source:'rc-results',venueId:0,meetingId:0,siteUrl:'',rctcUrl:'',eventId:0,
-  views:['now-next','last-result','clock'],followRace:true,dwellSec:10,rows:0};
+  views:['now-next','last-result','clock'],followRace:true,logoInBreaks:true,dwellSec:10,rows:0};
 let c,seen;
 // Fills in the gaps, and brings a file from before the settings had a version up to date.
 function complete(n){
