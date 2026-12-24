@@ -3,10 +3,13 @@
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
+#include <cstdint>
+#include <new>
 
 #include "app.h"
 #include "mock/card.h"
 #include "race_light.h"
+#include "text.h"
 
 static int checks = 0, failures = 0;
 #define OK(x) \
@@ -17,6 +20,32 @@ static int checks = 0, failures = 0;
       printf("%s:%d: %s\n", __FILE__, __LINE__, #x); \
     } \
   } while (0)
+
+// Refuses large pieces of memory while it is set, as a display with little left does. Not in test_core, where
+// the address sanitizer has its own.
+static size_t largestPiece = SIZE_MAX;
+__attribute__((noinline)) void* operator new(size_t size) {
+  void* p = size > largestPiece ? nullptr : malloc(size ? size : 1);
+  if (!p) throw std::bad_alloc();
+  return p;
+}
+__attribute__((noinline)) void operator delete(void* p) noexcept { free(p); }
+__attribute__((noinline)) void operator delete(void* p, size_t) noexcept { free(p); }
+
+static void pagesWithoutRoom() {
+  const std::string page = std::string(9000, 'y'), more(1000, 'x');
+  Packed p;
+  largestPiece = 4096;
+  p.add(page.data(), page.size());
+  const bool noRoom = p.noRoom && p.text.capacity() < 100;
+  p.add(more.data(), more.size());  // the rest of the page still arrives
+  const bool stays = p.noRoom && p.text.empty();
+  largestPiece = SIZE_MAX;
+  OK(noRoom && stays);
+  Packed fits;
+  fits.add(page.data(), page.size());
+  OK(!fits.noRoom && !fits.text.empty());
+}
 
 struct Device {
   LGFX_Sprite lcd;
@@ -835,6 +864,7 @@ int main() {
   weather();
   displaySettings();
   clockStyles();
+  pagesWithoutRoom();
   raceLightNeeds();
   raceLightAgreesWithMyRaces();
   updating();

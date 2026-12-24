@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <new>
 #include <vector>
 
 std::string trim(const std::string& s) {
@@ -112,6 +113,16 @@ bool between(const std::string& s, const std::string& open, const std::string& c
 }
 
 void Packed::add(const char* piece, size_t size) {
+  if (noRoom) return;
+  try {
+    append(piece, size);
+  } catch (const std::bad_alloc&) {  // unhandled, it restarts the display
+    noRoom = true;
+    std::string().swap(text);
+  }
+}
+
+void Packed::append(const char* piece, size_t size) {
   static const std::string kClass = " class=\"";
   for (size_t i = 0; i < size; i++) {
     char c = piece[i];

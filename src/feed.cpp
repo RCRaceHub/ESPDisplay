@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <utility>
 
 #include "card.h"
@@ -56,7 +57,7 @@ class Body : public Stream {
     std::string& text = page.text;
     size_t from = text.size() > 32 ? text.size() - 32 : 0;
     page.add((const char*)p, n);
-    if (text.size() > kMaxBody) {
+    if (page.noRoom || text.size() > kMaxBody) {
       tooBig = done_ = true;
       return n;
     }
@@ -99,7 +100,7 @@ class Fetcher {
   bool get(const std::string& url, std::string& out, const char* stopAt) {
     Body body(stopAt);
     bool ok = read(url, body) && !body.tooBig;
-    if (body.tooBig) log_w("%s is too big", url.c_str());
+    if (body.tooBig) log_w("%s is too big%s", url.c_str(), body.page.noRoom ? " for the memory left" : "");
     out.swap(body.page.text);
     return ok;
   }
@@ -286,18 +287,29 @@ void run(void*) {
     clubsStep();
     searchStep();
     if (millis() - waitFrom < wait) continue;
-    wait = follower->step();
-    waitFrom = millis();
-    Snapshot data = savedDay->shown(*follower);
-    savedDay->keep(*follower);
-    {
-      std::lock_guard<std::mutex> hold(lock);
-      // The profile or the racer changed while this was being fetched.
-      if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;
-      shared = std::move(data);
-      status = follower->status;
+    try {
+      wait = follower->step();
+      waitFrom = millis();
+      Snapshot data = savedDay->shown(*follower);
+      savedDay->keep(*follower);
+      {
+        std::lock_guard<std::mutex> hold(lock);
+        // The profile or the racer changed while this was being fetched.
+        if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;
+        shared = std::move(data);
+        status = follower->status;
+      }
+      logStep(*log, *follower);
+    } catch (const std::bad_alloc&) {
+      // Start again with nothing held, which a restart of the whole display would do too. The screen keeps what it has.
+      log_e("Out of memory: %u bytes free, %u in one piece", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+      delete log;
+      delete follower;
+      log = nullptr;
+      follower = nullptr;
+      seen = 0;
+      vTaskDelay(pdMS_TO_TICKS(5000));
     }
-    logStep(*log, *follower);
   }
 }
 
