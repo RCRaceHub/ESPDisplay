@@ -49,14 +49,20 @@ class App {
  private:
   // One that is read from the memory card, the first of these files that is there.
   struct Picture {
-    const std::vector<const char*> names;
+    std::vector<const char*> names;
+    std::string found = {};  // the one of them that was there at the last try
+    bool busy = false;       // then, with too little memory for it
+    bool touched = false;    // then, what was on screen before
     std::vector<std::string> problem = {};  // why the last try failed; empty when it didn't
     uint32_t triedAt = 0, tookMs = 0;
     // A faulty card can take seconds, so it isn't tried again soon.
     bool resting(uint32_t retryMs, uint32_t now) const { return !problem.empty() && now - triedAt < retryMs + tookMs; }
   };
-  bool readPicture(Picture& p);
-  bool showPicture(Picture& p, const std::string& status, uint32_t now);
+  // Leaves the screen alone when the first one there is `drawn`, which is on it already.
+  bool readPicture(Picture& p, const std::string& drawn = "");
+  bool showPicture(const std::string& status, uint32_t now);
+  bool showLogo(const std::string& status, uint32_t now);
+  bool nextLogo(std::string drawn);
   template <class Draw>
   void show(Draw draw);
   Menu menu() const;
@@ -81,7 +87,10 @@ class App {
   bool welcoming_ = false;
   uint32_t welcomeUntil_ = 0;
   // The names Windows and phones give a JPG. A card's names are the same in capitals.
-  Picture logo_{{"/logo.jpg", "/logo.jpeg"}};  // at start-up and in breaks
+  // The first one at start-up. In breaks they take turns: the names go round, so that the next one is always in front.
+  Picture logo_{{"/logo.jpg", "/logo.jpeg", "/logo2.jpg", "/logo2.jpeg", "/logo3.jpg", "/logo3.jpeg", "/logo4.jpg", "/logo4.jpeg"}};
+  std::string logoOnScreen_;
+  uint32_t logoForMs_ = 0;  // until it is another one's turn
   Picture picture_{{"/picture.jpg", "/picture.jpeg", "/logo.jpg", "/logo.jpeg"}};  // for the Picture screen
   const Picture* pictureUp_ = nullptr;  // on screen now, with pictureStatus_ along the bottom
   std::string pictureStatus_;

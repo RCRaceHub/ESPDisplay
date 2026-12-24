@@ -38,9 +38,16 @@ void App::message(const std::vector<std::string>& lines) {
 }
 
 // Draws straight to the screen: decoding it once for every band would take six times as long.
-bool App::readPicture(Picture& p) {
+bool App::readPicture(Picture& p, const std::string& drawn) {
+  p.found.clear();
+  p.busy = p.touched = false;
   p.problem = {"No picture", "Put picture.jpg or logo.jpg on the microSD card"};
-  const std::string problem = hooks_.readPicture(p.names, [this, &p](const char* name, lgfx::DataWrapper& file) {
+  const std::string problem = hooks_.readPicture(p.names, [&](const char* name, lgfx::DataWrapper& file) {
+    p.found = name;
+    if (drawn == name) {
+      p.problem.clear();
+      return;
+    }
     PictureInfo info = checkJpg([&](uint8_t* to, size_t n) { return (size_t)std::max(0, file.read(to, n)); },
                                 [&](size_t n) { file.skip(n); });
     p.problem = {std::string("Can't show ") + (name + 1), pictureAdvice(info.problem)};
@@ -51,22 +58,24 @@ bool App::readPicture(Picture& p) {
     const int w = std::min(sw, (int)(info.width * zoom + 0.5f)), h = std::min(sh, (int)(info.height * zoom + 0.5f));
     const int x = (sw - w) / 2, y = (sh - h) / 2;
     // The library only says that it failed, which would pass for a damaged file.
-    void* room = malloc(4096);
+    void* volatile room = malloc(4096);  // volatile, as newer compilers take out one that is only freed
     free(room);
     if (!room) {
+      p.busy = true;
       p.problem = {"Busy. Try again in a moment"};
       return;
     }
     file.seek(0);
+    p.touched = true;
     lcd_.startWrite();
     if (zoom < 1) lcd_.fillScreen(0);  // a picture made smaller can end up a line short
     lcd_.fillRect(0, 0, sw, y, 0);
     lcd_.fillRect(0, y + h, sw, sh - y - h, 0);
     lcd_.fillRect(0, y, x, h, 0);
     lcd_.fillRect(x + w, y, sw - x - w, h, 0);
-    bool drawn = lcd_.drawJpg(&file, x, y, w, h, 0, 0, zoom, zoom);
+    const bool done = lcd_.drawJpg(&file, x, y, w, h, 0, 0, zoom, zoom);
     lcd_.endWrite();
-    if (drawn) p.problem.clear();
+    if (done) p.problem.clear();
     else p.problem[1] = "The file may be damaged";
   });
   if (!problem.empty()) p.problem = {problem};
@@ -82,13 +91,12 @@ bool App::startPicture(const std::string& text) {
   return true;
 }
 
-// False when there is none to show, with the reason in p.problem.
-bool App::showPicture(Picture& p, const std::string& status, uint32_t now) {
+// False when there is none to show, with the reason in picture_.problem.
+bool App::showPicture(const std::string& status, uint32_t now) {
+  Picture& p = picture_;
   if (pictureUp_ == &p && status == pictureStatus_) return true;
   // Choosing Picture again tries at once.
-  const uint32_t retry = &p == &logo_ ? kLogoRetryMs
-                         : scheduler_.isAutomatic() || p.tookMs > 1000 ? kPictureRetryMs : kChosenPictureRetryMs;
-  if (p.resting(retry, now)) return false;
+  if (p.resting(scheduler_.isAutomatic() || p.tookMs > 1000 ? kPictureRetryMs : kChosenPictureRetryMs, now)) return false;
   // The strip covers an older one, so only its going needs the picture again.
   if (pictureUp_ != &p || status.empty()) {
     p.triedAt = now;
@@ -96,6 +104,47 @@ bool App::showPicture(Picture& p, const std::string& status, uint32_t now) {
     pictureUp_ = readPicture(p) ? &p : nullptr;
     p.tookMs = lgfx::millis() - from;  // seconds, with a failing card
     if (!pictureUp_) return false;
+  }
+  if (!status.empty()) drawStrip(lcd_, lcd_.width(), lcd_.height(), status, true);
+  pictureStatus_ = status;
+  return true;
+}
+
+// Draws the next logo on the card that can be shown. `drawn` is the one on screen, if nothing covers it. False when
+// there is none on screen in the end.
+bool App::nextLogo(std::string drawn) {
+  std::vector<const char*>& names = logo_.names;
+  const uint32_t from = lgfx::millis();
+  std::string first;  // round to this one again, and none of them can be shown
+  // A card that takes seconds to fail isn't asked for all of them.
+  while (lgfx::millis() - from < 1000) {
+    const bool shown = readPicture(logo_, drawn);
+    if (logo_.found.empty() || logo_.busy) break;  // it's the card, there are none, or it may work later
+    while (names.back() != logo_.found) std::rotate(names.begin(), names.begin() + 1, names.end());
+    if (shown) return true;
+    if (logo_.touched) drawn.clear();
+    if (logo_.found == first) break;
+    if (first.empty()) first = logo_.found;
+  }
+  return !drawn.empty();
+}
+
+// False when there is none to show.
+bool App::showLogo(const std::string& status, uint32_t now) {
+  const bool up = pictureUp_ == &logo_, same = up && status == pictureStatus_;
+  const bool due = up && now - logo_.triedAt >= logoForMs_ + logo_.tookMs;  // in full, however long it took to draw
+  if (same && !due) return true;
+  if (!up && logo_.resting(logo_.busy ? kPictureRetryMs : kLogoRetryMs, now)) return false;
+  if (!up || due || status.empty()) {
+    const std::string before = same ? logoOnScreen_ : "";
+    logo_.triedAt = now;
+    const uint32_t from = lgfx::millis();
+    pictureUp_ = nextLogo(before) ? &logo_ : nullptr;
+    logo_.tookMs = lgfx::millis() - from;
+    if (!pictureUp_) return false;
+    // With only one there is no need to keep looking for others.
+    logoForMs_ = !logo_.problem.empty() ? kPictureRetryMs : logo_.found == before ? kLogoRetryMs : config_.profile().dwellSec * 1000;
+    if (logo_.problem.empty()) logoOnScreen_ = logo_.found;
   }
   if (!status.empty()) drawStrip(lcd_, lcd_.width(), lcd_.height(), status, true);
   pictureStatus_ = status;
@@ -222,13 +271,13 @@ void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
   }
   Frame f;
   data_.picture = !picture_.resting(kPictureRetryMs, now);
-  bool picture = scheduler_.inBreak(config_.profile(), data_, !config_.display.racer.empty(), now) && showPicture(logo_, status, now);
+  bool picture = scheduler_.inBreak(config_.profile(), data_, !config_.display.racer.empty(), now) && showLogo(status, now);
   if (picture) {
     scheduler_.rewind(now);  // so that racing starts with the first screen
     f.view = View::Picture;
   } else {
     f.view = scheduler_.pick(config_.profile(), data_, now);
-    picture = f.view == View::Picture && showPicture(picture_, status, now);
+    picture = f.view == View::Picture && showPicture(status, now);
   }
   if (f.view == View::Picture && !picture && scheduler_.isAutomatic()) {
     data_.picture = false;
