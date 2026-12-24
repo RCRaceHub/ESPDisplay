@@ -5,6 +5,7 @@ import argparse
 import json
 import re
 import socket
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -169,11 +170,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_PUT(self):
         if picture := self.picture():
             return self.put_picture(picture, self.rfile.read(int(self.headers.get("Content-Length", 0))))
-        if not self.settings or self.path != "/api/config":
+        if not self.settings or self.path not in ("/api/config", "/api/time"):
             return self.send(None)
         if not self.headers.get("Content-Type", "").startswith("application/json"):
             return self.send("Send JSON", code=415)
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.path == "/api/time":
+            return self.send({"time": int(time.time()), "from": "internet"})
         pin = json.loads(self.settings.read_text("utf-8")).get("display", {}).get("pin", "")
         if problem := self.pin_problem():
             return self.send(problem, code=401)

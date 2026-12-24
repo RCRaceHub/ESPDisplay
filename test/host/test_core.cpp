@@ -990,19 +990,45 @@ static void followWithoutAMeeting() {
   f.step();
   EQ(site.count("venueId"), 3);  // every 2 minutes
 
+  // The time missing for a moment doesn't leave its message up until the next look.
+  site.timeKnown = false;
+  f.step();
+  EQ(f.status, "Waiting for the time");
+  site.timeKnown = true;
+  f.step();
+  EQ(f.status, "No meeting on RC-Results today");
+  EQ(site.count("venueId"), 4);  // only the one while the time was missing
+
+  // Back after a WiFi drop, it looks at once.
+  f.data.connected = false;
+  f.step();
+  OK(f.data.connected);
+  EQ(site.count("venueId"), 5);
+  f.step();
+  EQ(site.count("venueId"), 5);
+
   FakeSite noTime;
   noTime.timeKnown = false;
   Follower g(clubProfile(), noTime.outside);
   g.step();
-  EQ(g.status, "Waiting for the time");
-  OK(!g.data.connected);  // the site doesn't answer either
+  g.step();
+  EQ(g.status, "Waiting for the time");  // the time servers can take a few seconds
+  g.step();
+  EQ(g.status, "Can't reach the internet");  // neither they nor the site answer
+  OK(!g.data.connected);
   noTime.pages["venueId=1057"] = fixture("venue.html");
   g.step();
+  EQ(g.status, "Waiting for the time");
   OK(g.data.connected);
   Follower h(Profile(), noTime.outside);
   h.step();
   EQ(h.status, "Choose your club in the settings");
-  EQ(noTime.asked.size(), 2u);
+  EQ(noTime.asked.size(), 4u);
+  // A phone gives the time, with the site still out of reach.
+  noTime.pages.clear();
+  noTime.timeKnown = true;
+  g.step();
+  EQ(g.status, "RC-Results not reachable");
 }
 
 static void followRctc() {

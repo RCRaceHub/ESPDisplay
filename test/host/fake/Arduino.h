@@ -15,6 +15,9 @@ struct String : std::string {
   long toInt() const { return atol(c_str()); }
 };
 
+void configTzTime(const char* zone, const char* server1, const char* server2 = nullptr, const char* server3 = nullptr);
+#define RTC_NOINIT_ATTR
+
 #define OUTPUT 3
 #define LOW 0
 #define HIGH 1
