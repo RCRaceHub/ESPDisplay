@@ -535,6 +535,95 @@ static void scheduler() {
   OK(sch.pick(p, s, 3603000) == View::NowNext);
 }
 
+static void breaks() {
+  constexpr uint32_t kMin = 60000;
+  Profile p;
+  Snapshot quiet;
+  quiet.event = "Club round 3";
+  quiet.phase = Phase::Waiting;
+  // Whether the logo is up after `minutes` of this.
+  auto after = [&](const Snapshot& s, uint32_t minutes) {
+    Scheduler sch;
+    sch.reset(0);
+    bool on = false;
+    for (uint32_t t = 0; t <= minutes * kMin; t += 1000) on = sch.inBreak(p, s, t);
+    return on;
+  };
+  OK(!after(quiet, 1));
+  OK(after(quiet, 2));
+  Snapshot s = quiet;
+  s.phase = Phase::None;  // RCTC, with no race to come
+  OK(after(s, 2));
+  for (Phase on : {Phase::Grid, Phase::Racing, Phase::Stopped}) {
+    s.phase = on;
+    OK(!after(s, 10));
+  }
+  s = quiet;
+  s.connected = false;
+  OK(!after(s, 10));
+  s = quiet;
+  s.savedAt.tm_mday = 21;
+  OK(!after(s, 10));
+  s = quiet;
+  s.event.clear();  // no meeting today
+  OK(!after(s, 10));
+
+  // A long countdown is a break until 5 minutes before the start.
+  s = quiet;
+  s.clock.known = true;
+  s.clock.ms = 20 * kMin;
+  s.clock.direction = -1;
+  OK(after(s, 14));
+  OK(!after(s, 15));
+  OK(!after(s, 25));  // nothing new was read, but it should have started
+  s.clock.ms = 0;
+  s.clock.direction = 0;  // nothing is timed
+  OK(after(s, 2));
+
+  // Not while the racer is next.
+  auto coming = [&](bool mineFirst, bool maybe) {
+    ComingRace mine, other;
+    mine.mine = !maybe;
+    mine.maybe = maybe;
+    s = quiet;
+    s.coming = std::make_shared<const std::vector<ComingRace>>(mineFirst ? std::vector<ComingRace>{mine, other} : std::vector<ComingRace>{other, mine});
+    return after(s, 10);
+  };
+  OK(!coming(true, false));
+  OK(!coming(true, true));
+  OK(coming(false, false));
+  s.coming = std::make_shared<const std::vector<ComingRace>>();
+  OK(after(s, 2));
+
+  // Every race starts the wait again, and so does a tap. A chosen view stays.
+  Scheduler sch;
+  sch.reset(0);
+  sch.inBreak(p, quiet, 0);
+  OK(sch.inBreak(p, quiet, 2 * kMin));
+  s = quiet;
+  s.phase = Phase::Racing;
+  OK(!sch.inBreak(p, s, 3 * kMin));
+  OK(!sch.inBreak(p, quiet, 4 * kMin));
+  OK(sch.inBreak(p, quiet, 6 * kMin));
+  sch.reset(7 * kMin);
+  OK(!sch.inBreak(p, quiet, 7 * kMin));
+  OK(!sch.inBreak(p, quiet, 8 * kMin));
+  OK(sch.inBreak(p, quiet, 9 * kMin));
+  sch.choose(View::Clock);
+  OK(!sch.inBreak(p, quiet, 20 * kMin));
+  sch.automatic(20 * kMin);
+  OK(!sch.inBreak(p, quiet, 20 * kMin));
+  OK(sch.inBreak(p, quiet, 22 * kMin));
+  p.logoInBreaks = false;
+  OK(!sch.inBreak(p, quiet, 30 * kMin));
+
+  // On for settings saved before there was a choice.
+  Config c;
+  OK(configFromJson("{\"profiles\":[{}]}", Config(), c) && c.profile().logoInBreaks);
+  c.profiles[0].logoInBreaks = false;
+  OK(configFromJson(configToJson(c, false), Config(), c) && !c.profile().logoInBreaks);
+}
+
 static void weatherLog() {
   WeatherLog log;
   OK(!log.latest(0));
@@ -2203,6 +2292,7 @@ int main() {
   firmwareFile();
   exampleSettings();
   scheduler();
+  breaks();
   weatherLog();
   screensPerSource();
   followRcResults();

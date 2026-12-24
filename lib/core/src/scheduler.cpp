@@ -4,6 +4,18 @@ static bool raceOn(const Snapshot& s) {
   return s.phase == Phase::Racing || s.phase == Phase::Grid || s.phase == Phase::Stopped;
 }
 
+// The usual few minutes between two races aren't a break: racers want the last result and the countdown then.
+static constexpr uint32_t kBreakMs = 2 * 60000;
+static constexpr long kStartsSoonMs = 5 * 60000;
+
+static bool nothingOn(const Snapshot& s, uint32_t now) {
+  // With no connection there is no telling, and what was read last is worth more than a logo.
+  if (!s.connected || s.isSaved() || s.event.empty() || raceOn(s)) return false;
+  if (s.clock.known && s.clock.direction < 0 && s.clock.at(now) <= kStartsSoonMs) return false;
+  // The racer whose race is next has to see that.
+  return !s.coming || s.coming->empty() || !(s.coming->front().mine || s.coming->front().maybe);
+}
+
 static bool hasData(View v, const Snapshot& s) {
   switch (v) {
     case View::Clock: return true;
@@ -19,9 +31,14 @@ static bool hasData(View v, const Snapshot& s) {
   return false;
 }
 
-void Scheduler::reset(uint32_t now) {
+void Scheduler::rewind(uint32_t now) {
   index_ = 0;
   since_ = now;
+}
+
+void Scheduler::reset(uint32_t now) {
+  rewind(now);
+  quiet_ = false;
 }
 
 void Scheduler::choose(View v) {
@@ -40,6 +57,13 @@ Views Scheduler::needed(const Profile& p) const {
   else
     for (View v : p.shownViews()) n.set((size_t)v);
   return n;
+}
+
+bool Scheduler::inBreak(const Profile& p, const Snapshot& s, uint32_t now) {
+  const bool was = quiet_;
+  quiet_ = nothingOn(s, now);
+  if (quiet_ && !was) quietSince_ = now;
+  return quiet_ && !chosen_ && p.logoInBreaks && now - quietSince_ >= kBreakMs;
 }
 
 View Scheduler::pick(const Profile& p, const Snapshot& s, uint32_t now) {

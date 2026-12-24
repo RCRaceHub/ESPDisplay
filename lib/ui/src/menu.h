@@ -21,6 +21,7 @@ enum class Action {
   UseProfile,  // arg: its index
   ToggleView,  // arg: a View
   ToggleFollowRace,
+  ToggleLogoInBreaks,
   NextDwell,
   NextRows,
   Dimmer,

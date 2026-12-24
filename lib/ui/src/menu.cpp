@@ -66,6 +66,7 @@ Menu screens(const Profile& p) {
   m.items.push_back({"Go to live race", Action::ToggleFollowRace, 0, onOff(p.followRace)});
   m.items.push_back({"Change after", Action::NextDwell, 0, std::to_string(p.dwellSec) + "s"});
   m.items.push_back({"Drivers listed", Action::NextRows, 0, p.rows ? std::to_string(p.rows) : "Fit"});
+  m.items.push_back({"Logo in breaks", Action::ToggleLogoInBreaks, 0, onOff(p.logoInBreaks)});
   m.items.push_back(link("Back", Page::Settings));
   return m;
 }
@@ -149,6 +150,7 @@ bool applyChange(Config& c, const MenuItem& item) {
       return true;
     }
     case Action::ToggleFollowRace: p.followRace = !p.followRace; return true;
+    case Action::ToggleLogoInBreaks: p.logoInBreaks = !p.logoInBreaks; return true;
     case Action::NextDwell: p.dwellSec = next(kDwell, p.dwellSec); return true;
     case Action::NextRows: p.rows = next(kRows, p.rows); return true;
     case Action::Dimmer: {

@@ -77,12 +77,13 @@ A profile holds everything about following one club or system. **Add a copy** ma
 
 #### Screens
 
-The first three are for [**Automatic**](using.md#automatic).
+The first four are for [**Automatic**](using.md#automatic).
 
 | Setting | |
 |---|---|
 | Screens | Which to step through, and in what order. Only [the ones the profile's system can show](screens.md#what-each-system-can-show) are listed |
 | Go to the live race while one is on | Untick to keep stepping through your screens |
+| Show the logo in breaks | Shows the logo from the memory card [when no race is on or about to start](using.md#the-logo-in-breaks) |
 | Seconds on each screen | 3 to 600 |
 | Drivers listed | 0 shows as many as fit. **Qualifying** turns a page after this many, and **Next drivers** always lists everyone |
 

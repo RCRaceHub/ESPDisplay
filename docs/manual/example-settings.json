@@ -28,6 +28,7 @@
       "eventId": 0,
       "views": ["my-races", "live"],
       "followRace": false,
+      "logoInBreaks": true,
       "dwellSec": 10,
       "rows": 0
     },
@@ -41,6 +42,7 @@
       "eventId": 0,
       "views": ["now-next", "live", "last-result"],
       "followRace": true,
+      "logoInBreaks": true,
       "dwellSec": 15,
       "rows": 5
     }

@@ -134,6 +134,7 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
     }
     if (p.views.empty()) p.views = {View::Clock};
     p.followRace = o["followRace"] | true;
+    p.logoInBreaks = o["logoInBreaks"] | true;
     p.dwellSec = clamp(o["dwellSec"] | 10, 3, 600);
     p.rows = clamp(o["rows"] | 0, 0, 30);
     c.profiles.push_back(p);
@@ -224,6 +225,7 @@ std::string configToJson(const Config& c, bool withPasswords) {
     JsonArray views = o["views"].to<JsonArray>();
     for (View v : p.views) views.add(viewId(v));
     o["followRace"] = p.followRace;
+    o["logoInBreaks"] = p.logoInBreaks;
     o["dwellSec"] = p.dwellSec;
     o["rows"] = p.rows;
   }
