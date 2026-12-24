@@ -4,7 +4,7 @@ GitHub runs these on every pull request and every change to `main`.
 
 | Check | What it covers | Run it yourself |
 |---|---|---|
-| **Code** | Reading RC-Results pages and RCTC data, settings, choosing the screen, the weather sensor, the microSD card and updating from it (pretend ones), what happens when a connection fails, and the mock race day | `python dev.py test` |
+| **Code** | Reading RC-Results pages and RCTC data, settings, choosing the screen, the weather sensor, the microSD card, changing its pictures and updating from it (pretend ones), what happens when a connection fails, and the mock race day | `python dev.py test` |
 | **Screens** | The pictures in the manual match the code | `python dev.py images` |
 | **Menu** | Tapping through the menu on a screen in memory | `python dev.py test` |
 | **Mock race day** | The device's code can follow a whole race from both sources | `python dev.py follow` |

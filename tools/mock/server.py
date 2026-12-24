@@ -14,6 +14,7 @@ import rctc
 from race_day import RaceDay
 
 ROOT = Path(__file__).resolve().parents[2]
+PICTURES = ("logo.jpg", "logo2.jpg", "logo3.jpg", "logo4.jpg", "picture.jpg")
 CONTROLS = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Mock race day</title><style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:34rem;margin:2rem auto;padding:0 1rem}
 button{font:inherit;padding:.6rem 1rem;margin:.2rem}#now{font-size:1.3rem}</style>
@@ -40,6 +41,7 @@ def lan_address():
 class Handler(BaseHTTPRequestHandler):
     day = None
     settings = None  # the simulator's settings file, when there is a simulator
+    card = None  # the folder that stands in for its memory card
 
     def log_message(self, *args):
         pass
@@ -77,10 +79,49 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send("2 races added to the log", "text/plain")
             if self.settings and url.path == "/api/drivers":
                 return self.send(rc_results.drivers(query.get("name", "")))
+            if self.card and url.path == "/api/pictures":
+                found = [self.card / n for n in PICTURES if (self.card / n).exists()]
+                return self.send({"problem": "" if self.card.exists() else "No memory card",
+                                  "pictures": [{"name": f.name, "size": f.stat().st_size} for f in found]})
+            picture = self.picture()
+            if picture:
+                return self.send(picture.read_bytes() if picture.exists() else None, "image/jpeg")
             if day.offline():
                 self.close_connection = True
                 return self.connection.shutdown(socket.SHUT_RDWR)
             self.send(self.race_data(url.path, query))
+
+    def picture(self):
+        """The file on the pretend card that the address names."""
+        name = self.path.removeprefix("/api/pictures/")
+        return self.card / name if self.card and self.path != name and name in PICTURES else None
+
+    def pin_problem(self):
+        pin = json.loads(self.settings.read_text("utf-8")).get("display", {}).get("pin", "")
+        if not pin or self.headers.get("X-Pin") == pin:
+            return ""
+        return "That PIN is wrong" if self.headers.get("X-Pin") else "Type the PIN, then try again"
+
+    def put_picture(self, file, body):
+        if self.headers.get("Content-Type") != "image/jpeg":
+            return self.send("Send a JPG", "text/plain", 415)
+        if problem := self.pin_problem():
+            return self.send(problem, "text/plain", 401)
+        if len(body) > 300 * 1024 or body[:2] != b"\xff\xd8":
+            return self.send("It isn't a JPG picture", "text/plain", 500)
+        part = file.with_suffix(".new")
+        part.write_bytes(body)
+        part.replace(file)  # which the simulator sees
+        self.send("", "text/plain")
+
+    def do_DELETE(self):
+        file = self.picture()
+        if not file:
+            return self.send(None)
+        if problem := self.pin_problem():
+            return self.send(problem, "text/plain", 401)
+        file.unlink(missing_ok=True)
+        self.send("", "text/plain")
 
     def shown_settings(self):
         config = json.loads(self.settings.read_text("utf-8"))
@@ -126,14 +167,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send({"ok": True} if ok else None)
 
     def do_PUT(self):
+        if picture := self.picture():
+            return self.put_picture(picture, self.rfile.read(int(self.headers.get("Content-Length", 0))))
         if not self.settings or self.path != "/api/config":
             return self.send(None)
         if not self.headers.get("Content-Type", "").startswith("application/json"):
             return self.send("Send JSON", code=415)
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         pin = json.loads(self.settings.read_text("utf-8")).get("display", {}).get("pin", "")
-        if pin and self.headers.get("X-Pin") != pin:
-            return self.send("That PIN is wrong" if self.headers.get("X-Pin") else "Type the PIN, then press Save", code=401)
+        if problem := self.pin_problem():
+            return self.send(problem, code=401)
         try:
             config = json.loads(body)
         except ValueError:
@@ -145,9 +188,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send(self.shown_settings())
 
 
-def serve(port, day, settings=None, host="0.0.0.0"):
+def serve(port, day, settings=None, host="0.0.0.0", card=None):
     Handler.day = day
     Handler.settings = settings
+    Handler.card = card
     return ThreadingHTTPServer((host, port), Handler)
 
 

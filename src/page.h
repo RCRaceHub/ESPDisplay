@@ -16,6 +16,8 @@ small{display:block;opacity:.7}
 .row{display:flex;gap:.5rem;align-items:center;margin:.4rem 0}.row span{flex:1}
 #bar{position:sticky;bottom:0;padding:.8rem 0;background:Canvas}
 #clubs{max-height:40vh;overflow:auto}
+#pics img{width:96px;height:72px;object-fit:contain;background:#000}#pics .row{flex-wrap:wrap}#pics .row span{min-width:10rem}
+#preview{display:block;width:320px;max-width:100%;border:1px solid;box-sizing:border-box}
 #clubs button{display:block;width:100%;margin:.2rem 0;text-align:left}
 [hidden]{display:none}
 </style></head><body>
@@ -56,6 +58,15 @@ small{display:block;opacity:.7}
 <label><input data-g="analogueClock" type="checkbox">Analogue clock<small>The Clock screen shows a dial</small></label>
 <label><input data-g="twelveHour" type="checkbox">12-hour time<small>Such as 8:41 pm, on every screen</small></label>
 <label>Time zone<select data-g="timeZone"></select></label>
+<h2>Pictures</h2>
+<small>On the microSD card in the display. These are changed at once, without Save. Any photo or logo will do: it is made to fit first</small>
+<div id="pics"></div><button id="again" hidden>Look again</button><input id="photo" type="file" accept="image/*" hidden>
+<div id="editor"><div id="edit" hidden>
+<canvas id="preview" width="320" height="240" role="img" aria-label="How it will look on the display"></canvas>
+<label>Size<select id="fit"><option value="above">Whole, above any messages</option><option value="all">Whole, as large as it goes</option><option value="fill">Fill the screen, cutting the edges</option></select></label>
+<label>Background<select id="back"><option value="#000">Black</option><option value="#fff">White</option></select></label>
+<button id="send">Send to the display</button><button id="drop">Cancel</button></div>
+<small id="picmsg" role="status"></small></div>
 <h2>This page</h2>
 <label>The display's name<input data-g="hostName" maxlength="24" autocapitalize="off" autocomplete="off"><small>This page is at http://<span id="host"></span>.local. Give each display its own name if there are several on the same WiFi</small></label>
 <label>PIN for changing settings<input id="pin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="4 to 8 digits"><small id="pinnote"></small></label>
@@ -225,20 +236,92 @@ $('#file').onchange=async e=>{try{const file=JSON.parse(await e.target.files[0].
 async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}
 let pin='';  // the one to change settings with
 function use(text){seen=text;c=complete(JSON.parse(text));draw()}
+// Asks for the PIN when the display wants it.
+async function change(url,method,type,body){
+  if($('#given').value)pin=$('#given').value;
+  const r=await fetch(url,{method,headers:{...(type&&{'Content-Type':type}),...(pin&&{'X-Pin':pin})},body});
+  if(r.status==401){pin=$('#given').value='';$('#ask').hidden=false;$('#given').focus()}
+  if(!r.ok)throw Error(await r.text());
+  $('#given').value='';$('#ask').hidden=true;return r.text()}
 $('#save').onclick=async()=>{const old=JSON.parse(seen??'{}').display?.hostName;$('#msg').textContent='Saving';try{
   const next=c.display.pin;if(next&&!/^\d{4,8}$/.test(next))throw Error('the PIN needs 4 to 8 digits');
-  if($('#given').value)pin=$('#given').value;
   const now=await current();
   if(now!=seen){seen=now;throw Error('the settings were changed on the display. Reload the page to see them, or press Save again to replace them.')}
-  const r=await fetch('/api/config',{method:'PUT',headers:{'Content-Type':'application/json',...(pin&&{'X-Pin':pin})},body:JSON.stringify(c)});
-  if(r.status==401){pin=$('#given').value='';$('#ask').hidden=false;$('#given').focus()}
-  if(!r.ok)throw new Error(await r.text());use(await r.text());
+  use(await change('/api/config','PUT','application/json',JSON.stringify(c)));
   if(next!==undefined)pin=next;
-  $('#given').value='';$('#ask').hidden=true;const name=c.display.hostName;
+  const name=c.display.hostName;
   $('#msg').textContent=name==old?'Saved':'Saved. This page is now at http://'+name+'.local'}
   catch(e){$('#msg').textContent='Not saved: '+e.message}};
+// The names the display looks for on the card, as in src/pictures.cpp.
+const PICTURES={'logo.jpg':['Logo','At start-up and in breaks'],'logo2.jpg':['Second logo','In breaks, in turn'],'logo3.jpg':['Third logo','In breaks, in turn'],
+  'logo4.jpg':['Fourth logo','In breaks, in turn'],'picture.jpg':['Picture','On the Picture screen, such as a track map. Without one it shows the logo']};
+let photo,slot,sent={};  // sent: the pictures that this page has seen, by name
+const picSay=t=>$('#picmsg').textContent=t;
+async function listPictures(){
+  $('#again').hidden=true;
+  let a;try{const r=await fetch('/api/pictures');if(!r.ok)throw 0;a=await r.json()}catch{a={problem:'The display did not answer',pictures:[]}}
+  const box=$('#pics'),editor=$('#editor'),there=n=>a.pictures.find(q=>q.name==n);
+  $('#again').hidden=!a.problem;$('#pics').after(editor);box.replaceChildren();
+  if(a.problem){$('#edit').hidden=true;return box.append(el('p',a.problem))}
+  // One empty place for a logo is enough.
+  const names=Object.keys(PICTURES),free=names.find(n=>n!='picture.jpg'&&!there(n));
+  for(const n of names.filter(n=>there(n)||n==free||n=='picture.jpg')){
+    const [title,about]=PICTURES[n],has=there(n);
+    const r=row(box,title,el('button',has?'Replace':'Choose',()=>{slot=n;$('#photo').value='';$('#photo').click()}),...(has?[el('button','Delete',()=>remove(n))]:[]));
+    r.dataset.name=n;r.firstChild.append(el('small',about),el('small',has?n+', '+Math.ceil(has.size/1024)+' KB':'None yet'));
+    if(n==slot)r.after(editor);
+  }
+  // One at a time: the display answers one after the other. A large one was copied to the card by hand.
+  for(const q of a.pictures){
+    const r=[...box.children].find(r=>r.dataset.name==q.name);
+    if(!r||q.size>1e6)continue;
+    try{const got=await fetch('/api/pictures/'+q.name);if(!got.ok)continue;
+      const i=new Image();i.alt='';URL.revokeObjectURL(sent[q.name]);i.src=sent[q.name]=URL.createObjectURL(await got.blob());r.prepend(i)}catch{}
+  }
+}
+async function remove(n){
+  if(!confirm('Delete '+PICTURES[n][0].toLowerCase()+' from the card?'))return;
+  slot=n;$('#edit').hidden=true;picSay('Deleting');
+  try{await change('/api/pictures/'+n,'DELETE');await listPictures();picSay('Deleted')}catch(e){picSay('Not deleted: '+e.message)}
+}
+// Black or white, whichever suits what is see-through or what the picture has in its corners.
+function background(){
+  const g=Object.assign(document.createElement('canvas'),{width:64,height:48}).getContext('2d');g.drawImage(photo,0,0,64,48);
+  const d=g.getImageData(0,0,64,48).data,light=i=>(d[i]*3+d[i+1]*6+d[i+2])/10;
+  let clear=0,solid=0,sum=0;for(let i=0;i<d.length;i+=4)if(d[i+3]<128)clear++;else{solid++;sum+=light(i)}
+  if(clear>30)return solid&&sum/solid<110?'#fff':'#000';
+  return [0,63,47*64,48*64-1].every(i=>light(i*4)>235)?'#fff':'#000';
+}
+function preview(){
+  const g=$('#preview').getContext('2d'),fit=$('#fit').value,W=320,H=fit=='above'?218:240;
+  let from=photo,w=photo.naturalWidth||W,h=photo.naturalHeight||H;
+  const zoom=(fit=='fill'?Math.max:Math.min)(W/w,H/h),tw=Math.round(w*zoom),th=Math.round(h*zoom);
+  // By halves, as some browsers skip pixels when they shrink a photo a lot in one go.
+  while(w>2*tw&&h>2*th){const half=document.createElement('canvas');half.width=w=Math.ceil(w/2);half.height=h=Math.ceil(h/2);
+    half.getContext('2d').drawImage(from,0,0,w,h);from=half}
+  g.fillStyle=$('#back').value;g.fillRect(0,0,W,240);g.imageSmoothingQuality='high';
+  g.drawImage(from,Math.round((W-tw)/2),Math.round((H-th)/2),tw,th);
+}
+$('#photo').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  $('#edit').hidden=true;$('#pics [data-name="'+slot+'"]').after($('#editor'));picSay('Opening it');
+  const i=new Image(),url=URL.createObjectURL(file);
+  try{await new Promise((ok,no)=>{i.onload=ok;i.onerror=no;i.src=url});photo=i;
+    // One that is already the size of the screen was made for it.
+    $('#fit').value=slot=='picture.jpg'||i.naturalWidth==320&&i.naturalHeight==240?'all':'above';$('#back').value=background();preview();$('#edit').hidden=false;picSay('')}
+  catch{picSay("This browser can't open that file. Try a JPG or PNG")}
+  URL.revokeObjectURL(url)};
+$('#fit').onchange=$('#back').onchange=preview;
+$('#drop').onclick=()=>{$('#edit').hidden=true;picSay('')};
+$('#again').onclick=listPictures;
+$('#send').onclick=async()=>{
+  $('#send').disabled=true;picSay('Sending');
+  try{const jpg=await new Promise(f=>$('#preview').toBlob(f,'image/jpeg',.92));
+    await change('/api/pictures/'+slot,'PUT','image/jpeg',jpg);$('#edit').hidden=true;await listPictures();picSay('Sent. It is on the card now')}
+  catch(e){picSay('Not sent: '+e.message)}
+  $('#send').disabled=false};
 const showLog=()=>fetch('/api/race-log').then(async r=>{if(r.ok)$('#log').textContent=await r.text()}).catch(()=>{});
 showLog();setInterval(showLog,30000);
-current().then(use).catch(()=>$('#msg').textContent='The display did not answer');
+current().then(use).then(listPictures).catch(()=>$('#msg').textContent='The display did not answer');
 </script></body></html>
 )html";

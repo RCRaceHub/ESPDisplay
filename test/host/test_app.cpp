@@ -938,6 +938,40 @@ static void logoInBreaks() {
   OK(seen.size() == 2 && d.reads >= reads + 3 && d.reads <= reads + 4);
 }
 
+// The settings page has changed the pictures on the card.
+static void newPictures() {
+  const char *kLogo = "tools/mock/card/logo.jpg", *kMap = "tools/mock/card/picture.jpg";
+  Device d;
+  d.tap(160, 120);
+  d.tap(kLeft, kView5);
+  const std::string none = d.screen();
+  const int reads = d.reads;
+  d.card.files["/picture.jpg"] = kMap;
+  d.app.picturesChanged();
+  const std::string map = d.screen();
+  OK(map != none && d.reads == reads + 1);  // at once, not at the next look
+  d.card.files["/picture.jpg"] = kLogo;
+  OK(d.screen() == map);
+  d.app.picturesChanged();
+  const std::string logo = d.screen();
+  OK(logo != map && logo != none);
+  d.card.files.clear();
+  d.app.picturesChanged();
+  OK(d.screen() == none);
+
+  // The first logo comes up in the break that is on.
+  Device b;
+  b.app.setConfig(b.config, b.now);
+  b.data.event = "Club round 3";
+  b.data.phase = Phase::Waiting;
+  b.screen();
+  b.now += 5 * 60000 + 1000;
+  OK(b.screen() != logo);
+  b.card.files["/logo.jpg"] = kLogo;
+  b.app.picturesChanged();
+  OK(b.screen() == logo);
+}
+
 // Several logos take turns in a break.
 static void severalLogos() {
   const char *kA = "tools/mock/card/logo.jpg", *kB = "tools/mock/card/picture.jpg", *kC = FIXTURES "/wide.jpg";
@@ -1061,6 +1095,7 @@ int main() {
   picture();
   logoInBreaks();
   severalLogos();
+  newPictures();
   views();
   settings();
   screenSettings();

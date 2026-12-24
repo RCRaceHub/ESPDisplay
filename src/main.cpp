@@ -165,7 +165,7 @@ void setup() {
   app.setConfig(config, millis());
   configTzTime(timeZone(config.display.timeZone).rules, "pool.ntp.org", "time.google.com");
   announce();
-  web::begin(config, useConfig);
+  web::begin(config, useConfig, [] { app.picturesChanged(); });
   feed::begin(config);
   // Long enough to see the logo, however fast the WiFi is.
   while (logoSince && millis() - logoSince < 3000) web::handle(), delay(5);

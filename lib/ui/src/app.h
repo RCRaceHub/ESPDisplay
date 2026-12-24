@@ -41,6 +41,7 @@ class App {
     welcomeUntil_ = now + 6000;
   }
   void setConfig(const Config& c, uint32_t now);
+  void picturesChanged();  // on the memory card; reads them again
   // Call often. True when something changed and the screen should be drawn at once.
   bool touch(bool pressed, int x, int y, uint32_t now);
   Views needed() const;  // to read data for

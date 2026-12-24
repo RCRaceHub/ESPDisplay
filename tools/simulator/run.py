@@ -2,6 +2,7 @@
 """Runs the mock race day and the simulator window together. Use `python dev.py simulate`."""
 
 import json
+import shutil
 import subprocess
 import sys
 import threading
@@ -14,6 +15,7 @@ from race_day import RaceDay  # noqa: E402
 
 PORT = 8765
 SETTINGS = ROOT / "build/simulator.json"
+CARD = ROOT / "build/simulator-card"  # its pictures can be changed on the settings page
 
 
 def default_settings(port):
@@ -34,8 +36,10 @@ def main():
         settings = SETTINGS
         if not settings.exists():
             settings.write_text(json.dumps(default_settings(PORT)))
+    if not CARD.exists():
+        shutil.copytree(ROOT / "tools/mock/card", CARD)
     try:
-        web = server.serve(PORT, RaceDay(15, 2, 2) if check else RaceDay(), settings, "127.0.0.1")
+        web = server.serve(PORT, RaceDay(15, 2, 2) if check else RaceDay(), settings, "127.0.0.1", CARD)
     except OSError:
         sys.exit(f"Port {PORT} is in use. Is the mock race day already running?")
     threading.Thread(target=web.serve_forever, daemon=True).start()

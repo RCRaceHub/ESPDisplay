@@ -1,41 +1,44 @@
 #include "web.h"
 
 #include <WebServer.h>
+#include <uri/UriBraces.h>
 
 #include "card.h"
 #include "feed.h"
 #include "page.h"
+#include "pictures.h"
 
 namespace {
 WebServer server(80);
 const Config* config;
 std::function<bool(const Config&)> save;
+std::function<void()> picturesChanged;
 
 void sendConfig() {
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "application/json", configToJson(*config, false).c_str());
 }
 
-// Whether the request has the PIN, if there is one. Answers it when not.
-bool allowed() {
+// What to answer a request without the right PIN, if there is one. Null when it has it.
+const char* pinProblem() {
   static uint32_t wrongAt = 0;
   static bool wrong = false;
   const std::string& pin = config->display.pin;
-  if (pin.empty()) return true;
+  if (pin.empty()) return nullptr;
   String given = server.header("X-Pin");
-  if (given.isEmpty()) {
-    server.send(401, "text/plain", "Type the PIN, then press Save");
-    return false;
-  }
+  if (given.isEmpty()) return "Type the PIN, then try again";
   // One try every 2 seconds, so that going through all of them takes hours.
-  if (wrong && millis() - wrongAt < 2000) {
-    server.send(401, "text/plain", "Wait a moment, then try the PIN again");
-    return false;
-  }
+  if (wrong && millis() - wrongAt < 2000) return "Wait a moment, then try the PIN again";
   wrong = pin != given.c_str();
   wrongAt = millis();
-  if (wrong) server.send(401, "text/plain", "That PIN is wrong");
-  return !wrong;
+  return wrong ? "That PIN is wrong" : nullptr;
+}
+
+// Answers a request without the right PIN.
+bool allowed() {
+  const char* problem = pinProblem();
+  if (problem) server.send(401, "text/plain", problem);
+  return !problem;
 }
 
 void putConfig() {
@@ -74,13 +77,86 @@ void raceLog() {
   server.sendHeader("Cache-Control", "no-store");
   server.send(200, "text/plain", card::present() ? feed::raceLog().c_str() : "Put a memory card in the display to log your races");
 }
+void listPictures() {
+  server.sendHeader("Cache-Control", "no-store");
+  server.send(200, "application/json", pictures::list().c_str());
+}
+
+// The picture in the address, or empty after answering that there is no such one.
+std::string pictureName() {
+  std::string name = server.pathArg(0).c_str();
+  if (pictures::known(name)) return name;
+  server.send(404, "text/plain", "No such picture");
+  return "";
+}
+
+void sendPicture() {
+  const std::string name = pictureName();
+  if (name.empty()) return;
+  server.sendHeader("Cache-Control", "no-store");
+  const std::string problem = pictures::read(name, [](File& f) { server.streamFile(f, "image/jpeg"); });
+  if (!problem.empty()) server.send(503, "text/plain", problem.c_str());
+}
+
+// Why the picture that is arriving isn't wanted. It has to arrive all the same before the answer can go out.
+struct Refusal {
+  int code;
+  const char* text;
+};
+constexpr Refusal kNotRaw = {415, "Send a JPG"};  // also for a form, which receivePicture() doesn't get
+Refusal refusal = kNotRaw;
+
+// Called for each piece. The server has not read the address's arguments yet, only its path and the headers.
+void receivePicture() {
+  const HTTPRaw& raw = server.raw();
+  if (raw.status == RAW_START) {
+    const int size = server.clientContentLength();
+    refusal = {0, nullptr};
+    if (!pictures::known(server.pathArg(0).c_str())) refusal = {404, "No such picture"};
+    else if (!server.header("Content-Type").startsWith("image/jpeg")) refusal = kNotRaw;
+    else if (const char* problem = pinProblem()) refusal = {401, problem};
+    else if (size <= 0) refusal = {400, "The picture didn't arrive"};
+    if (size > (int)pictures::kLargest) {
+      refusal = {413, "That picture is too large"};
+      server.client().stop();  // it would take too long to arrive
+    }
+    if (!refusal.text) pictures::start(server.pathArg(0).c_str(), size);
+  } else if (refusal.text) {
+    return;
+  } else if (raw.status == RAW_WRITE) {
+    pictures::add(raw.buf, raw.currentSize);
+  } else if (raw.status == RAW_ABORTED) {  // nobody is left to answer
+    pictures::cancel();
+  }
+}
+
+void putPicture() {
+  const Refusal r = refusal;
+  refusal = kNotRaw;
+  if (r.text) {
+    server.send(r.code, "text/plain", r.text);
+    return;
+  }
+  const std::string problem = pictures::finish();
+  if (problem.empty()) picturesChanged();
+  server.send(problem.empty() ? 200 : 500, "text/plain", problem.c_str());
+}
+
+void deletePicture() {
+  const std::string name = pictureName();
+  if (name.empty() || !allowed()) return;
+  const std::string problem = pictures::remove(name);
+  picturesChanged();  // even then, as part of it may be gone
+  server.send(problem.empty() ? 200 : 500, "text/plain", problem.c_str());
+}
 }  // namespace
 
 namespace web {
 
-void begin(const Config& current, std::function<bool(const Config&)> onSave) {
+void begin(const Config& current, std::function<bool(const Config&)> onSave, std::function<void()> onPictures) {
   config = &current;
   save = onSave;
+  picturesChanged = onPictures;
   static const char* headers[] = {"Content-Type", "X-Pin"};
   server.collectHeaders(headers, 2);
   server.on("/", HTTP_GET, [] { server.send_P(200, "text/html; charset=utf-8", kPage); });
@@ -89,6 +165,11 @@ void begin(const Config& current, std::function<bool(const Config&)> onSave) {
   server.on("/api/clubs", HTTP_GET, findClubs);
   server.on("/api/race-log", HTTP_GET, raceLog);
   server.on("/api/drivers", HTTP_GET, findDrivers);
+  server.on("/api/pictures", HTTP_GET, listPictures);
+  const UriBraces picture("/api/pictures/{}");
+  server.on(picture, HTTP_GET, sendPicture);
+  server.on(picture, HTTP_PUT, putPicture, receivePicture);
+  server.on(picture, HTTP_DELETE, deletePicture);
   server.onNotFound([] { server.send(404, "text/plain", "Not found"); });
   server.begin();
 }
