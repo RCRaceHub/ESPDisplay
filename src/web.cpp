@@ -105,28 +105,36 @@ struct Refusal {
 };
 constexpr Refusal kNotRaw = {415, "Send a JPG"};  // also for a form, which receivePicture() doesn't get
 Refusal refusal = kNotRaw;
+constexpr uint32_t kLongestMs = 20000;  // the screen and touch wait for it
+uint32_t arrivingSince = 0;
 
 // Called for each piece. The server has not read the address's arguments yet, only its path and the headers.
 void receivePicture() {
   const HTTPRaw& raw = server.raw();
   if (raw.status == RAW_START) {
     const int size = server.clientContentLength();
+    arrivingSince = millis();
     refusal = {0, nullptr};
     if (!pictures::known(server.pathArg(0).c_str())) refusal = {404, "No such picture"};
     else if (!server.header("Content-Type").startsWith("image/jpeg")) refusal = kNotRaw;
     else if (const char* problem = pinProblem()) refusal = {401, problem};
     else if (size <= 0) refusal = {400, "The picture didn't arrive"};
-    if (size > (int)pictures::kLargest) {
+    if (size < 0 || size > (int)pictures::kLargest) {
       refusal = {413, "That picture is too large"};
       server.client().stop();  // it would take too long to arrive
     }
     if (!refusal.text) pictures::start(server.pathArg(0).c_str(), size);
+  } else if (raw.status == RAW_ABORTED) {  // nobody is left to answer
+    pictures::cancel();
+    refusal = kNotRaw;
+  } else if (raw.status == RAW_WRITE && millis() - arrivingSince > kLongestMs) {
+    pictures::cancel();
+    refusal = {408, "The WiFi is too slow"};
+    server.client().stop();
   } else if (refusal.text) {
     return;
   } else if (raw.status == RAW_WRITE) {
     pictures::add(raw.buf, raw.currentSize);
-  } else if (raw.status == RAW_ABORTED) {  // nobody is left to answer
-    pictures::cancel();
   }
 }
 

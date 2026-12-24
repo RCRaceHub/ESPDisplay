@@ -549,6 +549,57 @@ class SettingsPageTest(unittest.TestCase):
         self.page.click("#again")
         expect(self.page.locator("#pics .row")).to_have_count(2)
 
+    def test_one_change_at_a_time(self):
+        held, square = [], self.draw(50, 50, "g.fillRect(0, 0, 50, 50)")
+        logo, picture = (self.page.locator(f"#pics [data-name='{n}'] button") for n in ("logo.jpg", "picture.jpg"))
+        self.page.route("**/api/pictures/*", lambda r: held.append(r) if r.request.method == "PUT" else r.continue_())
+        self.choose("logo.jpg", "a.png", "image/png", square)
+        with self.page.expect_request("**/api/pictures/logo.jpg"):
+            self.page.click("#send")
+        expect(self.page.locator("#picmsg")).to_have_text("Sending")
+        for button in logo, picture, self.page.locator("#send"), self.page.locator("#drop"):
+            expect(button).to_be_disabled()
+        held[0].continue_()
+        expect(self.page.locator("#picmsg")).to_have_text("Sent. It is on the card now")
+        expect(picture).to_be_enabled()
+        # Lists that overlap show each picture once.
+        self.page.evaluate("listPictures(); listPictures()")
+        expect(self.page.locator("#pics img")).to_have_count(1)
+        # A list that comes while a file is being chosen.
+        with self.page.expect_file_chooser() as chooser:
+            self.page.locator("#pics [data-name='logo2.jpg'] button").click()
+        (self.card / "logo.jpg").unlink()
+        self.page.evaluate("listPictures()")
+        expect(self.page.locator("#pics .row")).to_have_count(2)
+        chooser.value.set_files({"name": "a.png", "mimeType": "image/png", "buffer": square})
+        expect(self.page.locator("#edit")).to_be_visible()
+
+    def test_waits_for_a_busy_card(self):
+        logo, asked = (ROOT / "tools/mock/card/logo.jpg").read_bytes(), []
+        (self.card / "logo.jpg").write_bytes(logo)
+        busy = "Busy. Try again in a moment"
+
+        def reply(route):  # busy the first time for each
+            what = route.request.method + route.request.url
+            asked.append(what)
+            if asked.count(what) > 1:
+                route.continue_()
+            elif what.endswith("/pictures"):
+                route.fulfill(json={"problem": busy, "pictures": []})
+            else:
+                route.fulfill(status=503, body=busy)
+        self.page.route(re.compile("/api/pictures"), reply)
+        self.page.reload()
+        expect(self.page.locator("#pics img")).to_have_count(1)
+        self.choose("logo.jpg", "a.png", "image/png", self.draw(50, 50, "g.fillRect(0, 0, 50, 50)"))
+        self.assertNotEqual(self.send("logo.jpg"), logo)
+        # It isn't asked at all before the clubs are there.
+        asked.clear()
+        self.page.route("**/api/clubs", lambda r: (asked.append("clubs"), r.continue_()))
+        self.page.reload()
+        expect(self.page.locator("#pics img")).to_have_count(1)
+        self.assertEqual(asked[0], "clubs")
+
     def test_pictures_need_the_pin(self):
         settings = json.loads(self.file.read_text())
         settings["display"]["pin"] = "2468"

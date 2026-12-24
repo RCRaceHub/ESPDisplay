@@ -88,8 +88,8 @@ std::string finish() {
     return info.problem == PictureProblem::None;
   });
   if (!kept) return problem;
-  u->sd.remove(jpeg(u->name));  // or both would take turns
-  return "";
+  // Or both would take turns.
+  return u->sd.remove(jpeg(u->name)) ? "" : "It is on the card, but the older " + jpeg(u->name).substr(1) + " could not be deleted";
 }
 
 void cancel() { upload.reset(); }

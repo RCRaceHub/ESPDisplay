@@ -8,7 +8,7 @@ The display can show your club's logo while it starts and in breaks between race
 
 1. Put a card in the display: 32GB or less, formatted as **FAT32**.
 2. On the same WiFi, open `http://rc-display.local` or the address at the top of the display's **Settings**.
-3. Under **Pictures**, press **Choose** or **Replace** and pick a photo or logo. It can be any size and any kind your browser can open, such as JPG, PNG or SVG.
+3. Under **Pictures**, press **Choose** or **Replace** and pick a photo or logo. It can be any size and any kind your browser can open, such as JPG or PNG.
 4. Look at the preview, which is what the display will show, and change it if you like:
     - **Size:** a logo starts above the bottom of the screen, where messages go. It can also be as large as it goes, or fill the screen.
     - **Background:** black or white, for a logo that is see-through or doesn't fill the screen. The page picks one that the logo can be read on.
@@ -16,7 +16,7 @@ The display can show your club's logo while it starts and in breaks between race
 
 ![The pictures on the settings page](../images/settings-pictures.png)
 
-There is no need to press **Save**, and changes that you haven't saved stay on the page. The display uses the new picture straight away. It stands still for a second or two while the picture arrives. **Delete** takes one off the card.
+There is no need to press **Save**, and changes that you haven't saved stay on the page. The display uses the new picture straight away. It stands still while the picture arrives, usually for a second or two. **Delete** takes one off the card.
 
 Your browser turns the picture into the kind of file the display needs, so the rest of this page is only for copying files to the card yourself.
 
@@ -46,8 +46,6 @@ Windows may hide the end of a name, so a file that shows as `logo.jpg` can reall
 ## Seeing it
 
 Tap the screen, then **Picture**. To have it come up by itself, [add it to **Automatic**](settings.md#on-the-display), which skips it when there is no picture.
-
-After changing a picture, choose **Picture** in the menu again.
 
 ## If it doesn't show
 

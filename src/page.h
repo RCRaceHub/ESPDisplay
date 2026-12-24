@@ -60,7 +60,7 @@ small{display:block;opacity:.7}
 <label>Time zone<select data-g="timeZone"></select></label>
 <h2>Pictures</h2>
 <small>On the microSD card in the display. These are changed at once, without Save. Any photo or logo will do: it is made to fit first</small>
-<div id="pics"></div><button id="again" hidden>Look again</button><input id="photo" type="file" accept="image/*" hidden>
+<div id="pics"><p>Looking at the card</p></div><button id="again" hidden>Look again</button><input id="photo" type="file" accept="image/*" hidden>
 <div id="editor"><div id="edit" hidden>
 <canvas id="preview" width="320" height="240" role="img" aria-label="How it will look on the display"></canvas>
 <label>Size<select id="fit"><option value="above">Whole, above any messages</option><option value="all">Whole, as large as it goes</option><option value="fill">Fill the screen, cutting the edges</option></select></label>
@@ -152,7 +152,7 @@ async function answer(ask){for(let i=0;;i++){
   const a=await r.json();if(a.done)return a;
   if(i>60)throw Error('RC-Results is taking too long. Try again later');
   await new Promise(f=>setTimeout(f,700))}}
-let clubs=[],loading=false,tried=false,shown='';  // shown: the Club box when nobody is typing in it
+let clubs=[],lookup,loading=false,tried=false,shown='';  // shown: the Club box when nobody is typing in it
 const clubName=id=>clubs.find(o=>o.id==id)?.name;
 const plain=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 // Shows the profile's club, dropping whatever was typed to look for another.
@@ -160,7 +160,7 @@ function closeClubs(){
   const id=p().venueId;$('#clubs').replaceChildren();
   $('#club').placeholder='Type part of its name';$('#club').value=shown=clubName(id)??(id>0?'Club number '+id:'');
   if(clubs.length)$('#clubnote').textContent=id>0&&!clubName(id)?'That number is not in the list on RC-Results':'';
-  if(p().source=='rc-results'&&!tried)loadClubs();
+  if(p().source=='rc-results'&&!tried)lookup=loadClubs();
 }
 async function loadClubs(){
   if(loading)return;
@@ -255,11 +255,19 @@ $('#save').onclick=async()=>{const old=JSON.parse(seen??'{}').display?.hostName;
 // The names the display looks for on the card, as in src/pictures.cpp.
 const PICTURES={'logo.jpg':['Logo','At start-up and in breaks'],'logo2.jpg':['Second logo','In breaks, in turn'],'logo3.jpg':['Third logo','In breaks, in turn'],
   'logo4.jpg':['Fourth logo','In breaks, in turn'],'picture.jpg':['Picture','On the Picture screen, such as a track map. Without one it shows the logo']};
-let photo,slot,sent={};  // sent: the pictures that this page has seen, by name
-const picSay=t=>$('#picmsg').textContent=t;
+// drawn and picks tell the last list and the last chosen file from those before. thumbs: the small pictures, by name.
+let photo,slot,working=false,drawn=0,picks=0,thumbs={};
+const picSay=t=>$('#picmsg').textContent=t,wait=ms=>new Promise(f=>setTimeout(f,ms));
+// One change at a time.
+function work(on){working=on;all('#pics button,#edit button').forEach(b=>b.disabled=on)}
+// The card is busy now and then, as when the display is short of memory for a moment.
+async function patiently(ask){for(let i=0;;i++)try{return await ask()}catch(e){if(i>4||!e.message.startsWith('Busy'))throw e;await wait(1000)}}
 async function listPictures(){
-  $('#again').hidden=true;
-  let a;try{const r=await fetch('/api/pictures');if(!r.ok)throw 0;a=await r.json()}catch{a={problem:'The display did not answer',pictures:[]}}
+  const run=++drawn;$('#again').hidden=true;
+  let a;try{a=await patiently(async()=>{const r=await fetch('/api/pictures');if(!r.ok)throw Error('The display did not answer');
+    const a=await r.json();if(a.problem)throw Error(a.problem);return a})}
+  catch(e){a={problem:e instanceof TypeError?'The display did not answer':e.message,pictures:[]}}
+  if(run!=drawn)return;
   const box=$('#pics'),editor=$('#editor'),there=n=>a.pictures.find(q=>q.name==n);
   $('#again').hidden=!a.problem;$('#pics').after(editor);box.replaceChildren();
   if(a.problem){$('#edit').hidden=true;return box.append(el('p',a.problem))}
@@ -271,18 +279,23 @@ async function listPictures(){
     r.dataset.name=n;r.firstChild.append(el('small',about),el('small',has?n+', '+Math.ceil(has.size/1024)+' KB':'None yet'));
     if(n==slot)r.after(editor);
   }
+  work(working);thumbnails(a.pictures,run);
+}
+async function thumbnails(pictures,run){
   // One at a time: the display answers one after the other. A large one was copied to the card by hand.
-  for(const q of a.pictures){
-    const r=[...box.children].find(r=>r.dataset.name==q.name);
-    if(!r||q.size>1e6)continue;
-    try{const got=await fetch('/api/pictures/'+q.name);if(!got.ok)continue;
-      const i=new Image();i.alt='';URL.revokeObjectURL(sent[q.name]);i.src=sent[q.name]=URL.createObjectURL(await got.blob());r.prepend(i)}catch{}
+  for(const q of pictures.filter(q=>q.size<=1e6)){
+    try{const jpg=await patiently(async()=>{const r=await fetch('/api/pictures/'+q.name);if(!r.ok)throw Error(await r.text());return r.blob()});
+      if(run!=drawn)return;
+      const i=new Image();i.alt='';URL.revokeObjectURL(thumbs[q.name]);i.src=thumbs[q.name]=URL.createObjectURL(jpg);
+      $('#pics [data-name="'+q.name+'"]').prepend(i)}catch{}
+    if(run!=drawn)return;
   }
 }
 async function remove(n){
   if(!confirm('Delete '+PICTURES[n][0].toLowerCase()+' from the card?'))return;
-  slot=n;$('#edit').hidden=true;picSay('Deleting');
-  try{await change('/api/pictures/'+n,'DELETE');await listPictures();picSay('Deleted')}catch(e){picSay('Not deleted: '+e.message)}
+  slot=n;$('#edit').hidden=true;picSay('Deleting');work(true);
+  try{await patiently(()=>change('/api/pictures/'+n,'DELETE'));await listPictures();picSay('Deleted')}catch(e){picSay('Not deleted: '+e.message)}
+  work(false);
 }
 // Black or white, whichever suits what is see-through or what the picture has in its corners.
 function background(){
@@ -303,25 +316,26 @@ function preview(){
   g.drawImage(from,Math.round((W-tw)/2),Math.round((H-th)/2),tw,th);
 }
 $('#photo').onchange=async e=>{
-  const file=e.target.files[0];if(!file)return;
-  $('#edit').hidden=true;$('#pics [data-name="'+slot+'"]').after($('#editor'));picSay('Opening it');
+  const file=e.target.files[0],pick=++picks;if(!file)return;
+  $('#edit').hidden=true;$('#pics [data-name="'+slot+'"]')?.after($('#editor'));picSay('Opening it');
   const i=new Image(),url=URL.createObjectURL(file);
-  try{await new Promise((ok,no)=>{i.onload=ok;i.onerror=no;i.src=url});photo=i;
+  try{await new Promise((ok,no)=>{i.onload=ok;i.onerror=no;i.src=url});if(pick!=picks)return;photo=i;
     // One that is already the size of the screen was made for it.
     $('#fit').value=slot=='picture.jpg'||i.naturalWidth==320&&i.naturalHeight==240?'all':'above';$('#back').value=background();preview();$('#edit').hidden=false;picSay('')}
-  catch{picSay("This browser can't open that file. Try a JPG or PNG")}
-  URL.revokeObjectURL(url)};
+  catch{if(pick==picks)picSay("This browser can't open that file. Try a JPG or PNG")}
+  finally{URL.revokeObjectURL(url)}};
 $('#fit').onchange=$('#back').onchange=preview;
 $('#drop').onclick=()=>{$('#edit').hidden=true;picSay('')};
 $('#again').onclick=listPictures;
 $('#send').onclick=async()=>{
-  $('#send').disabled=true;picSay('Sending');
+  const n=slot;work(true);picSay('Sending');
   try{const jpg=await new Promise(f=>$('#preview').toBlob(f,'image/jpeg',.92));
-    await change('/api/pictures/'+slot,'PUT','image/jpeg',jpg);$('#edit').hidden=true;await listPictures();picSay('Sent. It is on the card now')}
+    await patiently(()=>change('/api/pictures/'+n,'PUT','image/jpeg',jpg));$('#edit').hidden=true;await listPictures();picSay('Sent. It is on the card now')}
   catch(e){picSay('Not sent: '+e.message)}
-  $('#send').disabled=false};
+  work(false)};
 const showLog=()=>fetch('/api/race-log').then(async r=>{if(r.ok)$('#log').textContent=await r.text()}).catch(()=>{});
 showLog();setInterval(showLog,30000);
-current().then(use).then(listPictures).catch(()=>$('#msg').textContent='The display did not answer');
+// The card has to wait until the display has read the clubs, as it hasn't the memory for both.
+current().then(use).then(()=>{Promise.race([lookup,wait(15000)]).then(listPictures)}).catch(()=>$('#msg').textContent='The display did not answer');
 </script></body></html>
 )html";

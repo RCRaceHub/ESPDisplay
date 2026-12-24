@@ -45,7 +45,7 @@ static std::string readPicture(const std::vector<const char*>& names,
   card::Mounted sd;
   if (!sd) return card::problem(sd.state);
   for (const char* name : names) {
-    if (!sd.files().exists(name)) continue;  // opening one that isn't there fills the log
+    if (sd.size(name) < 0) continue;  // opening one that isn't there fills the log
     File f = sd.files().open(name);
     if (!f || f.isDirectory()) continue;
     lgfx::DataWrapperT<fs::File> file(&f);

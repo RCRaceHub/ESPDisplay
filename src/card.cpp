@@ -88,10 +88,13 @@ bool put(const std::string& file, const char* mode, const std::string& text) {
   return finishWriting(f) && ok;
 }
 
-// Puts the old file back if replace() was stopped between its two renames.
+// Tidies up after a replacement that was cut short: the old file goes back if the new one isn't in place yet, and goes
+// if it is, or it would come back when the new one is deleted.
 void recover(const std::string& file) {
+  const std::string old = file + ".old";
   struct stat s;
-  if (stat(file.c_str(), &s) != 0 && errno == ENOENT) rename((file + ".old").c_str(), file.c_str());
+  if (stat(file.c_str(), &s) == 0) remove(old.c_str());
+  else if (errno == ENOENT) rename(old.c_str(), file.c_str());
 }
 
 // Moves a finished file into place. A FAT card won't rename over another file.
