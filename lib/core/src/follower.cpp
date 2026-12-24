@@ -77,8 +77,14 @@ void Follower::mark(ComingRace& race, const std::vector<Driver>& drivers) const 
 // One failed request is common on track WiFi, so only a run of them is worth showing.
 void Follower::result(bool ok, const std::string& problem) {
   failures_ = ok ? 0 : failures_ + 1;
-  if (ok) status.clear();
-  else if (failures_ >= 3 || data.event.empty()) status = problem;
+  if (ok) {
+    status.clear();
+    data.connected = true;
+    data.readAt = out_.millis();
+  } else if (failures_ >= 3 || data.event.empty()) {
+    status = problem;
+    data.connected = false;
+  }
 }
 
 uint32_t Follower::stepRctc() {
@@ -395,7 +401,7 @@ uint32_t Follower::stepRcResults() {
     if (!out_.localTime(now)) {
       status = "Waiting for the time";
       // Any answer from the site carries the time.
-      out_.get(site + venuePath(p_.venueId), body, "<tbody");
+      data.connected = out_.get(site + venuePath(p_.venueId), body, "<tbody");
       return 3000;
     }
     if (now.tm_yday != day_) {
@@ -420,8 +426,10 @@ uint32_t Follower::stepRcResults() {
       if (!ok) {
         venueAt_ = 0;
         status = "RC-Results not reachable";
+        data.connected = false;
         return 5000;
       }
+      data.connected = true;
       if (found == 0) {
         status = "No meeting on RC-Results today";
         listsRead = true;  // there are none

@@ -178,6 +178,7 @@ static void screens(int w, int h) {
   const std::string countdown = replaced(replaced(replaced(fixture("live-countdown.html"), "Round 1 (of 1)", "Round 2 (of 4)"),
                                                   "Race 3 (of 6)", "Race 3 (of 3)"), "GT12", "MicroB"),
                     on1 = during("live-racing.html", "Round 2 (of 4) - Qualifying", "Race 1 (of 3)"),
+                    on3 = during("live-racing.html", "Round 2 (of 4) - Qualifying", "Race 3 (of 3)"),
                     onLast = during("live-racing.html", "Round 4 (of 4) - Qualifying", "Race 3 (of 3)");
   auto races = [&](const char* name, const char* who, const std::string& page, bool rctcList = false, const char* transponders = "") {
     racer = who;
@@ -185,6 +186,7 @@ static void screens(int w, int h) {
     racer = "";
   };
   races("my-races", "Gus Example", countdown);
+  races("my-races-soon", "Gus Example", on3);
   races("my-races-next", "Gus Example", on1);
   races("my-races-now", "Alex Example", on1);
   races("my-races-finals", "Hal Example", onLast);

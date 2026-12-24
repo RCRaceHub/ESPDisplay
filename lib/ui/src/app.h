@@ -43,7 +43,7 @@ class App {
   void setConfig(const Config& c, uint32_t now);
   // Call often. True when something changed and the screen should be drawn at once.
   bool touch(bool pressed, int x, int y, uint32_t now);
-  Views needed() const { return scheduler_.needed(config_.profile()); }  // to read data for
+  Views needed() const;  // to read data for
   void draw(const Snapshot& data, const std::string& status, uint32_t now);
 
  private:

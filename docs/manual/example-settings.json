@@ -4,6 +4,7 @@
     "racer": "Alex Example",
     "transponders": "1234567, 7654321",
     "brightness": 80,
+    "led": 50,
     "upsideDown": false,
     "invertColours": false,
     "analogueClock": false,

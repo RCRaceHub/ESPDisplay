@@ -4,6 +4,7 @@
 lib/core          reading RC-Results and RCTC, settings, choosing the screen; no hardware
   follower        what to fetch and when, for one profile
   saved_day       keeps the races to come in storage, for a restart with no connection
+  race_light      the LED's colour, from the races to come
   picture         says what is wrong with a JPG the display can't draw
   club_list       lists the clubs on RC-Results, for the settings page
   driver_search   finds a racer and their transponders, for the settings page
@@ -11,7 +12,7 @@ lib/core          reading RC-Results and RCTC, settings, choosing the screen; no
   firmware_file   tells this project's firmware files from others, for updates
   rcresults, rctc turn pages and JSON into a Snapshot (model.h)
 lib/ui            drawing (views), the menu's choices (menu) and touch (app), scaled to any screen size
-src               the device: panel, WiFi, fetching, storage, settings page, weather sensor, microSD card, updates
+src               the device: panel, WiFi, fetching, storage, settings page, weather sensor, microSD card, LED, updates
 tools/simulator   the same lib/core and lib/ui in a window
 tools/mock        the mock race day
 tools/preview     draws the pictures in the manual
@@ -39,4 +40,4 @@ A new version runs on trial until it calls `update::works()`, 30 seconds after i
 - **Something on the microSD card:** use `src/card.h`, which mounts the card only while it is in use. Everything has to work without one.
 - **A setting:** add it to `config.h`, read and write it in `config.cpp`, then add it to `docs/manual/example-settings.json`, [The settings file](../manual/settings-file.md) and `src/page.h`. If it needs no typing, add it to `lib/ui/src/menu.cpp` too.
 - **A source:** turn its data into a `Snapshot` and add it to `Follower`.
-- **A board:** define `Display` for it in `src/board.h` with the pins for a sensor and a microSD card, and add an environment to `platformio.ini`. The layouts scale to its size.
+- **A board:** define `Display` for it in `src/board.h` with the pins for a sensor, a microSD card and an LED, and add an environment to `platformio.ini`. The layouts scale to its size.

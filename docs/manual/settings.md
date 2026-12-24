@@ -14,7 +14,7 @@ Tap the screen, then **Settings**. Each tap is saved straight away.
 |---|---|
 | **Profile** | Switches between your saved profiles |
 | **Screens** | What [**Automatic**](using.md#automatic) steps through, for the profile in use. Tap a screen to add or remove it; the number is its turn. The other tiles step through their choices |
-| **Display** | Brightness, turning the picture or its colours round, how the clock looks and the time zone |
+| **Display** | Brightness of the screen and of the [race light](using.md#the-race-light), turning the picture or its colours round, how the clock looks and the time zone |
 | **WiFi setup** | Restarts the display, ready to [join another network](getting-started.md#2-connect-it-to-wifi) |
 | **Memory card** | [Saves the settings to a microSD card](#on-a-memory-card), loads them from one, or [installs a new version](updating.md) |
 | **Remove the settings page's PIN** | Only there when [a PIN](#name-and-pin) is set |
@@ -93,6 +93,7 @@ The first three are for [**Automatic**](using.md#automatic).
 | Your name | Your whole name as the race lists show it, so [**My races**](screens.md#my-races) can find you. Capitals and the order of the names don't matter. A club that shows only initials needs those here |
 | Your transponder numbers | With a comma between them. My races then warns you when your name is listed with another number. RC-Results only |
 | Brightness | 5 to 100% |
+| Race light | 0 to 100% for the [LED on the back](using.md#the-race-light). 0 is off |
 | Invert the colours | Tick if the screen looks like a photo negative |
 | Turn the picture upside down | For a stand that holds the board the other way up |
 | Analogue clock | Tick for a dial on the **Clock** screen instead of figures |

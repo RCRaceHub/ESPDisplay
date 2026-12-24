@@ -12,6 +12,7 @@
 #include "driver_search.h"
 #include "firmware_file.h"
 #include "follower.h"
+#include "race_light.h"
 #include "race_log.h"
 #include "picture.h"
 #include "rcresults.h"
@@ -325,6 +326,7 @@ static void config() {
   c.display.invertColours = true;
   c.display.transponders = "1234567, 7654321";
   c.display.brightness = 30;
+  c.display.led = 0;
   c.display.twelveHour = true;
   std::string shown = configToJson(c, false);
   EQ(shown.find("secret"), std::string::npos);
@@ -339,6 +341,10 @@ static void config() {
   OK(configFromJson(configToJson(c, true), Config(), back));
   OK(back.display.twelveHour && !back.display.analogueClock);
   EQ(back.display.brightness, 30);
+  EQ(back.display.led, 0);
+  OK(configFromJson("{\"profiles\":[{}]}", Config(), back) && back.display.led == 50);  // a file from before it
+  OK(configFromJson("{\"display\":{\"led\":101},\"profiles\":[{}]}", Config(), back) && back.display.led == 100);
+  OK(configFromJson(configToJson(c, true), Config(), back));
   OK(back.profile().views == c.profile().views);
   OK(configFromJson(configToJson(c, true), Config(), back));
   EQ(back.networks[0].password, "secret");
@@ -651,6 +657,7 @@ static void followRcResults() {
   EQ(f.step(), 5000u);
   EQ(f.status, "");
   OK(f.data.phase == Phase::Racing);
+  OK(f.data.connected);
   EQ(site.asked[0], "https://www.rc-results.com/Viewer/Main/VenueMeetings?venueId=1057");
   EQ(site.count("MeetingSummary"), 0);  // no results needed while racing
 
@@ -660,8 +667,10 @@ static void followRcResults() {
   f.step();
   f.step();
   EQ(f.status, "");
+  OK(f.data.connected);
   f.step();
   EQ(f.status, "RC-Results not reachable");
+  OK(!f.data.connected);
   OK(!f.data.live.empty());
   site.pages["LiveRace?meetingId=22334"] = "<html>new design</html>";
   f.step();
@@ -669,6 +678,7 @@ static void followRcResults() {
   site.pages["LiveRace?meetingId=22334"] = live;
   f.step();
   EQ(f.status, "");
+  OK(f.data.connected);
 
   // The result is fetched as soon as the race ends, then looked for only now and then.
   site.pages["LiveRace?meetingId=22334"] = fixture("live-finished.html");
@@ -685,6 +695,7 @@ static void followRcResults() {
   site.setDay(14, 11, 347);
   f.step();
   EQ(f.status, "No meeting on RC-Results today");
+  OK(f.data.connected);
   OK(f.data.lastResult.empty());
 }
 
@@ -787,6 +798,7 @@ static void followWithoutAMeeting() {
   Follower f(clubProfile(), site.outside);
   f.step();
   EQ(f.status, "RC-Results not reachable");
+  OK(!f.data.connected);
   site.pages["venueId=1057"] = fixture("venue.html");
   f.step();
   EQ(f.status, "No meeting on RC-Results today");
@@ -802,10 +814,14 @@ static void followWithoutAMeeting() {
   Follower g(clubProfile(), noTime.outside);
   g.step();
   EQ(g.status, "Waiting for the time");
+  OK(!g.data.connected);  // the site doesn't answer either
+  noTime.pages["venueId=1057"] = fixture("venue.html");
+  g.step();
+  OK(g.data.connected);
   Follower h(Profile(), noTime.outside);
   h.step();
   EQ(h.status, "Choose your club in the settings");
-  EQ(noTime.asked.size(), 1u);
+  EQ(noTime.asked.size(), 2u);
 }
 
 static void followRctc() {
@@ -829,6 +845,7 @@ static void followRctc() {
   EQ(f.status, "");
   f.step();
   EQ(f.status, "RCTC not reachable at 10.0.0.2:8080");
+  OK(!f.data.connected);
   EQ(f.data.live.size(), 3u);
 }
 
@@ -881,6 +898,96 @@ static std::string shown(const Snapshot& s) {
     for (auto& r : *s.coming)
       out += (r.onTrack ? "*" : "") + r.title + "/" + r.round + (r.mine ? "!" + r.car : r.maybe ? "+" : "") + (r.driversKnown ? "" : "?") + " ";
   return out;
+}
+
+static void raceLights() {
+  const Light off, amber = {255, 80, 0}, red = {255, 0, 0}, green = {0, 255, 0}, blue = {0, 0, 255};
+  DisplayOptions d;
+  d.racer = "Gus Example";
+  d.led = 100;
+  // A race for each letter: * on now, . somebody else's, ! the racer's, + theirs if they move up, ? maybe not them.
+  auto with = [](const std::string& races) {
+    std::vector<ComingRace> all;
+    bool onTrack = false;
+    for (char c : races) {
+      if (c == '*') {
+        onTrack = true;
+        continue;
+      }
+      ComingRace r;
+      r.onTrack = onTrack;
+      r.mine = c == '!' || c == '?';
+      r.maybe = c == '+';
+      if (c == '?') r.otherTransponder = 7654321;
+      all.push_back(r);
+      onTrack = false;
+    }
+    Snapshot s;
+    s.coming = std::make_shared<const std::vector<ComingRace>>(all);
+    return s;
+  };
+  auto light = [&](const std::string& races, uint32_t now = 0) { return raceLight(with(races), d, now); };
+  OK(raceLight(Snapshot(), d, 0) == off && light("") == off && light("*...") == off);
+  // Counted from the next race to start, whether or not one is on.
+  OK(light("*...!") == off && light("..!") == off);
+  OK(light("*..!") == amber && light(".!") == amber && light(".!!") == amber);
+  OK(light("*.!") == red && light("!") == red);
+  OK(light("*!") == green && light("*!!") == green && light("*!", 500) == green);
+  // Theirs only perhaps: on and off.
+  OK(light("+") == red && light("+", 500) == off && light(".+") == amber && light(".+", 500) == off);
+  OK(light("?") == red && light("?", 500) == off && light("*?") == green && light("*?", 500) == off);
+  OK(light("*+") == off);  // who moved up is driving
+
+  Snapshot lost = with("*.!");
+  lost.connected = false;
+  OK(raceLight(lost, d, 100) == off && raceLight(lost, d, 300) == blue && raceLight(lost, d, 700) == off);
+  OK(raceLight(lost, d, 900) == red && raceLight(lost, d, 3900) == red && raceLight(lost, d, 4300) == blue);
+  // Not for long: the race may be over.
+  OK(raceLight(lost, d, 179000) == red && raceLight(lost, d, 181000) == off && raceLight(lost, d, 180300) == blue);
+  lost.readAt = 100000;
+  OK(raceLight(lost, d, 279000) == red && raceLight(lost, d, 99000) == red && raceLight(lost, d, 281000) == off);
+  lost.connected = true;
+  OK(raceLight(lost, d, 900000) == red);
+  Snapshot saved = with("!");
+  saved.savedAt.tm_mday = 24;
+  OK(raceLight(saved, d, 700) == off);
+
+  d.led = 10;
+  OK(light(".!") == (Light{26, 8, 0}));
+  d.led = 1;
+  OK(light(".!") == (Light{3, 1, 0}));
+  d.led = 0;
+  OK(light("!") == off && raceLight(lost, d, 300) == off);
+  d.led = 100;
+  d.racer = "";
+  OK(light("!") == off && raceLight(lost, d, 300) == off);
+
+  // With the real lists, over a round: the race on, then each one after it.
+  FakeSite site;
+  site.pages = {{"venueId=1057", fixture("venue.html")}, {"MeetingSummary?meetingId=22334", fixture("meeting.html")},
+                {"listingId=128541", fixture("heat-list.html")}, {"listingId=128620", fixture("final-list.html")}};
+  std::string& live = site.pages["LiveRace?meetingId=22334"];
+  Follower f(clubProfile(), site.outside);
+  d.racer = f.racer = "Gus Example";  // in race 2
+  f.need.set((size_t)View::MyRaces);
+  auto during = [&](const char* race) {
+    live = changed(changed(fixture("live-racing.html"), "Round 3 (of 4) - Finals", "Round 1 (of 2) - Qualifying"), "Race 5 (of 6)", race);
+    f.step();
+    return raceLight(f.data, d, 0);
+  };
+  OK(during("Race 1 (of 3)") == red);
+  OK(during("Race 2 (of 3)") == green);
+  OK(during("Race 3 (of 3)") == amber);
+  // WiFi drops, and is back before the site is: still not to be trusted.
+  f.data.connected = false;
+  const std::string page = live;
+  live = "";
+  f.step();
+  OK(f.status.empty() && !f.data.connected);
+  live = page;
+  site.now += 5000;
+  f.step();
+  OK(f.data.connected && f.data.readAt == site.now);
 }
 
 static void names() {
@@ -1544,7 +1651,11 @@ static void myRacesRctc() {
   Follower f(p, site.outside);
   f.racer = "Zo\u00eb Example";  // the accent is folded on both sides
   f.need.set((size_t)View::MyRaces);
+  DisplayOptions light;
+  light.racer = f.racer;
+  light.led = 100;
   f.step();
+  OK(raceLight(f.data, light, 0) == (Light{0, 255, 0}));
   EQ(shown(f.data), "*Heat 2/Round 1!4 A Final/Finals 2! ");  // the list of races is switched off
   EQ(f.data.notComing, "Not in the next race");
   f.step();
@@ -1560,6 +1671,7 @@ static void myRacesRctc() {
   OK(f.data.phase == Phase::Grid);
   EQ((*f.data.coming)[0].title, "A Final");
   OK(!(*f.data.coming)[0].onTrack && (*f.data.coming)[0].mine);
+  OK(raceLight(f.data, light, 0) == (Light{255, 0, 0}));
   EQ(f.data.coming->size(), 4u);
 
   // Some of its drivers are still racing for their place, so it asks again sooner.
@@ -2018,6 +2130,7 @@ int main() {
   findsTransponders();
   listsClubs();
   myRacesSharedName();
+  raceLights();
   myRacesRctc();
   raceResultPages();
   logRcResults();

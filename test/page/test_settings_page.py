@@ -43,7 +43,7 @@ class SettingsPageTest(unittest.TestCase):
         self.file = Path(folder.name) / "settings.json"
         self.file.write_text(json.dumps({
             "version": 2, "active": 0,
-            "display": {"racer": "", "transponders": "", "brightness": 80, "upsideDown": False, "invertColours": False, "analogueClock": False,
+            "display": {"racer": "", "transponders": "", "brightness": 80, "led": 50, "upsideDown": False, "invertColours": False, "analogueClock": False,
                         "twelveHour": False, "timeZone": "Europe/London", "hostName": "rc-display"},
             "networks": [{"ssid": "Track", "password": "secret"}],
             "profiles": [profile(), profile(name="<b>RCTC</b>", source="rctc", rctcUrl="http://10.0.0.2:8080")]}))
@@ -78,6 +78,7 @@ class SettingsPageTest(unittest.TestCase):
         self.page.fill("[data-k=name]", "Glasgow")
         self.page.check("[data-g=invertColours]")
         self.page.check("[data-g=twelveHour]")
+        self.page.locator("[data-g=led]").fill("0")
         self.page.fill("#ssid", "Phone")
         self.page.fill("#pass", "hotspot")
         self.page.click("#addnet")
@@ -86,6 +87,7 @@ class SettingsPageTest(unittest.TestCase):
         self.assertTrue(saved["display"]["invertColours"])
         self.assertTrue(saved["display"]["twelveHour"])
         self.assertFalse(saved["display"]["analogueClock"])
+        self.assertEqual(saved["display"]["led"], 0)
         self.assertEqual(saved["networks"][1], {"ssid": "Phone", "password": "hotspot"})
         self.assertNotIn("password", saved["networks"][0])  # the page is never told saved passwords
         self.page.uncheck("[data-g=twelveHour]")
@@ -411,7 +413,7 @@ class SettingsPageTest(unittest.TestCase):
         self.load({"active": 1, "invertColours": True, "profiles": [profile(brightness=20), profile(name="B", brightness=45)]})
         expect(self.page.locator("[data-g=brightness]")).to_have_value("45")
         saved = self.save()
-        self.assertEqual(saved["display"], {"racer": "", "transponders": "", "brightness": 45, "upsideDown": False, "invertColours": True,
+        self.assertEqual(saved["display"], {"racer": "", "transponders": "", "brightness": 45, "led": 50, "upsideDown": False, "invertColours": True,
                                             "analogueClock": False, "twelveHour": False, "timeZone": "Europe/London", "hostName": "rc-display"})
         self.assertEqual(saved["profiles"][1], profile(name="B"))
 

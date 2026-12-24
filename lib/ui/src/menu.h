@@ -25,6 +25,7 @@ enum class Action {
   NextRows,
   Dimmer,
   Brighter,
+  NextLed,
   ToggleUpsideDown,
   ToggleInvert,
   ToggleAnalogue,
