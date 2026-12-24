@@ -15,6 +15,7 @@
 #include "race_light.h"
 #include "sensor.h"
 #include "store.h"
+#include "timekeeping.h"
 #include "web.h"
 
 static const char* const kPortalName = "RC-Display-Setup";
@@ -63,7 +64,7 @@ static App app(lcd, {useConfig,
                        ESP.restart();
                      },
                      address, [] { return std::string(WiFi.SSID().c_str()); },
-                     [](tm& t) { return getLocalTime(&t, 0); }, readPicture,
+                     timekeeping::now, readPicture,
                      [] { return backup::save(config); }, loadFromCard,
                      update::find, update::request, update::version()});
 
@@ -163,7 +164,7 @@ void setup() {
   setUpFromCard();
   connectWifi();
   app.setConfig(config, millis());
-  configTzTime(timeZone(config.display.timeZone).rules, "pool.ntp.org", "time.google.com");
+  timekeeping::begin(timeZone(config.display.timeZone).rules);
   announce();
   web::begin(config, useConfig, [] { app.picturesChanged(); });
   feed::begin(config);

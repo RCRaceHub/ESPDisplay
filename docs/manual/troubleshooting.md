@@ -9,6 +9,8 @@
 | WiFi setup comes back every time | Check the password, and that the network is 2.4 GHz |
 | `rc-display.local` doesn't open | Tap the screen, then **Settings**, and use the address at the top |
 | No meeting on RC-Results today | The club has nothing listed under today's date yet. It checks every 2 minutes |
+| Waiting for the time | It needs the date to find the meeting. This should clear a few seconds after it joins the WiFi |
+| Can't reach the internet | It has joined the WiFi, but neither the time servers nor RC-Results answer. Check that the network has internet and that its name server (DNS) isn't blocking the display, or try a phone hotspot. For the time and date alone, open the settings page on your phone, which gives the display the phone's time |
 | RC-Results not reachable | The WiFi has no internet, or the site is down |
 | Can't read the RC-Results page | The site has changed, and the firmware needs updating |
 | RCTC not reachable | Check the address, that the display is on the same network as the laptop, and that the laptop's firewall allows port 8080. Some venue WiFi stops devices talking to each other |
@@ -16,7 +18,7 @@
 | Can't read the card | Format it as FAT32 on a computer, which erases it. Larger cards usually come as exFAT |
 | No sensor found | See [Weather sensor](sensor.md#if-it-isnt-found) |
 | No picture, or can't show one | See [Logo and pictures](pictures.md#if-it-doesnt-show) |
-| No clock | The time comes from the internet, or from the race data if there is none |
+| No clock | The time comes from the internet, or from the race data if there is none. If both fail, open the settings page on your phone, which gives the display the phone's time |
 
 ## Limits
 

@@ -3,6 +3,7 @@
 #include "card.h"
 #include "feed.h"
 #include "pictures.h"
+#include "timekeeping.h"
 #include "web.h"
 
 #include <SD.h>
@@ -305,6 +306,11 @@ std::string findDrivers(const std::string&, long, long) { return ""; }
 std::string findClubs() { return ""; }
 std::string raceLog() { return ""; }
 }  // namespace feed
+static long long offered = 0;
+namespace timekeeping {
+void offer(long long sinceEpoch, From from) { offered = from == From::Phone ? sinceEpoch : -1; }
+std::string state() { return "{\"time\":" + std::to_string(offered) + "}"; }
+}  // namespace timekeeping
 WebServer* WebServer::last = nullptr;
 static uint32_t clockMs = 100000;
 uint32_t millis() { return clockMs; }
@@ -361,6 +367,19 @@ static void picturesFromThePage() {
   OK(server.picture(HTTP_GET, "logo.jpg").code == 200);
 }
 
+// The phone's time, which needs no PIN.
+static void timeFromThePage() {
+  Config config = defaultConfig();
+  config.display.pin = "2468";
+  web::begin(config, [](const Config&) { return true; }, [] {});
+  auto put = [](const char* type, const char* body) { return WebServer::last->request(HTTP_PUT, "/api/time", {{"Content-Type", type}}, body); };
+  OK(put("text/plain", "{\"time\":1798146000}").code == 415 && offered == 0);  // another website
+  OK(put("application/json", "now").code == 400 && offered == 0);
+  auto answer = put("application/json", "{\"time\":1798146000}");
+  OK(answer.code == 200 && offered == 1798146000 && answer.text == "{\"time\":1798146000}");
+  OK(put("application/json", "{\"time\":\"x\"}").code == 200 && offered == 0);
+}
+
 int main() {
   finding();
   sharing();
@@ -369,6 +388,7 @@ int main() {
   backups();
   changingPictures();
   picturesFromThePage();
+  timeFromThePage();
   std::filesystem::remove_all(root);
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;

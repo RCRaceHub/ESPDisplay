@@ -47,7 +47,7 @@ A file from **Download settings** works on a card too. It has no WiFi passwords,
 
 ## On a phone or laptop
 
-This has every setting, including what needs typing. On the same WiFi, open the address at the top of the display's **Settings**, or `http://rc-display.local`. Nothing changes until you press **Save**, except the [pictures](#pictures).
+This has every setting, including what needs typing. On the same WiFi, open the address at the top of the display's **Settings**, or `http://rc-display.local`. Nothing changes until you press **Save**, except the [pictures](#pictures) and the time, which a display without one takes from your phone.
 
 Anyone on the same WiFi can open this page, and change things unless you set [a PIN](#name-and-pin). It never shows saved WiFi passwords.
 
@@ -99,7 +99,7 @@ The first four are for [**Automatic**](using.md#automatic).
 | Turn the picture upside down | For a stand that holds the board the other way up |
 | Analogue clock | Tick for a dial on the **Clock** screen instead of figures |
 | 12-hour time | Tick for 8:41 pm instead of 20:41, on the **Clock** screen and in the corner of the others |
-| Time zone | UK, Central Europe (such as Germany) or Eastern Europe. Summer time is automatic |
+| Time zone | UK, Central Europe (such as Germany) or Eastern Europe. Summer time is automatic. Below it is the time on the display and where that came from |
 | WiFi networks | Add as many as you like. It joins one it can find |
 
 ### Pictures
@@ -113,7 +113,7 @@ These are under **This page**.
 | Setting | |
 |---|---|
 | The display's name | The page's address: `rc-display` is at `http://rc-display.local`. Give each display its own name if there are several on the same WiFi. Letters, digits and dashes, up to 24 |
-| PIN for changing settings | 4 to 8 digits, or none. The page then asks for it when you save, or change a picture. Anyone on the WiFi can still see the settings, and the touch menu never asks for it |
+| PIN for changing settings | 4 to 8 digits, or none. The page then asks for it when you save, or change a picture. Anyone on the WiFi can still see the settings and give a display without the time theirs, and the touch menu never asks for it |
 
 Forgotten the PIN? Tap the display, then **Settings**, then **Remove the settings page's PIN**.
 

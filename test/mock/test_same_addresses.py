@@ -15,7 +15,7 @@ class SameAddressesTest(unittest.TestCase):
         asked = {(url, (re.search(r"method:'(\w+)'", rest) or [None, "GET"])[1])
                  for url, rest in re.findall(r"fetch\('([^'?]+)[?]?'([^\n]*)", page)}
         asked |= set(re.findall(r"change\('([^']+)'(?:\+\w+)?,'(\w+)'", page))
-        self.assertEqual(asked, {("/api/config", "GET"), ("/api/config", "PUT"), ("/api/drivers", "GET"),
+        self.assertEqual(asked, {("/api/config", "GET"), ("/api/config", "PUT"), ("/api/time", "PUT"), ("/api/drivers", "GET"),
                                  ("/api/clubs", "GET"), ("/api/race-log", "GET"), ("/api/pictures", "GET"), ("/api/pictures/", "GET"),
                                  ("/api/pictures/", "PUT"), ("/api/pictures/", "DELETE")})
         self.assertLessEqual(asked | {("/", "GET")}, device)

@@ -4,7 +4,6 @@
 #include <NetworkClientSecure.h>
 #include <WiFi.h>
 #include <WiFiMulti.h>
-#include <sys/time.h>
 
 #include <algorithm>
 #include <memory>
@@ -20,6 +19,7 @@
 #include "saved_day.h"
 #include "store.h"
 #include "text.h"
+#include "timekeeping.h"
 
 namespace {
 
@@ -123,26 +123,18 @@ class Fetcher {
     http_.collectHeaders(kHeaders, 1);
     int code = http_.GET();
     bool ok = code == HTTP_CODE_OK && http_.writeToStream(&to) >= 0;
-    if (ok) setTimeFrom(http_.header("Date").c_str());
+    // For a track network with no internet, where the time servers can't be reached.
+    if (ok) timekeeping::offer(parseHttpDate(http_.header("Date").c_str()), timekeeping::From::RaceData);
     else log_w("GET %s: %d", url.c_str(), code);
     http_.end();
     return ok;
   }
 
  private:
-  // For a track network with no internet, where the time servers can't be reached.
-  static void setTimeFrom(const char* date) {
-    if (time(nullptr) > 1700000000) return;
-    timeval tv = {(time_t)parseHttpDate(date), 0};
-    if (tv.tv_sec > 0) settimeofday(&tv, nullptr);
-  }
-
   NetworkClient plain_;
   NetworkClientSecure tls_;
   HTTPClient http_;
 };
-
-bool localTime(tm& now) { return getLocalTime(&now, 0); }
 
 Fetcher* fetcher;
 Outside outside;
@@ -354,19 +346,22 @@ bool hasSavedDay(const Config& c) {
   const std::vector<View> views = c.profile().shownViews();
   if (std::find(views.begin(), views.end(), View::MyRaces) == views.end()) return false;
   Outside clock;
-  clock.localTime = localTime;
+  clock.localTime = timekeeping::sure;
   return SavedDay(storage, clock).load(c.profile(), c.display);
 }
 
 void begin(const Config& c) {
   setConfig(c);
   fetcher = new Fetcher();
-  savedDay = new SavedDay(storage, outside);
   outside.get = [](const std::string& url, std::string& body, const char* stopAt) {
     return fetcher->get(url, body, stopAt);
   };
   outside.millis = [] { return (uint32_t)millis(); };
-  outside.localTime = localTime;
+  outside.localTime = timekeeping::now;
+  static Outside forSaving;
+  forSaving.millis = outside.millis;
+  forSaving.localTime = timekeeping::sure;  // it deletes the races of another day
+  savedDay = new SavedDay(storage, forSaving);
   outside.read = [](const std::string& url, const std::function<void(const char*, size_t)>& use) {
     Pieces pieces(use);
     return fetcher->read(url, pieces) && !pieces.noRoom;
