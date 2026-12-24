@@ -15,6 +15,7 @@ Loading a file on the settings page replaces the profiles and display settings. 
 | `racer` | empty | Page | Your whole name, as the race lists show it, for `my-races` |
 | `transponders` | empty | Page | Your transponder numbers, such as `1234567, 7654321`. RC-Results only |
 | `brightness` | 80 | Menu, page | 5 to 100 |
+| `led` | 50 | Menu, page | 0 to 100, the brightness of the [race light](using.md#the-race-light). 0 is off |
 | `upsideDown` | false | Menu, page | For a stand that holds the board the other way up |
 | `invertColours` | false | Menu, page | For a board that looks like a photo negative |
 | `analogueClock` | false | Menu, page | The **Clock** screen as a dial instead of figures |

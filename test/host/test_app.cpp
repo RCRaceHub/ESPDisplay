@@ -100,9 +100,9 @@ struct Device {
   }
 };
 
-// Middles of the tiles: on the menu, which has six rows, and on the Display page, which has four.
+// Middles of the tiles: on the menu, which has six rows, and on the Display page, which has five.
 constexpr int kLeft = 80, kRight = 240, kView1 = 51, kView2 = 85, kView3 = 119, kView4 = 153, kView5 = 187, kView6 = 221;
-constexpr int kRow1 = 58, kRow2 = 109, kRow3 = 160, kRow4 = 211;
+constexpr int kRow1 = 54, kRow2 = 95, kRow3 = 136, kRow4 = 177;
 // Middles of the rows of the Settings list, and of the tiles on its Screens page.
 constexpr int kProfile = 49, kScreens = 83, kDisplay = 117, kWifi = 151, kCard = 185, kBack = 219;
 constexpr int kTile1 = 48, kTile2 = 77, kTile4 = 135, kTile5 = 164, kTile6 = 193, kTile7 = 222;
@@ -417,6 +417,19 @@ static void displaySettings() {
   OK(d.screen() == shown);
 }
 
+// The LED needs the racer's races, whichever screen is up.
+static void raceLightNeeds() {
+  Device d;
+  auto needs = [&](const char* racer, int led) {
+    d.config.display.racer = racer;
+    d.config.display.led = led;
+    d.app.setConfig(d.config, d.now);
+    return (bool)d.app.needed()[(size_t)View::MyRaces];
+  };
+  OK(needs("Alex Example", 50));
+  OK(!needs("Alex Example", 0) && !needs("", 50));
+}
+
 static void clockStyles() {
   auto at = [](int hour, int minute, bool twelveHour) {
     tm t = {};
@@ -466,6 +479,10 @@ static void clockStyles() {
   for (const char* zone : {"Europe/Berlin", "Europe/Helsinki", "Europe/London"}) {
     d.tap(kLeft, kRow4);
     OK(d.config.display.timeZone == zone);
+  }
+  for (int percent : {100, 0, 10, 25, 50}) {
+    d.tap(kRight, kRow4);
+    OK(d.config.display.led == percent);
   }
   d.tap(300, 10);
   // The menu can take away the settings page's PIN, and only offers to when there is one.
@@ -787,6 +804,7 @@ int main() {
   weather();
   displaySettings();
   clockStyles();
+  raceLightNeeds();
   updating();
   memoryCard();
   clumsyTaps();

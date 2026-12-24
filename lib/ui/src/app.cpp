@@ -108,6 +108,13 @@ void App::setConfig(const Config& c, uint32_t now) {
   scheduler_.reset(now);
 }
 
+Views App::needed() const {
+  Views n = scheduler_.needed(config_.profile());
+  // The LED goes by the same races, whichever screen is up.
+  if (config_.display.led > 0 && !config_.display.racer.empty()) n.set((size_t)View::MyRaces);
+  return n;
+}
+
 Menu App::menu() const {
   if (page_ == Page::Update) return updateMenu(update_, hooks_.version);
   Menu m = makeMenu(page_, config_, scheduler_, hooks_.address(), hooks_.network());

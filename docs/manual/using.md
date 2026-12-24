@@ -18,6 +18,27 @@ It steps through the screens you chose, 10 seconds each. A new display has **My 
 
 The strip at the top left shows what's happening: **green** racing, **amber** on the grid, **red** stopped (RCTC only), **blue** waiting.
 
+## The race light
+
+| Amber | Red | Green |
+|---|---|---|
+| ![One race before you](../images/my-races-soon.png) | ![You're next](../images/my-races-next.png) | ![You're racing now](../images/my-races-now.png) |
+
+With [your name](settings.md#the-whole-display) in the settings, the LED on the back of the board tells you when to get ready, whichever screen is up:
+
+| LED | |
+|---|---|
+| Off | Two or more races before yours, or none listed |
+| **Amber** | One race before yours, not counting the one on now |
+| **Red** | You're next |
+| **Green** | You're racing now |
+| Colour flashing on and off | The same, but look at **My races**: you may need to move up a final first, or it may not be you |
+| Short **blue** flash every 4 seconds | The connection is lost, so the colour may be out of date |
+
+It counts the same races as [My races](screens.md#my-races). RCTC only gives out the drivers of this race and the next, so there it goes from off to red with no amber. After a restart with no connection there are only blue flashes.
+
+A case can hide the LED, so it may need a small hole or a piece of clear plastic. Its brightness, or off, is **Race light** in the [settings](settings.md).
+
 ## If the connection drops
 
 The last data stays on screen, with the problem along the bottom, and it keeps trying. A running clock carries on counting, so treat it as a guide until the message goes.

@@ -69,6 +69,7 @@ struct ComingRace {
 
 struct Snapshot {
   std::string event;
+  bool connected = true;  // false while the source can't be read, so the rest may be out of date
   Phase phase = Phase::None;
   RaceLabel current;
   RaceLabel next;

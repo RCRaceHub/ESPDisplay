@@ -11,6 +11,8 @@
 #include "card.h"
 #include "card_update.h"
 #include "feed.h"
+#include "led.h"
+#include "race_light.h"
 #include "sensor.h"
 #include "store.h"
 #include "web.h"
@@ -144,6 +146,7 @@ static void connectWifi() {
 }
 
 void setup() {
+  led::begin(kLed);  // first, as it can glow until its pins are set
   Serial.begin(115200);
   store::begin();
   config = store::load();
@@ -196,5 +199,6 @@ void loop() {
     feed::setWeather(data.weather);
     app.draw(data, status, millis());  // later than `now` when a tap has just saved a setting
   }
+  led::show(raceLight(data, config.display, now));  // on every pass, for even flashes
   delay(5);
 }

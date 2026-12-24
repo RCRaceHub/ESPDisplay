@@ -7,6 +7,7 @@
 #include <LovyanGFX.hpp>
 
 #include "card.h"
+#include "led.h"
 
 // The newer ST7789 looks washed out with LovyanGFX's voltage and gamma settings, which are for an
 // older one. It keeps its own, apart from the setting that fits the picture's direction to the glass.
@@ -128,6 +129,8 @@ class Display : public lgfx::LGFX_Device {
 
 // The CN1 connector, for a sensor.
 constexpr int kSensorSda = 27, kSensorScl = 22;
+// The LED on the back. It lights when a pin is low.
+constexpr led::Pins kLed = {4, 16, 17};
 // The microSD slot, which has its own bus.
 constexpr card::Pins kCard = {18, 19, 23, 5};
 #else

@@ -7,6 +7,7 @@ namespace {
 // What a tap steps through. The settings page takes any number.
 const std::vector<int> kDwell = {5, 10, 15, 20, 30, 60};
 const std::vector<int> kRows = {0, 3, 4, 5, 6};
+const std::vector<int> kLed = {0, 10, 25, 50, 100};
 
 const char* viewName(View v) {
   switch (v) {
@@ -79,6 +80,7 @@ Menu display(const DisplayOptions& d) {
            {"Analogue clock", Action::ToggleAnalogue, 0, onOff(d.analogueClock)},
            {"12-hour time", Action::ToggleTwelveHour, 0, onOff(d.twelveHour)},
            {"Time zone", Action::NextTimeZone, 0, timeZone(d.timeZone).name},
+           {"Race light", Action::NextLed, 0, d.led > 0 ? std::to_string(d.led) + "%" : "Off"},
            link("Back", Page::Settings)}};
 }
 
@@ -159,6 +161,7 @@ bool applyChange(Config& c, const MenuItem& item) {
       brightness = std::min(100, brightness / 10 * 10 + 10);
       return brightness != before;
     }
+    case Action::NextLed: c.display.led = next(kLed, c.display.led); return true;
     case Action::ToggleUpsideDown: c.display.upsideDown = !c.display.upsideDown; return true;
     case Action::ToggleInvert: c.display.invertColours = !c.display.invertColours; return true;
     case Action::ToggleAnalogue: c.display.analogueClock = !c.display.analogueClock; return true;

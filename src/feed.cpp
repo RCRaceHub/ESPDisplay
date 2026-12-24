@@ -262,6 +262,7 @@ void run(void*) {
     follower->transponders = transponders;
     if (WiFi.status() != WL_CONNECTED) {
       Snapshot data = savedDay->shown(*follower);
+      data.connected = false;
       {
         std::lock_guard<std::mutex> hold(lock);
         if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;

@@ -145,6 +145,7 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
   JsonObjectConst display = doc["display"];
   int oldBrightness = doc["profiles"][c.active]["brightness"] | c.display.brightness;
   c.display.brightness = clamp(display["brightness"] | oldBrightness, 5, 100);
+  c.display.led = clamp(display["led"] | c.display.led, 0, 100);
   c.display.racer = trim(display["racer"] | "");
   c.display.transponders = display["transponders"].isNull() ? "" : trim(display["transponders"].as<std::string>());
   c.display.upsideDown = display["upsideDown"] | (doc["upsideDown"] | false);
@@ -194,6 +195,7 @@ std::string configToJson(const Config& c, bool withPasswords) {
   display["racer"] = c.display.racer;
   display["transponders"] = c.display.transponders;
   display["brightness"] = c.display.brightness;
+  display["led"] = c.display.led;
   display["upsideDown"] = c.display.upsideDown;
   display["invertColours"] = c.display.invertColours;
   display["analogueClock"] = c.display.analogueClock;

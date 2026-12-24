@@ -37,7 +37,7 @@ The display keeps the list of races in its own storage, so My races still has so
 - **Check the date at the top.** It says when the list was last saved. The display has no battery for its clock, so without a connection it can't tell whether the list is today's.
 - It can't tell which races have been run since, so it doesn't count the races before yours or mark the one on now.
 - It goes back to the live list by itself once it has read it, or after 3 minutes if part of it won't load. A list from another day is removed as soon as the display knows the date.
-- It saves at most once a minute, only while My races is one of the chosen screens or is on screen, and only for the profile and name in use.
+- It saves at most once a minute, only while My races is one of the chosen screens, is on screen or is needed for the [race light](using.md#the-race-light), and only for the profile and name in use.
 
 ### With RCTC
 

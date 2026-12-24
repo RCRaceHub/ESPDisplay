@@ -49,6 +49,7 @@ small{display:block;opacity:.7}
 <p><small id="log" role="status"></small></p>
 <div data-for="rc-results"><button id="find">Find me in the heat lists</button><div id="found" role="status"></div></div>
 <label>Brightness<input data-g="brightness" type="range" min="5" max="100"></label>
+<label>Race light<input data-g="led" type="range" min="0" max="100"><small>The LED on the back: amber with one race before yours, red when you're next, green while you race. All the way left is off</small></label>
 <label><input data-g="invertColours" type="checkbox">Invert the colours<small>Tick this if the screen looks like a photo negative</small></label>
 <label><input data-g="upsideDown" type="checkbox">Turn the picture upside down</label>
 <label><input data-g="analogueClock" type="checkbox">Analogue clock<small>The Clock screen shows a dial</small></label>
@@ -87,8 +88,8 @@ let c,seen;
 function complete(n){
   if(!Array.isArray(n?.profiles)||!n.profiles.length)throw Error('no profiles');
   const active=n.profiles[n.active]?n.active:0;
-  const {racer='',transponders,brightness=n.profiles[active].brightness??80,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours,analogueClock=false,twelveHour=false,timeZone,hostName='rc-display',pin,pinSet}=n.display??{};
-  return {version:2,display:{racer,transponders:String(transponders??''),brightness,upsideDown,invertColours,analogueClock,twelveHour,timeZone:ZONES[timeZone]?timeZone:'Europe/London',hostName,...(pin!==undefined&&{pin}),...(pinSet&&{pinSet})},networks:n.networks??[],active,
+  const {racer='',transponders,brightness=n.profiles[active].brightness??80,led=50,upsideDown=!!n.upsideDown,invertColours=!!n.invertColours,analogueClock=false,twelveHour=false,timeZone,hostName='rc-display',pin,pinSet}=n.display??{};
+  return {version:2,display:{racer,transponders:String(transponders??''),brightness,led,upsideDown,invertColours,analogueClock,twelveHour,timeZone:ZONES[timeZone]?timeZone:'Europe/London',hostName,...(pin!==undefined&&{pin}),...(pinSet&&{pinSet})},networks:n.networks??[],active,
     profiles:n.profiles.map(q=>{const r={...structuredClone(PROFILE),...q};delete r.brightness;
       if(!SHOWS[r.source])r.source=PROFILE.source;
       r.views=Array.isArray(r.views)?r.views.filter(v=>NAMES[v]):[];if(!r.views.length)r.views=[...PROFILE.views];return r})};
