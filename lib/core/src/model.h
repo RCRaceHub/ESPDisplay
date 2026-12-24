@@ -70,6 +70,7 @@ struct ComingRace {
 struct Snapshot {
   std::string event;
   bool connected = true;  // false while the source can't be read, so the rest may be out of date
+  uint32_t readAt = 0;    // device millis() when the race on track was last read
   Phase phase = Phase::None;
   RaceLabel current;
   RaceLabel next;

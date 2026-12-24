@@ -33,7 +33,7 @@ With [your name](settings.md#the-whole-display) in the settings, the LED on the 
 | **Red** | You're next |
 | **Green** | You're racing now |
 | Colour flashing on and off | The same, but look at **My races**: you may need to move up a final first, or it may not be you |
-| Short **blue** flash every 4 seconds | The connection is lost, so the colour may be out of date |
+| Short **blue** flash every 4 seconds | The connection is lost. The colour between the flashes may be out of date, and goes off after 3 minutes |
 
 It counts the same races as [My races](screens.md#my-races). RCTC only gives out the drivers of this race and the next, so there it goes from off to red with no amber. After a restart with no connection there are only blue flashes.
 

@@ -814,10 +814,14 @@ static void followWithoutAMeeting() {
   Follower g(clubProfile(), noTime.outside);
   g.step();
   EQ(g.status, "Waiting for the time");
+  OK(!g.data.connected);  // the site doesn't answer either
+  noTime.pages["venueId=1057"] = fixture("venue.html");
+  g.step();
+  OK(g.data.connected);
   Follower h(Profile(), noTime.outside);
   h.step();
   EQ(h.status, "Choose your club in the settings");
-  EQ(noTime.asked.size(), 1u);
+  EQ(noTime.asked.size(), 2u);
 }
 
 static void followRctc() {
@@ -936,8 +940,14 @@ static void raceLights() {
 
   Snapshot lost = with("*.!");
   lost.connected = false;
-  OK(raceLight(lost, d, 100) == off && raceLight(lost, d, 300) == blue && raceLight(lost, d, 500) == off);
-  OK(raceLight(lost, d, 700) == red && raceLight(lost, d, 3900) == red && raceLight(lost, d, 4300) == blue);
+  OK(raceLight(lost, d, 100) == off && raceLight(lost, d, 300) == blue && raceLight(lost, d, 700) == off);
+  OK(raceLight(lost, d, 900) == red && raceLight(lost, d, 3900) == red && raceLight(lost, d, 4300) == blue);
+  // Not for long: the race may be over.
+  OK(raceLight(lost, d, 179000) == red && raceLight(lost, d, 181000) == off && raceLight(lost, d, 180300) == blue);
+  lost.readAt = 100000;
+  OK(raceLight(lost, d, 279000) == red && raceLight(lost, d, 99000) == red && raceLight(lost, d, 281000) == off);
+  lost.connected = true;
+  OK(raceLight(lost, d, 900000) == red);
   Snapshot saved = with("!");
   saved.savedAt.tm_mday = 24;
   OK(raceLight(saved, d, 700) == off);
@@ -968,6 +978,16 @@ static void raceLights() {
   OK(during("Race 1 (of 3)") == red);
   OK(during("Race 2 (of 3)") == green);
   OK(during("Race 3 (of 3)") == amber);
+  // WiFi drops, and is back before the site is: still not to be trusted.
+  f.data.connected = false;
+  const std::string page = live;
+  live = "";
+  f.step();
+  OK(f.status.empty() && !f.data.connected);
+  live = page;
+  site.now += 5000;
+  f.step();
+  OK(f.data.connected && f.data.readAt == site.now);
 }
 
 static void names() {
@@ -1631,7 +1651,11 @@ static void myRacesRctc() {
   Follower f(p, site.outside);
   f.racer = "Zo\u00eb Example";  // the accent is folded on both sides
   f.need.set((size_t)View::MyRaces);
+  DisplayOptions light;
+  light.racer = f.racer;
+  light.led = 100;
   f.step();
+  OK(raceLight(f.data, light, 0) == (Light{0, 255, 0}));
   EQ(shown(f.data), "*Heat 2/Round 1!4 A Final/Finals 2! ");  // the list of races is switched off
   EQ(f.data.notComing, "Not in the next race");
   f.step();
@@ -1647,6 +1671,7 @@ static void myRacesRctc() {
   OK(f.data.phase == Phase::Grid);
   EQ((*f.data.coming)[0].title, "A Final");
   OK(!(*f.data.coming)[0].onTrack && (*f.data.coming)[0].mine);
+  OK(raceLight(f.data, light, 0) == (Light{255, 0, 0}));
   EQ(f.data.coming->size(), 4u);
 
   // Some of its drivers are still racing for their place, so it asks again sooner.

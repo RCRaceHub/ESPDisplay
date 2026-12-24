@@ -261,8 +261,8 @@ void run(void*) {
     follower->racer = racer;
     follower->transponders = transponders;
     if (WiFi.status() != WL_CONNECTED) {
+      follower->data.connected = false;  // until it has read something again, not just joined the WiFi
       Snapshot data = savedDay->shown(*follower);
-      data.connected = false;
       {
         std::lock_guard<std::mutex> hold(lock);
         if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;

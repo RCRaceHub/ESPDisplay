@@ -6,6 +6,7 @@
 
 #include "app.h"
 #include "mock/card.h"
+#include "race_light.h"
 
 static int checks = 0, failures = 0;
 #define OK(x) \
@@ -430,6 +431,36 @@ static void raceLightNeeds() {
   OK(!needs("Alex Example", 0) && !needs("", 50));
 }
 
+// The two count the races each in their own way, so every list of four is tried on both.
+static void raceLightAgreesWithMyRaces() {
+  DisplayOptions d;
+  d.racer = "Alex Example";
+  d.led = 100;
+  int wrong = 0;
+  for (int list = 0; list < 5 * 5 * 5 * 5 * 2; list++) {
+    std::vector<ComingRace> races(4);
+    int left = list / 2;
+    for (ComingRace& r : races) {
+      const int kind = left % 5;  // somebody else's, theirs, theirs if they move up, and two doubts
+      left /= 5;
+      r.mine = kind == 1 || kind > 2;
+      r.maybe = kind == 2;
+      r.namesake = kind == 3;
+      r.otherTransponder = kind == 4 ? 7654321 : 0;
+    }
+    races[0].onTrack = list % 2;
+    Snapshot s;
+    s.coming = std::make_shared<const std::vector<ComingRace>>(races);
+    const NextRace up = nextRace(s);
+    auto says = [&](const char* text) { return up.big.rfind(text, 0) == 0; };
+    const Light expected = says("You're racing now") ? Light{0, 255, 0} : says("You're next") || says("Next, if") ? Light{255, 0, 0}
+                           : says("1 race") ? Light{255, 80, 0} : Light();
+    const bool doubt = !up.check.empty() || up.big.find("if you move up") != std::string::npos;
+    if (!(raceLight(s, d, 0) == expected) || !(raceLight(s, d, 500) == (doubt ? Light() : expected))) wrong++;
+  }
+  OK(wrong == 0);
+}
+
 static void clockStyles() {
   auto at = [](int hour, int minute, bool twelveHour) {
     tm t = {};
@@ -805,6 +836,7 @@ int main() {
   displaySettings();
   clockStyles();
   raceLightNeeds();
+  raceLightAgreesWithMyRaces();
   updating();
   memoryCard();
   clumsyTaps();

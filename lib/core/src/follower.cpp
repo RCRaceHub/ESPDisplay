@@ -80,6 +80,7 @@ void Follower::result(bool ok, const std::string& problem) {
   if (ok) {
     status.clear();
     data.connected = true;
+    data.readAt = out_.millis();
   } else if (failures_ >= 3 || data.event.empty()) {
     status = problem;
     data.connected = false;
@@ -400,7 +401,7 @@ uint32_t Follower::stepRcResults() {
     if (!out_.localTime(now)) {
       status = "Waiting for the time";
       // Any answer from the site carries the time.
-      out_.get(site + venuePath(p_.venueId), body, "<tbody");
+      data.connected = out_.get(site + venuePath(p_.venueId), body, "<tbody");
       return 3000;
     }
     if (now.tm_yday != day_) {
