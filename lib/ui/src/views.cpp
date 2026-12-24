@@ -601,7 +601,13 @@ void drawMessage(LovyanGFX& g, int w, int h, int top, const std::vector<std::str
 void drawMenu(LovyanGFX& g, int w, int h, int top, const Menu& menu) {
   Canvas c(g, w, h, top);
   c.box(0, 0, w, h, kBack);
-  c.text(menu.title, c.px(10), menuTop(h) / 2, 11, kDim, middle_left, w - c.px(70));
+  const int room = w - c.px(70);
+  if (menu.subtitle.empty()) {
+    c.text(menu.title, c.px(10), menuTop(h) / 2, 11, kDim, middle_left, room);
+  } else {
+    c.text(menu.title, c.px(10), c.px(10), c.fit(menu.title, 13, room * 19 / 20), kText, middle_left, room);
+    c.text(menu.subtitle, c.px(10), c.px(26), 11, kDim, middle_left, room);
+  }
   c.text("Close", w - c.px(10), menuTop(h) / 2, 11, kText, middle_right);
   int rowH = menuRowHeight(h, menu), gap = c.px(4), colW = (w - c.px(12) + gap) / menu.columns;
   for (size_t i = 0; i < menu.items.size(); i++) {

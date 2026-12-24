@@ -48,8 +48,10 @@ struct Menu {
   int columns = 1;
   std::vector<MenuItem> items;
   std::vector<std::string> notes = {};  // under the items; only for one column
+  std::string subtitle = "";            // under the title
 };
 
+// `address` is the numeric one, for devices that can't open the display's name.
 Menu makeMenu(Page page, const Config& c, const Scheduler& s, const std::string& address, const std::string& network);
 // What the memory card holds for a display that runs `running`.
 Menu updateMenu(const CardUpdate& found, const std::string& running);

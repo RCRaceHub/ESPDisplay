@@ -7,7 +7,7 @@ The display can show your club's logo while it starts and in breaks between race
 ## Sending them from your phone or PC
 
 1. Put a card in the display: 32GB or less, formatted as **FAT32**.
-2. On the same WiFi, open `http://rc-display.local` or the address at the top of the display's **Settings**.
+2. On the same WiFi, open `http://rc-display.local` or either address at the top of the display's **Settings**.
 3. Under **Pictures**, press **Choose** or **Replace** and pick a photo or logo. It can be any size and any kind your browser can open, such as JPG or PNG.
 4. Look at the preview, which is what the display will show, and change it if you like:
     - **Size:** a logo starts above the bottom of the screen, where messages go. It can also be as large as it goes, or fill the screen.

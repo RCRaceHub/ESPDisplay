@@ -173,7 +173,10 @@ Views App::needed() const {
 Menu App::menu() const {
   if (page_ == Page::Update) return updateMenu(update_, hooks_.version);
   Menu m = makeMenu(page_, config_, scheduler_, hooks_.address(), hooks_.network());
-  if (!outcome_.empty()) m.title = outcome_;
+  if (!outcome_.empty()) {
+    m.title = outcome_;
+    m.subtitle.clear();
+  }
   return m;
 }
 
