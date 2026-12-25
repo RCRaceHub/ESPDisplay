@@ -108,6 +108,10 @@ The first four are for [**Automatic**](using.md#automatic).
 
 The logos and the picture on the memory card, to replace or delete. See [Logo and pictures](pictures.md#sending-them-from-your-phone-or-pc).
 
+### Race log
+
+**Download race log** saves the [log of your races](race-log.md) from the memory card as a spreadsheet file.
+
 ### Name and PIN
 
 These are under **This page**.
@@ -115,7 +119,7 @@ These are under **This page**.
 | Setting | |
 |---|---|
 | The display's name | The page's address: `rc-display` is at `http://rc-display.local`. Give each display its own name if there are several on the same WiFi. Letters, digits and dashes, up to 24 |
-| PIN for changing settings | 4 to 8 digits, or none. The page then asks for it when you save, or change a picture. Anyone on the WiFi can still see the settings and give a display without the time theirs, and the touch menu never asks for it |
+| PIN for changing settings | 4 to 8 digits, or none. The page then asks for it when you save, or change a picture. Anyone on the WiFi can still see the settings, download the race log and give a display without the time theirs, and the touch menu never asks for it |
 
 Forgotten the PIN? Tap the display, then **Settings**, then **Remove the settings page's PIN**.
 

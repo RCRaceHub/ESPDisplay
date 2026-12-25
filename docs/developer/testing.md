@@ -16,7 +16,7 @@ Each run on GitHub keeps the compiled firmware (`firmware` for a first install o
 
 Nothing tests `src/board.h` (the screen and touch), `src/led.cpp` or `src/wifi_memory.cpp` apart from compiling them, so try a change to those on a board.
 
-None of them uses a real board, the live RC-Results site or a running copy of RCTC. The settings page test uses the simulator's server; the device's own (`src/web.cpp`) is checked for having the same addresses, and for how it takes and refuses pictures and the time, with a pretend web server.
+None of them uses a real board, the live RC-Results site or a running copy of RCTC. The settings page test uses the simulator's server; the device's own (`src/web.cpp`) is checked for having the same addresses, and for how it takes and refuses pictures and the time and sends the race log, with a pretend web server.
 
 ## Settings page test
 

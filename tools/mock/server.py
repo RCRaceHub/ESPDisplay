@@ -79,6 +79,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(rc_results.clubs())
             if self.settings and url.path == "/api/race-log":
                 return self.send("2 races added to the log", "text/plain")
+            if self.card and url.path == "/api/race-log.csv":
+                log = self.card / "race-log.csv"
+                return self.send(log.read_bytes(), "text/csv; charset=utf-8") if log.exists() else self.send(
+                    "There are no races in the log yet", "text/plain", 404)
             if self.settings and url.path == "/api/drivers":
                 return self.send(rc_results.drivers(query.get("name", "")))
             if self.card and url.path == "/api/pictures":

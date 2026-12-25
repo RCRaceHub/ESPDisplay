@@ -646,6 +646,43 @@ class SettingsPageTest(unittest.TestCase):
     def test_says_how_the_race_log_is_doing(self):
         expect(self.page.locator("#log")).to_have_text("2 races added to the log")
 
+    def test_downloads_the_race_log(self):
+        button, note = self.page.get_by_role("button", name="Download race log"), self.page.locator("#logmsg")
+        button.click()
+        expect(note).to_have_text("There are no races in the log yet")
+        log = "Date,Time,Driver\r\n2026-12-13,14:05,Zoë Example\r\n".encode()
+        (self.card / "race-log.csv").write_bytes(log)
+        busy = [1]
+
+        def reply(route):  # the card is busy once
+            route.fulfill(status=503, body="Busy. Try again in a moment") if busy and busy.pop() else route.continue_()
+        self.page.route("**/api/race-log.csv", reply)
+        self.page.fill("[data-k=name]", "Not saved yet")
+        with self.page.expect_download() as download:
+            button.click()
+        self.assertEqual(download.value.suggested_filename, "race-log.csv")
+        self.assertEqual(Path(download.value.path()).read_bytes(), log)
+        expect(note).to_have_text("")
+        expect(button).to_be_enabled()
+        expect(self.page.locator("[data-k=name]")).to_have_value("Not saved yet")
+
+    def test_a_race_log_that_is_cut_short_is_not_saved(self):
+        def half(handler):
+            handler.send_response(200)
+            handler.send_header("Content-Length", "1000")
+            handler.end_headers()
+            handler.wfile.write(b"Date,Time")
+            handler.close_connection = True
+        get = server.Handler.do_GET
+        server.Handler.do_GET = lambda h: half(h) if h.path == "/api/race-log.csv" else get(h)
+        self.addCleanup(setattr, server.Handler, "do_GET", get)
+        saved = []
+        self.page.on("download", saved.append)
+        self.page.click("#getlog")
+        expect(self.page.locator("#logmsg")).to_contain_text("stopped halfway")
+        expect(self.page.locator("#getlog")).to_be_enabled()
+        self.assertEqual(saved, [])
+
     def test_warns_when_the_display_has_changed_the_settings(self):
         self.page.fill("[data-k=name]", "Mine")
         changed = json.loads(self.file.read_text())
