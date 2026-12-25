@@ -337,8 +337,9 @@ const showLog=()=>fetch('/api/race-log').then(async r=>{if(r.ok)$('#log').textCo
 showLog();setInterval(showLog,30000);
 $('#getlog').onclick=async()=>{
   const say=t=>$('#logmsg').textContent=t;$('#getlog').disabled=true;say('Getting it from the card');
-  try{download(await patiently(async()=>{const r=await fetch('/api/race-log.csv');if(!r.ok)throw Error(await r.text());return r.blob()}),'race-log.csv');say('')}
-  catch(e){say(e instanceof TypeError?'The display did not answer, or stopped halfway. Try again closer to it':e.message)}  // a TypeError also when the file is cut short
+  try{download(await patiently(async()=>{const r=await fetch('/api/race-log.csv');if(!r.ok)throw Error(await r.text());
+    const file=await r.blob();if(file.size!=r.headers.get('Content-Length'))throw TypeError();return file}),'race-log.csv');say('')}
+  catch(e){say(e instanceof TypeError?'The display did not answer, or stopped halfway. Try again closer to it, or take the card out to copy the file':e.message)}  // a TypeError also when the file is cut short
   $('#getlog').disabled=false};
 // Gives the display this device's time, which it takes only if it has none, and says what it goes by.
 const FROM={internet:'from the internet','race data':'from the race data',phone:"from a phone or computer with this page open, as it can't reach the internet"};

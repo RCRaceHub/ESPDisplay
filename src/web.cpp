@@ -132,10 +132,11 @@ void sendRaceLog() {
   server.sendHeader("Cache-Control", "no-store");
   card::Mounted sd;
   if (!sd) return server.send(503, "text/plain", card::problem(sd.state));
-  const long size = sd.size(kRaceLogFile);
-  if (size <= 0) return server.send(404, "text/plain", "There are no races in the log yet");
+  // Not sd.size(), which tidies up after a replacement: a log renamed to race-log.csv.old would be lost.
+  if (!sd.files().exists(kRaceLogFile)) return server.send(404, "text/plain", "There are no races in the log yet");
   File f = sd.files().open(kRaceLogFile, "r");
   if (!f) return server.send(503, "text/plain", "Can't read the race log on the card");
+  const size_t size = f.size();
   server.sendHeader("Content-Disposition", "attachment; filename=\"race-log.csv\"");
   server.setContentLength(size);
   server.send(200, "text/csv; charset=utf-8", "");

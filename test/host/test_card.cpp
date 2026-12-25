@@ -426,6 +426,12 @@ static void raceLogFromThePage() {
   std::ofstream(root / "race-log.csv") << log;
   SD.contents["/race-log.csv"] = log;
   OK(get().code == 200 && server.client().written == log && server.promised == log.size());
+  // One that was put aside stays, whether or not there is a new one.
+  std::ofstream(root / "race-log.csv.old") << "last season";
+  OK(get().code == 200 && content("race-log.csv.old") == "last season");
+  std::filesystem::rename(root / "race-log.csv", root / "x");
+  OK(get().code == 404 && content("race-log.csv.old") == "last season");
+  std::filesystem::rename(root / "x", root / "race-log.csv");
   // Cut short, by the phone, a slow WiFi or the card. It always lets go of the card.
   OK(get(1500).code == 200 && server.client().written.size() == 1500);
   get(SIZE_MAX, [] { clockMs += 9000; });

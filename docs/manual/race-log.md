@@ -14,7 +14,7 @@ The settings page says, under **Race log**, how many races it has added since it
 
 ## Getting the file
 
-Open the [settings page](settings.md#on-a-phone-or-laptop) on a phone or computer on the same WiFi. Under **Race log**, press **Download race log**. It saves a copy of `race-log.csv`, and the log on the card stays as it is. The display's screen can stand still for a moment while it sends the file.
+Open the [settings page](settings.md#on-a-phone-or-laptop) on a phone or computer on the same WiFi. Under **Race log**, press **Download race log**. It saves a copy of `race-log.csv`, and the log on the card stays as it is. The display's screen and touch stand still while it sends the file: usually for a second or two, but for up to half a minute if your phone loses the WiFi halfway.
 
 ![Race log on the settings page](../images/settings-race-log.png)
 
