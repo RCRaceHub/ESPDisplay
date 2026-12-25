@@ -22,6 +22,7 @@ button{font:inherit;padding:.6rem 1rem;margin:.2rem}#now{font-size:1.3rem}</styl
 <h1>Mock race day</h1><p id="now" role="status"></p>
 <button data-a="next">Skip to the next stage</button><button data-a="stop">Stop or restart the race</button>
 <button data-a="drop">Drop the connection for 30 seconds</button><button data-a="meeting">Meeting today: on or off</button>
+<button data-a="practice">Start or end open practice (RCTC)</button>
 <p>RC-Results has no "stopped" state, so there a stopped race only holds its clock.</p>
 SETTINGS<script>
 const show=s=>now.textContent=s.race+': '+s.stage.toLowerCase()+' '+s.seconds+'s'+(s.offline?', connection dropped':'')+(s.meeting?'':', no meeting today');
@@ -150,9 +151,10 @@ class Handler(BaseHTTPRequestHandler):
             return rc_results.driver(day, int(query.get("raceId", 0)), int(query.get("driverId", 0)))
         if path == "/Viewer/Main/Listing":
             return rc_results.listing(day, int(query.get("listingId", 0)))
-        if path in ("/api/v1/boards/qualifying", "/api/v1/boards/live-qualifying", "/api/v1/boards/ticker"):
+        if path in ("/api/v1/boards/qualifying", "/api/v1/boards/live-qualifying", "/api/v1/boards/ticker",
+                    "/api/v1/boards/practice"):
             return {"qualifying": rctc.qualifying, "live-qualifying": rctc.live_qualifying,
-                    "ticker": rctc.ticker}[path.rsplit("/", 1)[1]](day)
+                    "ticker": rctc.ticker, "practice": rctc.practice}[path.rsplit("/", 1)[1]](day)
         if path == "/api/v1/public/events/1/races":
             return rctc.races(day) if day.meeting_today else None
         if path == "/api/v1/boards/now-next":

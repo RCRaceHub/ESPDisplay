@@ -45,6 +45,30 @@ The display keeps the list of races in its own storage, so My races still has so
 |---|---|
 | ![RCTC](../images/my-races-rctc.png) | ![RCTC with its public data API on](../images/my-races-rctc-list.png) |
 
+## Practice
+
+For open practice with RCTC, where cars come and go with no heats. It comes up by itself in Automatic while practice is on, and gives way when a race is called to the grid. It is also in the menu, where it keeps the last practice for up to 12 hours after it ends.
+
+| Your laps | Everybody, fastest lap first | Your car isn't listed |
+|---|---|---|
+| ![Your laps](../images/practice.png) | ![Everybody's laps](../images/practice-cars.png) | ![Not timed yet](../images/practice-not-listed.png) |
+
+| Before your first lap | Several cars with your name | Practice has ended |
+|---|---|---|
+| ![Before the first lap](../images/practice-first-lap.png) | ![Several cars with your name](../images/practice-two-cars.png) | ![Practice has ended](../images/practice-ended.png) |
+
+| Connection lost | No practice on |
+|---|---|
+| ![Connection lost](../images/practice-lost.png) | ![No practice on](../images/practice-none.png) |
+
+- **Your laps** stay for 10 seconds, then a page of the list for 5. With no name in the [settings](settings.md#the-whole-display) there is only the list.
+- **It needs a newer RCTC than 0.2.0-alpha.6**, which doesn't give out practice times. With an older one, Practice says "No practice on".
+- **Your name:** RCTC lists only the cars it has a name for, from the entries of the event the practice belongs to. Otherwise, ask race control to name your transponder on their practice page. It goes by your whole name, as RCTC doesn't give out transponder numbers.
+- **Recent laps** are the ones the display saw, newest first. A dash is a lap that went by while it couldn't see, such as with the WiFi down. They start again when the display restarts.
+- **Average** is over your best few laps in a row. The club chooses how many.
+- If only the practice times stop coming, it says "Practice times not updating" for about a minute, then goes back to the other screens.
+- Practice laps don't go in the [race log](race-log.md).
+
 ## Race screens
 
 | Live race, RC-Results | Live race, RCTC | Race stopped, RCTC |
@@ -113,7 +137,7 @@ Chosen from the menu before there is anything to show:
 
 ## What each system can show
 
-The menu and the settings offer only the screens the profile's system has the data for. At the moment both have them all, with different details:
+The menu and the settings offer only the screens the profile's system has the data for. Both have them all, with different details, except for Practice:
 
 | | RC-Results (RC-Timing) | RCTC |
 |---|---|---|
@@ -123,6 +147,7 @@ The menu and the settings offer only the screens the profile's system has the da
 | **Last result** | Laps, best laps and gaps | Laps, best laps and gaps |
 | **Qualifying** | Points, or none if the club ranks by best run, and each driver's best run as laps / time. Updated after each race | Points or laps, and best laps. Live during a heat if the class is ranked on points |
 | **Next drivers** | Who is in the next race, with car numbers. "BumpUp" is a place still to be won in the final below | Who is in the next race, in grid order |
+| **Practice** | Not offered | Your laps and everybody's best during open practice. By itself or from the menu, so it isn't one of the screens to choose for Automatic |
 | **Clock** | Time and date | Time and date |
 | **Weather** | From the stand's own sensor | From the stand's own sensor |
 | **Picture** | From the microSD card | From the microSD card |
@@ -136,6 +161,10 @@ Tap the screen for the menu.
 | Menu, on Automatic | Menu, staying on one screen | Settings in the menu |
 |---|---|---|
 | ![Menu, on Automatic](../images/menu.png) | ![Menu, staying on one screen](../images/menu-chosen.png) | ![Settings in the menu](../images/menu-settings.png) |
+
+| Menu, with RCTC |
+|---|
+| ![Menu, with RCTC](../images/menu-rctc.png) |
 
 | Profile | Screens | Display |
 |---|---|---|

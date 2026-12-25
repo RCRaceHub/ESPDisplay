@@ -161,6 +161,7 @@ static void screens(int w, int h) {
 
   std::string racer;
   bool timeKnown = true;
+  uint32_t shownMs = 0;
   DisplayOptions options;
   tm local = {};  // Monday 21 December, 20:41:20
   local.tm_hour = 20;
@@ -176,6 +177,7 @@ static void screens(int w, int h) {
     if (timeKnown) f.setTime(local, options);
     f.status = status;
     f.racer = racer;
+    f.shownMs = shownMs;
     save(name, w, h, [&](LovyanGFX& g, int top) { drawFrame(g, w, h, top, f); });
   };
   auto during = [&](const char* page, const char* round, const char* race) {
@@ -220,6 +222,47 @@ static void screens(int w, int h) {
   savedRaces("my-races-saved", "Gus Example", countdown);
   savedRaces("my-races-saved-other-transponder", "Alex Example", countdown, "1234567");
   view("my-races-none", View::MyRaces, nothing);
+  // Read twice by the follower, a few laps apart, so that it has some to show.
+  auto practice = [&](const char* name, const char* who, uint32_t turn, const std::string& page, const char* status = "") {
+    Profile p;
+    p.source = Source::Rctc;
+    p.rctcUrl = "http://rctc";
+    uint32_t at = 1000;
+    std::string body;
+    Outside outside{[&](const std::string& url, std::string& out, const char*) {
+                      out = url.find("now-next") != std::string::npos ? "{\"eventId\":null}" : "";
+                      return !out.empty();
+                    },
+                    [&] { return at; }, [](tm&) { return false; },
+                    [&](const std::string&, const std::function<void(const char*, size_t)>& use) {
+                      use(body.data(), body.size());
+                      return true;
+                    }};
+    Follower f(p, outside);
+    f.need.set((size_t)View::Practice);
+    f.racer = racer = who;
+    const std::string own = "\"laps\":36,\"bestLapMs\":14488,\"bestConsecutiveNMs\":73655,\"lastLapMs\":14602", last = "\"lastLapMs\":";
+    const long laps[] = {14690, 15910, 14488, 14733, 14602};
+    for (int i = 0; i < 5; i++, at += 3000) {
+      body = page;
+      if (page.find(own) != std::string::npos)
+        body = replaced(page, own, "\"laps\":" + std::to_string(32 + i) + ",\"bestLapMs\":14488,\"bestConsecutiveNMs\":73655," + last + std::to_string(laps[i]));
+      f.step();
+    }
+    shownMs = turn * kPageMs;
+    view(name, View::Practice, f.data, status);
+    shownMs = 0;
+    racer = "";
+  };
+  const std::string cars = fixture("practice.json"), ended = replaced(cars, "RUNNING", "STOPPED");
+  practice("practice", "Zoe Example", 0, cars);
+  practice("practice-cars", "Zoe Example", 2, cars);
+  practice("practice-not-listed", "Ira Stub", 0, cars);
+  practice("practice-first-lap", "Hal Fixture", 0, cars);
+  practice("practice-two-cars", "Zoe Example", 0, replaced(cars, "Casey Test", "Zoe Example"));
+  practice("practice-ended", "", 0, ended);
+  practice("practice-lost", "Zoe Example", 0, cars, "WiFi lost, reconnecting");
+  view("practice-none", View::Practice, nothing);
   view("live-racing", View::Live, racing);
   view("live-grid", View::Live, grid);
   view("live-rctc", View::Live, rctcRace);
@@ -296,6 +339,11 @@ static void screens(int w, int h) {
   scheduler.choose(View::Live);
   menu("menu-chosen", page(Page::Views));
   menu("menu-settings", page(Page::Settings));
+  config.active = 1;
+  scheduler.automatic(0);
+  menu("menu-rctc", page(Page::Views));
+  scheduler.choose(View::Live);
+  config.active = 0;
   menu("menu-profiles", page(Page::Profiles));
   menu("menu-screens", page(Page::Screens));
   menu("menu-display", page(Page::Display));

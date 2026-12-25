@@ -87,6 +87,24 @@ class RaceDayTest(unittest.TestCase):
         self.assertNotEqual(rc_results.venue(self.day), today)
         self.assertIsNone(rctc.now_next(self.day)["eventName"])
 
+    def test_open_practice(self):
+        self.assertEqual(rctc.practice(self.day)["status"], "NONE")
+        self.wait(45)  # racing
+        self.day.action("practice")
+        self.wait(300)
+        self.assertEqual(rctc.now_next(self.day)["nextRace"]["status"], "PENDING")  # the race waits
+        now = rctc.practice(self.day)
+        self.assertEqual(now["status"], "RUNNING")
+        self.assertEqual([r["laps"] for r in now["rows"]], sorted((r["laps"] for r in now["rows"]), reverse=True))
+        for r in now["rows"]:
+            self.assertGreaterEqual(r["bestConsecutiveNMs"], 5 * r["bestLapMs"])
+        self.day.action("practice")
+        self.wait(20)
+        self.assertEqual(rctc.practice(self.day)["status"], "STOPPED")
+        self.assertEqual(rctc.practice(self.day)["rows"], now["rows"])
+        self.wait(20)
+        self.assertEqual(self.day.stage, "RACING")
+
     def test_an_unknown_action_or_race_is_refused(self):
         self.assertFalse(self.day.action("explode"))
         self.assertIsNone(rc_results.race(self.day, 5))

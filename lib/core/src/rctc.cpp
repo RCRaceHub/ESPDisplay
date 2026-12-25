@@ -2,6 +2,8 @@
 
 #include <ArduinoJson.h>
 
+#include <algorithm>
+
 #include "text.h"
 
 namespace rctc {
@@ -194,6 +196,58 @@ bool parseTicker(const std::string& json, Snapshot& out, bool& open) {
     rows.push_back(std::move(r));
   }
   out.drivers = std::move(rows);
+  return true;
+}
+
+void PracticeReader::add(const char* p, size_t size) {
+  for (const char* end = p + size; p < end && !bad_; p++) {
+    const char c = *p;
+    if (!quoted_ && c == '{' && ++depth_ == 2) rest_ += '0';
+    std::string& text = depth_ > 1 ? car_ : rest_;
+    text += c;
+    if (text.size() > 2048) bad_ = true;  // it is something else
+    if (escaped_) escaped_ = false;
+    else if (quoted_ && c == '\\') escaped_ = true;
+    else if (c == '"') quoted_ = !quoted_;
+    if (!quoted_ && c == '}' && --depth_ == 1) car();
+  }
+}
+
+void PracticeReader::car() {
+  JsonDocument doc;
+  if (deserializeJson(doc, car_)) bad_ = true;
+  PracticeRow r;
+  r.name = str(doc["name"]);
+  r.laps = doc["laps"] | 0;
+  r.lastMs = doc["lastLapMs"] | 0L;
+  r.bestMs = doc["bestLapMs"] | 0L;
+  r.averageMs = doc["bestConsecutiveNMs"] | 0L;  // the sum, until finish()
+  r.runs = doc["runs"] | 0;
+  rows_.push_back(std::move(r));
+  car_.clear();
+}
+
+bool PracticeReader::finish(std::shared_ptr<Practice>& out) {
+  JsonDocument doc;
+  if (bad_ || deserializeJson(doc, rest_)) return false;
+  const std::string status = doc["status"] | "";
+  if (status == "NONE") {
+    out = nullptr;
+    return true;
+  }
+  if ((status != "RUNNING" && status != "STOPPED") || !doc["rows"].is<JsonArray>()) return false;
+  auto p = std::make_shared<Practice>();
+  p->running = status == "RUNNING";
+  p->name = str(doc["sessionName"]);
+  p->averageOf = doc["bestLapN"] | 0;
+  p->rows = std::move(rows_);
+  for (PracticeRow& r : p->rows) r.averageMs = p->averageOf > 0 ? r.averageMs / p->averageOf : 0;
+  // RCTC has the most laps first, which says little when everybody comes and goes. Sorted in place, for the memory.
+  std::sort(p->rows.begin(), p->rows.end(), [](const PracticeRow& a, const PracticeRow& b) {
+    if (a.bestMs != b.bestMs) return b.bestMs == 0 || (a.bestMs > 0 && a.bestMs < b.bestMs);
+    return a.laps != b.laps ? a.laps > b.laps : a.name < b.name;
+  });
+  out = std::move(p);
   return true;
 }
 

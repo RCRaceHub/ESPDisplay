@@ -21,7 +21,7 @@ def now_next(day):
         if day.stage == "RACING":
             current = _race(day.race, "STOPPED" if day.stopped_at else "RUNNING")
         if day.stage == "COUNTDOWN":
-            following = _race(day.race, "GRID" if day.countdown() <= 30 else "PENDING")
+            following = _race(day.race, "GRID" if day.countdown() <= 30 and not day.practising() else "PENDING")
         else:
             following = _race(Race(day.number + 1, day.race_seconds), "PENDING")
     last = _race(day.finished[-1], "FINISHED") if day.finished and day.meeting_today else None
@@ -77,6 +77,17 @@ def ticker(day):
     names = [name for _, name, _ in race.cars] if day.meeting_today else []
     return {"nextRace": _race(race, "PENDING")["label"] if names else None, "nextDrivers": names, "marshals": [],
             "currentMarshals": [], "marshalsPending": False, "topQualifiers": []}
+
+
+def practice(day):
+    """Open practice, from the code of RCTC after 0.2.0-alpha.6: it isn't in its docs/api.md yet."""
+    p = day.practice
+    if not p:
+        return {"status": "NONE", "sessionName": None, "bestLapN": None, "rows": []}
+    ms = lambda seconds: seconds and _ms(seconds)
+    rows = [{"position": pos, "name": r["name"], "laps": r["laps"], "bestLapMs": ms(r["best"]), "bestConsecutiveNMs": ms(r["sum"]),
+             "lastLapMs": ms(r["last"]), "runs": r["runs"]} for pos, r in enumerate(p.rows(), 1)]
+    return {"status": "STOPPED" if p.ended else "RUNNING", "sessionName": "Mock practice", "bestLapN": p.AVERAGE_OF, "rows": rows}
 
 
 def races(day):

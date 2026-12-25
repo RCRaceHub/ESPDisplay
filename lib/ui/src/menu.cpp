@@ -20,6 +20,7 @@ const char* viewName(View v) {
     case View::Clock: return "Clock";
     case View::Weather: return "Weather";
     case View::Picture: return "Picture";
+    case View::Practice: return "Practice";
   }
   return "";
 }
@@ -40,6 +41,8 @@ int next(const std::vector<int>& choices, int value) {
 Menu views(const Profile& p, const Scheduler& s) {
   Menu m{"Choose a screen", 2, {}};
   for (View v : viewsFrom(p.source)) m.items.push_back({viewName(v), Action::ShowView, (int)v, "", s.isChosen(v)});
+  if (canShow(p.source, View::Practice))
+    m.items.push_back({viewName(View::Practice), Action::ShowView, (int)View::Practice, "", s.isChosen(View::Practice)});
   m.items.push_back({"Automatic", Action::Automatic, 0, "", s.isAutomatic()});
   m.items.push_back(link("Settings", Page::Settings));
   return m;

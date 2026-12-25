@@ -119,11 +119,13 @@ std::string gapText(const Row& r, bool leader) {
 }
 
 int header(Canvas& c, const Frame& f) {
+  // Practice needs no meeting, and has a name of its own.
+  const Practice* practice = f.view == View::Practice ? f.data->practice.get() : nullptr;
   int hh = c.px(26);
   c.box(0, 0, c.w, hh, kPanel);
-  c.box(0, 0, c.px(5), hh, phaseColour(f.data->phase));
+  c.box(0, 0, c.px(5), hh, practice && f.data->practising() ? kGreen : phaseColour(f.data->phase));
   int tw = f.time.empty() ? 0 : c.text(f.half.empty() ? f.time : f.time + " " + f.half, c.w - c.px(8), hh / 2, 13, kText, middle_right);
-  c.text(f.data->event, c.px(13), hh / 2, 11, kDim, middle_left, c.w - tw - c.px(30));
+  c.text(practice && !practice->name.empty() ? practice->name : f.data->event, c.px(13), hh / 2, 11, kDim, middle_left, c.w - tw - c.px(30));
   return hh;
 }
 
@@ -423,6 +425,116 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
   }
 }
 
+// To the thousandth, as RCTC times them. A lap is worth reading closely in practice.
+std::string exactLap(long ms) {
+  char b[24];
+  if (ms < 60000) snprintf(b, sizeof b, "%ld.%03ld", ms / 1000, ms % 1000);
+  else snprintf(b, sizeof b, "%ld:%02ld.%03ld", ms / 60000, ms / 1000 % 60, ms % 1000);
+  return b;
+}
+
+int practiceRows(Canvas& c, const Frame& f, int y, int bottom) {
+  const int fit = std::max(1, (bottom - y) / c.px(24));
+  return f.rows > 0 ? std::min(fit, f.rows) : fit;
+}
+
+// Part of the list of cars, fastest first, below y.
+void practiceTable(Canvas& c, const Frame& f, int y, int bottom, int page) {
+  const Practice& p = *f.data->practice;
+  const int last = c.w - c.px(80), laps = c.w - c.px(152), right = c.w - c.px(8), rowH = c.px(24);
+  c.text("Laps", laps, y + c.px(8), 9, kDim, middle_right);
+  c.text("Last", last, y + c.px(8), 9, kDim, middle_right);
+  c.text("Best", right, y + c.px(8), 9, kDim, middle_right);
+  y += c.px(17);
+  const int fit = practiceRows(c, f, y, bottom), n = p.rows.size();
+  for (int line = 0; line < fit && page * fit + line < n; line++, y += rowH) {
+    const int i = page * fit + line, mid = y + rowH / 2;
+    const PracticeRow& r = p.rows[i];
+    if (i == p.own) c.box(0, y, c.w, rowH, kBlue);
+    else if (line % 2 == 0) c.box(0, y, c.w, rowH, kPanel);
+    if (r.bestMs > 0) c.text(std::to_string(i + 1), c.px(24), mid, 13, i == 0 && i != p.own ? kGreen : kText, middle_right);
+    c.text(r.name, c.px(34), mid, 12, kText, middle_left, laps - c.px(34 + 34));
+    c.text(std::to_string(r.laps), laps, mid, 13, kText, middle_right);
+    if (r.lastMs > 0) c.text(formatLap(r.lastMs), last, mid, 12, i == p.own ? kText : kDim, middle_right);
+    if (r.bestMs > 0) c.text(formatLap(r.bestMs), right, mid, 12, kText, middle_right);
+  }
+}
+
+// The racer's own laps, to read between two runs.
+void ownPractice(Canvas& c, const Frame& f, int top) {
+  const Practice& p = *f.data->practice;
+  const PracticeRow& r = p.rows[p.own];
+  const int left = c.px(10), right = c.w - c.px(8);
+  const std::string label = p.namesake ? "Several cars have your name" : p.running ? "YOUR PRACTICE" : "PRACTICE ENDED";
+  const int room = right - left - c.text(label, left, top + c.px(12), 10, p.namesake ? kAmber : kBlue) - c.px(8);
+  c.text(f.racer, right, top + c.px(12), 10, kDim, middle_right, std::max(room, c.px(24)));
+  c.text("Last lap", left, top + c.px(29), 10, kDim);
+  if (r.lastMs > 0) {
+    const std::string lap = exactLap(r.lastMs);
+    const int x = left + c.text(lap, left, top + c.px(62), c.fit(lap, 36, c.px(170)), kText) + c.px(14);
+    const bool best = r.lastMs <= r.bestMs;
+    c.text(best ? "Your best" : "+" + exactLap(r.lastMs - r.bestMs), x, top + c.px(53), 16, best ? kGreen : kAmber);
+    if (!best) c.text("off your best", x, top + c.px(73), 10, kDim);
+  } else {
+    c.text("No lap yet", left, top + c.px(62), 24, kText);
+  }
+
+  const std::string average = p.averageOf > 0 ? "Best " + std::to_string(p.averageOf) + " avg" : "Average";
+  const std::string boxes[][2] = {{"Best lap", r.bestMs > 0 ? exactLap(r.bestMs) : "-"},
+                                  {average, r.averageMs > 0 ? exactLap(r.averageMs) : "-"},
+                                  {"Laps", std::to_string(r.laps)}};
+  const int gap = c.px(4), boxW = (c.w - c.px(12) - 2 * gap) / 3, y = top + c.px(92);
+  for (int i = 0; i < 3; i++) {
+    const int x = c.px(6) + i * (boxW + gap), inside = boxW - c.px(16);
+    c.box(x, y, boxW, c.px(48), kPanel, c.px(5));
+    c.text(boxes[i][0], x + c.px(8), y + c.px(13), c.fit(boxes[i][0], 10, inside), kDim);
+    c.text(boxes[i][1], x + c.px(8), y + c.px(33), c.fit(boxes[i][1], 16, inside), i == 0 && r.bestMs > 0 ? kGreen : kText);
+  }
+
+  std::string place = r.runs > 0 ? "Run " + std::to_string(r.runs) : "";
+  if (r.bestMs > 0) place += "   " + std::to_string(p.own + 1) + " of " + std::to_string(p.rows.size()) + " on best lap";
+  c.text(place, right, y + c.px(62), 10, kDim, middle_right);
+  if (p.namesake) {
+    c.text("It changes to whichever does a lap", left, y + c.px(84), 11, kDim, middle_left, right - left);
+    return;
+  }
+  if (p.recent.empty()) return;
+  c.text("Recent laps", left, y + c.px(62), 10, kDim);
+  const int each = (c.w - c.px(12)) / 5;
+  for (size_t i = 0; i < p.recent.size() && i < 5; i++) {
+    const std::string lap = p.recent[i] > 0 ? exactLap(p.recent[i]) : "-";
+    c.text(lap, c.px(6) + each * i + each / 2, y + c.px(84), c.fit(lap, 12, each - c.px(4)),
+           p.recent[i] == 0 ? kDim : p.recent[i] == r.bestMs ? kGreen : kText, middle_center);
+  }
+}
+
+void practiceView(Canvas& c, const Frame& f, int top, int bottom) {
+  if (!f.data->practice) return emptyView(c, "No practice on", top, bottom);
+  const Practice& p = *f.data->practice;
+  const bool missing = !f.racer.empty() && p.own < 0;
+  const int listTop = top + c.px(missing ? 86 : 24);
+  const int fit = practiceRows(c, f, listTop + c.px(17), bottom), pages = std::max<int>(1, (p.rows.size() + fit - 1) / fit);
+  // The racer's own laps take two turns, then a page of the list has one.
+  int turn = f.shownMs / kPageMs;
+  if (p.own >= 0) {
+    if (turn % 3 < 2) return ownPractice(c, f, top);
+    turn /= 3;
+  }
+  const int left = c.px(10), right = c.w - c.px(8), page = turn % pages;
+  if (missing) {
+    c.text(p.running ? "YOUR PRACTICE" : "PRACTICE ENDED", left, top + c.px(12), 10, kBlue);
+    c.text(f.racer, right, top + c.px(12), 10, kDim, middle_right, c.w / 2);
+    c.text(p.running ? "Not timed yet" : "No laps with your name", left, top + c.px(34), 20, kText);
+    c.text(p.running ? "Do a lap. If this stays, ask race control" : "Is your full name in the settings, as the", left, top + c.px(57), 10, kDim);
+    c.text(p.running ? "to put your name on your transponder" : "club has it?", left, top + c.px(73), 10, kDim);
+  } else {
+    c.text(p.running ? "PRACTICE" : "PRACTICE ENDED", c.px(8), top + c.px(13), 11, p.running ? kGreen : kBlue);
+    if (pages > 1) c.text(std::to_string(page + 1) + " of " + std::to_string(pages), right, top + c.px(13), 11, kDim, middle_right);
+  }
+  if (p.rows.empty()) return emptyView(c, p.running ? "No named cars yet" : "No named cars", listTop, bottom);
+  practiceTable(c, f, listTop, bottom, page);
+}
+
 std::string number(float v, int decimals) {
   char b[16];
   snprintf(b, sizeof b, "%.*f", decimals, v);
@@ -580,6 +692,7 @@ void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
     case View::MyRaces: myRacesView(c, f, y, bottom); break;
     case View::Weather: weatherView(c, f, y, bottom); break;
     case View::Picture: pictureView(c, f, y, bottom); break;
+    case View::Practice: practiceView(c, f, y, bottom); break;
   }
 }
 

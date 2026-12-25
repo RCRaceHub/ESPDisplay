@@ -18,9 +18,9 @@ It starts with three profiles: the mock meeting through RC-Results, the same mee
 
 Open <http://localhost:8765> while it runs.
 
-![Buttons to skip ahead, stop the race, drop the connection and turn off today's meeting](../images/mock-controls.png)
+![Buttons to skip ahead, stop the race, drop the connection, start open practice and turn off today's meeting](../images/mock-controls.png)
 
-The made-up meeting goes round by itself: countdown, grid, race, result, next race. The link at the bottom opens the simulated display's settings page.
+The made-up meeting goes round by itself: countdown, grid, race, result, next race. **Start or end open practice** holds it while cars practise, for the RCTC profile. The link at the bottom opens the simulated display's settings page.
 
 ## Mock race day for a real board
 

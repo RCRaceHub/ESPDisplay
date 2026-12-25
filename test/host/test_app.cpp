@@ -12,6 +12,7 @@
 #include "mock/card.h"
 #include "race_light.h"
 #include "rcresults.h"
+#include "rctc.h"
 #include "text.h"
 
 static int checks = 0, failures = 0;
@@ -165,7 +166,7 @@ constexpr int kTile1 = 48, kTile2 = 77, kTile4 = 135, kTile5 = 164, kTile6 = 193
 
 static void openSettings(Device& d, int row) {
   d.tap(160, 120);
-  d.tap(kLeft, kView6);
+  d.tap(d.config.profile().source == Source::Rctc ? kRight : kLeft, kView6);  // it has one more screen
   d.tap(160, row);
 }
 
@@ -486,6 +487,14 @@ static void raceLightNeeds() {
   };
   OK(needs("Alex Example", 50));
   OK(!needs("Alex Example", 0) && !needs("", 50));
+  // And whether there is open practice, which it is off for.
+  d.config.active = 1;
+  needs("Alex Example", 50);
+  d.tap(160, 120);
+  d.tap(kLeft, kView4);  // the clock
+  OK(d.app.needed()[(size_t)View::Practice]);
+  needs("", 50);
+  OK(!d.app.needed()[(size_t)View::Practice]);
 }
 
 // The two count the races each in their own way, so every list of four is tried on both.
@@ -516,6 +525,54 @@ static void raceLightAgreesWithMyRaces() {
     if (!(raceLight(s, d, 0) == expected) || !(raceLight(s, d, 500) == (doubt ? Light() : expected))) wrong++;
   }
   OK(wrong == 0);
+}
+
+static void practice() {
+  Device d;
+  d.config.active = 1;  // RCTC
+  d.config.display.racer = "Alex Example";
+  d.app.setConfig(d.config, d.now);
+  const Menu menu = makeMenu(Page::Views, d.config, Scheduler(), "", "");
+  OK(menu.items[9].text == "Practice" && menu.items.size() == 12);
+  for (const MenuItem& i : makeMenu(Page::Screens, d.config, Scheduler(), "", "").items) OK(i.text != "Practice");
+  d.data.phase = Phase::None;
+  auto p = std::make_shared<Practice>();
+  p->running = true;
+  for (int i = 1; i <= 9; i++) p->rows.push_back({"Car " + std::to_string(i), 9, 14000 + i, 14000 + i, 0, 1});
+  p->rows[3].name = "Alex Example";
+  p->own = 3;
+  p->recent = {14004, 0, 75123};
+  const std::string before = d.screen();
+  d.data.practice = p;
+  // Theirs for two turns, then a page of the list for one. It has two.
+  std::vector<std::string> turns;
+  for (int i = 0; i < 9; i++, d.now += 5000) turns.push_back(d.screen());
+  OK(turns[0] != before && turns[0] == turns[1] && turns[0] != turns[2] && turns[0] == turns[3]);
+  OK(turns[5] != turns[2] && turns[5] != turns[0] && turns[8] == turns[2]);
+  p->own = -1;
+  p->rows.clear();
+  OK(d.screen() != turns[0]);
+}
+
+// 60 cars, with no piece of memory left that would hold the whole answer.
+static void practiceInLittleRoom() {
+  std::string page = "{\"status\":\"RUNNING\",\"sessionName\":\"Morning\",\"bestLapN\":5,\"rows\":[";
+  for (int i = 1; i <= 60; i++)
+    page += std::string(i > 1 ? "," : "") + "{\"position\":" + std::to_string(i) + ",\"name\":\"Somebody With A Longname " + std::to_string(i) +
+            "\",\"laps\":100,\"bestLapMs\":14000,\"bestConsecutiveNMs\":72000,\"lastLapMs\":15000,\"runs\":4}";
+  page += "]}";
+  std::shared_ptr<Practice> p;
+  rctc::PracticeReader reader;
+  largestPiece = 6000;  // the rows are half as large on the board
+  bool ok = true;
+  try {
+    reader.add(page.data(), page.size());
+    ok = reader.finish(p);
+  } catch (const std::bad_alloc&) {
+    ok = false;
+  }
+  largestPiece = SIZE_MAX;
+  OK(page.size() > 8192 && ok && p && p->rows.size() == 60);
 }
 
 static void clockStyles() {
@@ -1153,6 +1210,8 @@ int main() {
   drawingWithoutRoom();
   raceLightNeeds();
   raceLightAgreesWithMyRaces();
+  practice();
+  practiceInLittleRoom();
   updating();
   memoryCard();
   clumsyTaps();
