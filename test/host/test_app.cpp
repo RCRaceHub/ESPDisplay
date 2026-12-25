@@ -12,6 +12,7 @@
 #include "mock/card.h"
 #include "race_light.h"
 #include "rcresults.h"
+#include "rctc.h"
 #include "text.h"
 
 static int checks = 0, failures = 0;
@@ -551,6 +552,27 @@ static void practice() {
   p->own = -1;
   p->rows.clear();
   OK(d.screen() != turns[0]);
+}
+
+// 60 cars, with no piece of memory left that would hold the whole answer.
+static void practiceInLittleRoom() {
+  std::string page = "{\"status\":\"RUNNING\",\"sessionName\":\"Morning\",\"bestLapN\":5,\"rows\":[";
+  for (int i = 1; i <= 60; i++)
+    page += std::string(i > 1 ? "," : "") + "{\"position\":" + std::to_string(i) + ",\"name\":\"Somebody With A Longname " + std::to_string(i) +
+            "\",\"laps\":100,\"bestLapMs\":14000,\"bestConsecutiveNMs\":72000,\"lastLapMs\":15000,\"runs\":4}";
+  page += "]}";
+  std::shared_ptr<Practice> p;
+  rctc::PracticeReader reader;
+  largestPiece = 6000;  // the rows are half as large on the board
+  bool ok = true;
+  try {
+    reader.add(page.data(), page.size());
+    ok = reader.finish(p);
+  } catch (const std::bad_alloc&) {
+    ok = false;
+  }
+  largestPiece = SIZE_MAX;
+  OK(page.size() > 8192 && ok && p && p->rows.size() == 60);
 }
 
 static void clockStyles() {
@@ -1189,6 +1211,7 @@ int main() {
   raceLightNeeds();
   raceLightAgreesWithMyRaces();
   practice();
+  practiceInLittleRoom();
   updating();
   memoryCard();
   clumsyTaps();

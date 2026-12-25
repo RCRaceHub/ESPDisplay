@@ -30,9 +30,24 @@ bool parseQualifying(const std::string& json, Snapshot& out);
 // the final below.
 bool parseTicker(const std::string& json, Snapshot& out, bool& open);
 
-// GET /boards/practice. Sets `out` to the session, or to null when there has been none. Which row is the racer's is for
-// the caller to find. RCTC has it since after 0.2.0-alpha.6.
-bool parsePractice(const std::string& json, std::shared_ptr<Practice>& out);
+// GET /boards/practice. RCTC has it since after 0.2.0-alpha.6. It is read as it arrives, a car at a time: with 60 cars
+// it is too big for the pieces that the display's memory is in after a while.
+class PracticeReader {
+ public:
+  void add(const char* piece, size_t size);
+  // Sets `out` to the session, or to null when there has been none. Which row is the racer's is for the caller to find.
+  // False when it wasn't one. Once only, as the rows go with it.
+  bool finish(std::shared_ptr<Practice>& out);
+
+ private:
+  void car();
+
+  std::vector<PracticeRow> rows_;
+  std::string rest_;  // the answer with a 0 for each car
+  std::string car_;
+  int depth_ = 0;
+  bool quoted_ = false, escaped_ = false, bad_ = false;
+};
 
 // GET /api/v1/public/events/{id}/races: every race of the event in running order. RCTC has it switched off at first.
 struct ListedRace {

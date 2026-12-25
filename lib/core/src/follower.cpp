@@ -168,18 +168,20 @@ void Follower::readPractice(const std::string& boards) {
   raceWasOn_ = data.raceOn();
   uint32_t every = practice_ && practice_->running && !data.raceOn() ? 2 * kSecond : 15 * kSecond;
   if (!practiceGiven_ && practiceFailures_ >= 3) every = kMinute;  // an older RCTC, most likely
-  std::string body;
   if (need[(size_t)View::Practice] && due(practiceAt_, every)) {
     std::shared_ptr<Practice> now;
-    if (out_.get(boards + "/practice", body, nullptr) && rctc::parsePractice(body, now)) {
+    rctc::PracticeReader reader;
+    if (out_.read(boards + "/practice", [&](const char* piece, size_t size) { reader.add(piece, size); }) && reader.finish(now)) {
       practiceGiven_ = true;
       practiceFailures_ = 0;
       if (now) findOwn(*now, practice_.get());
       practice_ = std::move(now);
-    } else if (++practiceFailures_ >= 3) {
-      practice_ = nullptr;  // the rest of RCTC answers, so nothing else would say that it is out of date
+    } else if (++practiceFailures_ >= 20) {
+      practice_ = nullptr;  // about a minute
     }
   }
+  // The rest of RCTC answers, so nothing else would say that this is out of date.
+  if (practiceFailures_ >= 3 && practice_ && !data.raceOn()) status = "Practice times not updating";
   data.practice = need[(size_t)View::Practice] ? practice_ : nullptr;  // no longer read, it would stay on for ever
 }
 

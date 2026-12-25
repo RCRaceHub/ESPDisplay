@@ -230,10 +230,14 @@ static void screens(int w, int h) {
     uint32_t at = 1000;
     std::string body;
     Outside outside{[&](const std::string& url, std::string& out, const char*) {
-                      out = url.find("now-next") != std::string::npos ? "{\"eventId\":null}" : url.find("practice") != std::string::npos ? body : "";
+                      out = url.find("now-next") != std::string::npos ? "{\"eventId\":null}" : "";
                       return !out.empty();
                     },
-                    [&] { return at; }, [](tm&) { return false; }, nullptr};
+                    [&] { return at; }, [](tm&) { return false; },
+                    [&](const std::string&, const std::function<void(const char*, size_t)>& use) {
+                      use(body.data(), body.size());
+                      return true;
+                    }};
     Follower f(p, outside);
     f.need.set((size_t)View::Practice);
     f.racer = racer = who;

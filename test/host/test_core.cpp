@@ -1142,10 +1142,16 @@ static void followRctcLists() {
   OK(!f.data.qualifying && f.data.lastResult.empty());
 }
 
+static bool parsePractice(const std::string& json, std::shared_ptr<Practice>& out) {
+  rctc::PracticeReader r;
+  for (size_t at = 0; at < json.size(); at += 7) r.add(json.data() + at, std::min<size_t>(7, json.size() - at));
+  return r.finish(out);
+}
+
 static void openPractice() {
   std::shared_ptr<Practice> p;
   const std::string page = fixture("practice.json");
-  OK(rctc::parsePractice(page, p));
+  OK(parsePractice(page, p));
   OK(p->running);
   EQ(p->name, "Sunday practice");
   EQ(p->rows.size(), 8u);
@@ -1155,8 +1161,14 @@ static void openPractice() {
   EQ(p->rows[1].runs, 3);
   EQ(p->rows[6].averageMs, 0);
   EQ(p->rows[7].name, "Hal Fixture");  // no lap yet
-  OK(!rctc::parsePractice("<html>", p) && !rctc::parsePractice("{}", p) && !rctc::parsePractice("{\"status\":\"RUNNING\"}", p) && p);
-  OK(rctc::parsePractice("{\"status\":\"NONE\",\"sessionName\":null,\"bestLapN\":null,\"rows\":[]}", p) && !p);
+  OK(!parsePractice("<html>", p) && !parsePractice("{}", p) && !parsePractice("{\"status\":\"RUNNING\"}", p) && p);
+  OK(parsePractice("{\"status\":\"NONE\",\"sessionName\":null,\"bestLapN\":null,\"rows\":[]}", p) && !p);
+  // In any order, and with what looks like the end of a car in a name.
+  OK(parsePractice("{\"rows\":[{\"name\":\"Al \\\"}{\\\" Bo\",\"laps\":2,\"bestLapMs\":9000}, {\"name\":\"Cy\"}],\"status\":\"STOPPED\"}", p));
+  EQ(p->rows.size(), 2u);
+  EQ(p->rows[0].name, "Al \"}{\" Bo");
+  EQ(p->rows[1].name, "Cy");
+  OK(!parsePractice(page.substr(0, page.rfind("}")), p) && !parsePractice(page.substr(0, 700), p));
 }
 
 static std::string practiceRow(const char* name, int laps, long last, long best = 14000) {
@@ -1275,7 +1287,7 @@ static void followPractice() {
   OK(f.data.practice);
   board = noEvent;
 
-  // Two failures are common; after that it can't be trusted, as nothing on screen would say it's old.
+  // Two failures are common; after that it says so, and in the end it goes.
   site.now += 15000;
   mine(6, 14006);
   page.clear();
@@ -1284,7 +1296,10 @@ static void followPractice() {
     f.step();
     return f.data.practice != nullptr;
   };
-  OK(step(3000) && step(3000) && !step(3000) && f.status.empty());
+  OK(step(3000) && step(3000) && f.status.empty());
+  OK(step(3000) && f.status == "Practice times not updating" && f.data.practising());
+  for (int i = 0; i < 16; i++) step(3000);
+  OK(f.data.practising() && !step(3000) && f.status.empty());
   // With no meeting on, one missed request isn't a lost connection either.
   mine(6, 14006);
   site.now += 15000;

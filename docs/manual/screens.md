@@ -66,6 +66,7 @@ For open practice with RCTC, where cars come and go with no heats. It comes up b
 - **Your name:** RCTC lists only the cars it has a name for, from the entries of the event the practice belongs to. Otherwise, ask race control to name your transponder on their practice page. It goes by your whole name, as RCTC doesn't give out transponder numbers.
 - **Recent laps** are the ones the display saw, newest first. A dash is a lap that went by while it couldn't see, such as with the WiFi down. They start again when the display restarts.
 - **Average** is over your best few laps in a row. The club chooses how many.
+- If only the practice times stop coming, it says "Practice times not updating" for about a minute, then goes back to the other screens.
 - Practice laps don't go in the [race log](race-log.md).
 
 ## Race screens
