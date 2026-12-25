@@ -14,7 +14,7 @@ GitHub runs these on every pull request and every change to `main`.
 
 Each run on GitHub keeps the compiled firmware (`firmware` for a first install over USB, `rc-display` for [a memory card](../manual/updating.md)), the pictures and the built manual under **Artifacts**.
 
-Nothing tests `src/main.cpp` (starting up), `src/feed.cpp` (fetching) or `src/store.cpp` (the display's own storage) apart from compiling them, so try a change to those on a board.
+Nothing tests `src/main.cpp` (starting up), `src/feed.cpp` (fetching), `src/store.cpp` (the display's own storage), `src/board.h` (the screen and touch), `src/led.cpp` or `src/wifi_memory.cpp` apart from compiling them, so try a change to those on a board.
 
 None of them uses a real board, the live RC-Results site or a running copy of RCTC. The settings page test uses the simulator's server; the device's own (`src/web.cpp`) is checked for having the same addresses, and for how it takes and refuses pictures and the time, with a pretend web server.
 

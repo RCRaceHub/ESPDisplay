@@ -32,7 +32,7 @@ The settings page makes every picture 320 x 240 and turns it into a plain JPG be
 
 The flash has two halves for the firmware, of 1,966,080 bytes each. An update goes in the half that isn't running. A build that doesn't fit in one can't be installed at all, over USB either, so keep an eye on the size that `python dev.py build` prints. In December 2026 it was 93% full, with about 140 KB left.
 
-A new version runs on trial until it calls `update::works()`, 30 seconds after it has joined WiFi. If it restarts before that, for any reason, the ESP32 starts the old version again. One that hangs stays until the power is switched off and on. So call it before any restart that the user asks for.
+A new version runs on trial until it calls `update::works()`, 30 seconds after it has joined WiFi, or has started without it because it has saved races to show. If it restarts before that, for any reason, the ESP32 starts the old version again. One that hangs stays until the power is switched off and on. So call it before any restart that the user asks for.
 
 `tools/version.py` names each build after its Git commit. A `+` at the end means it had changes that weren't committed.
 

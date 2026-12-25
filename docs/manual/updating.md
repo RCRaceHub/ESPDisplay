@@ -17,13 +17,13 @@ Only install files from this project. The display checks that a file is meant fo
 
 ## 2. Install it
 
-Put the card in the display while it's on WiFi, as it has no menu until then. Tap the screen, then **Settings**, **Memory card** and **Update the display**. It shows the version on the card and the one it has now.
+Put the card in the display once it's on WiFi. Without WiFi it only has a menu if it is showing saved races. Tap the screen, then **Settings**, **Memory card** and **Update the display**. It shows the version on the card and the one it has now.
 
 | Ready to install | Installing | Done |
 |---|---|---|
 | ![The two versions and an Install button](../images/update-found.png) | ![Progress](../images/update-installing.png) | ![Updated](../images/update-done.png) |
 
-Tap **Install**. The display restarts, copies the file, checks it and restarts again. Leave the power on for 30 seconds after it has joined the WiFi, as the new version is on trial until then. You can then take the card out.
+Tap **Install**. The display restarts, copies the file, checks it and restarts again. Leave the power on for 30 seconds after it has joined the WiFi or shows your saved races, as the new version is on trial until then. You can then take the card out.
 
 An older version can be installed the same way, if it also has **Memory card** in its settings.
 
@@ -42,6 +42,6 @@ The old version stays on the display until the new one has run properly, so a ba
 | **The card stopped answering** | It came out or is faulty. Try again, or another card |
 | **Can't write to the display's memory** | Try again. If it stays, use USB |
 | **The file is damaged. Copy it again** | The copy was cut short or went wrong |
-| **Update undone** | The new version stopped or lost power in its first 30 seconds, or couldn't join the WiFi. The display is back on the version it had. If the new one hangs, switch the display off and on to get here |
+| **Update undone** | The new version stopped or lost power in its first 30 seconds, or couldn't join the WiFi and had no saved races to show. The display is back on the version it had. If the new one hangs, switch the display off and on to get here |
 
 ![Update undone](../images/update-undone.png)

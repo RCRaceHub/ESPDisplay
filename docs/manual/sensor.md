@@ -5,7 +5,7 @@ A small BME280 sensor on the stand gives the **Weather** screen its temperature,
 ![Weather screen](../images/weather.png)
 
 !!! note "Readings not compared yet"
-    A real display has found its sensor with this wiring, but its readings haven't been checked against another thermometer.
+    A real display has found its sensor with the four wires below, but its readings haven't been checked against another thermometer.
 
 ## What to buy
 
@@ -38,5 +38,6 @@ Tap the screen, then **Weather**. To have it come up by itself, [add it to **Aut
 ## If it isn't found
 
 - Check the four wires against the table. Swapped SDA and SCL is the usual mistake, and does no harm.
+- If it has six pins and comes and goes, check that CSB is joined to 3.3V and SDO to GND.
 - Check it's a BME280 and not a BMP280.
 - You can plug it back in without restarting. The screen finds it within 10 seconds. When unplugged, the last reading stays for up to 30 seconds.
