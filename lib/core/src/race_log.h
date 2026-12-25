@@ -6,6 +6,8 @@
 
 #include "follower.h"
 
+constexpr const char* kRaceLogFile = "/race-log.csv";  // on the card
+
 // Writes the racer's own finished races to a spreadsheet file (CSV), a row for each race with its lap times at the end.
 // It reads a race once its result is out, whichever screen is showing, and only while no race is on track.
 class RaceLog {

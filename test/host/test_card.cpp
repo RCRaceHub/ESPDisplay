@@ -406,6 +406,42 @@ static void settingsFromThePage() {
   OK(put(configToJson(config, false)).code == 503 && saves == 1);  // and it carries on
 }
 
+static void raceLogFromThePage() {
+  Config config = defaultConfig();
+  config.display.pin = "2468";  // only for changes
+  web::begin(config, [](const Config&) { return true; }, [] {});
+  WebServer& server = *WebServer::last;
+  auto get = [&](size_t room = SIZE_MAX, std::function<void()> pause = {}) {
+    server.client() = {};
+    server.client().room = room;
+    server.client().pause = pause;
+    auto answer = server.request(HTTP_GET, "/api/race-log.csv", {}, "");
+    OK(SD.mounts == SD.unmounts);
+    return answer;
+  };
+  fit();
+  OK(get().code == 404 && server.client().written.empty());
+  std::string log;
+  for (int i = 0; log.size() < 5000; i++) log += "2026-12-13,14:05,Race " + std::to_string(i) + "\r\n";
+  std::ofstream(root / "race-log.csv") << log;
+  SD.contents["/race-log.csv"] = log;
+  OK(get().code == 200 && server.client().written == log && server.promised == log.size());
+  // Cut short, by the phone, a slow WiFi or the card. It always lets go of the card.
+  OK(get(1500).code == 200 && server.client().written.size() == 1500);
+  get(SIZE_MAX, [] { clockMs += 9000; });
+  OK(server.client().written.size() == 3 * 1024);
+  SD.failsAt = 2048;
+  get();
+  OK(server.client().written == log.substr(0, 2048) && server.promised == log.size());
+  SD.failsAt = SIZE_MAX;
+  unused = 20000;
+  OK(get().text == card::problem(State::Busy));
+  unused = 100000;
+  SPI.fitted = false;
+  const auto none = get();
+  OK(none.code == 503 && none.text == card::problem(State::Missing));
+}
+
 int main() {
   finding();
   sharing();
@@ -416,6 +452,7 @@ int main() {
   picturesFromThePage();
   timeFromThePage();
   settingsFromThePage();
+  raceLogFromThePage();
   std::filesystem::remove_all(root);
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;
