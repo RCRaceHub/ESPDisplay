@@ -85,7 +85,7 @@ void Follower::result(bool ok, const std::string& problem) {
     status.clear();
     data.connected = true;
     data.readAt = out_.millis();
-  } else if (failures_ >= 3 || data.event.empty()) {
+  } else if (failures_ >= 3 || (data.event.empty() && !data.practice)) {
     status = problem;
     data.connected = false;
   }
@@ -107,6 +107,7 @@ uint32_t Follower::stepRctc() {
   finishedKnown = true;
   onTrack = data.phase == Phase::Racing || data.phase == Phase::Stopped ? ids_.currentId : 0;
   reached = true;
+  readPractice(base);
   if (ids_.currentId > 0) {
     std::string race = base + "/races/" + std::to_string(ids_.currentId);
     if (out_.get(race + "/live-timing", body, nullptr)) rctc::parseLive(body, data);
@@ -155,6 +156,66 @@ uint32_t Follower::stepRctc() {
     listsRead = (ids_.nextId == 0 || driversRead_) && (listedRead_ || (listedFailures_ >= 3 && !data.coming->empty()));
   }
   return data.phase == Phase::Racing ? 1500 : 3000;
+}
+
+void Follower::readPractice(const std::string& boards) {
+  if (racer != practiceFor_) {  // somebody else's laps are never to be shown as the racer's
+    practice_ = nullptr;
+    practiceFor_ = racer;
+    practiceAt_ = 0;
+  }
+  if (raceWasOn_ && !data.raceOn()) practiceAt_ = 0;  // it can be on again straight after
+  raceWasOn_ = data.raceOn();
+  uint32_t every = practice_ && practice_->running && !data.raceOn() ? 2 * kSecond : 15 * kSecond;
+  if (!practiceGiven_ && practiceFailures_ >= 3) every = kMinute;  // an older RCTC, most likely
+  std::string body;
+  if (need[(size_t)View::Practice] && due(practiceAt_, every)) {
+    std::shared_ptr<Practice> now;
+    if (out_.get(boards + "/practice", body, nullptr) && rctc::parsePractice(body, now)) {
+      practiceGiven_ = true;
+      practiceFailures_ = 0;
+      if (now) findOwn(*now, practice_.get());
+      practice_ = std::move(now);
+    } else if (++practiceFailures_ >= 3) {
+      practice_ = nullptr;  // the rest of RCTC answers, so nothing else would say that it is out of date
+    }
+  }
+  data.practice = practice_;
+}
+
+// Picks out the racer's car, by the whole name as RCTC gives no transponders here. `before` is what was read last.
+void Follower::findOwn(Practice& now, const Practice* before) const {
+  constexpr size_t kRecent = 5;
+  const std::string name = toAscii(racer);
+  std::vector<int> cars;
+  for (size_t i = 0; i < now.rows.size(); i++)
+    if (sameName(now.rows[i].name, name)) cars.push_back(i);
+  if (cars.empty()) return;
+  now.own = cars[0];
+  now.namesake = cars.size() > 1;
+  const PracticeRow* was = before && before->own >= 0 ? &before->rows[before->own] : nullptr;
+  if (now.namesake) {
+    // Two cars, or two drivers. Nothing tells which is which from one time to the next, so their laps aren't collected.
+    auto same = [](const PracticeRow& a, const PracticeRow& b) { return a.laps == b.laps && a.lastMs == b.lastMs && a.bestMs == b.bestMs; };
+    for (int i : cars)
+      if (was && same(now.rows[i], *was)) now.own = i;
+    for (int i : cars) {
+      const bool still = !before || std::any_of(before->rows.begin(), before->rows.end(), [&](const PracticeRow& r) {
+        return sameName(r.name, name) && same(r, now.rows[i]);
+      });
+      if (!still) now.own = i;
+    }
+    return;
+  }
+  const PracticeRow& own = now.rows[now.own];
+  // Nothing says that it is another session, apart from what can't be in the same one.
+  const bool goesOn = was && !before->namesake && before->name == now.name && (before->running || !now.running) && own.laps >= was->laps;
+  if (goesOn) now.recent = before->recent;
+  const int done = goesOn ? own.laps - was->laps : std::min(own.laps, 1);
+  if (done == 0 || own.lastMs == 0) return;
+  now.recent.insert(now.recent.begin(), std::min<size_t>(done, kRecent), 0);  // only the last of them is given
+  now.recent[0] = own.lastMs;
+  if (now.recent.size() > kRecent) now.recent.resize(kRecent);
 }
 
 void Follower::listRctcRaces() {

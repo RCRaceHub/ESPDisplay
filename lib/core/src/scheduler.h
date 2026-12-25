@@ -2,7 +2,8 @@
 #include "config.h"
 #include "model.h"
 
-// Decides which view is on screen: the live race while one is on, else the profile's views in turn.
+// Decides which view is on screen: open practice or the live race while one is on, else the profile's
+// views in turn.
 // A view chosen from the menu stays on screen until another choice.
 class Scheduler {
  public:

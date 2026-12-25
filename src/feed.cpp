@@ -397,6 +397,7 @@ void setConfig(Config c) {
   if (c.display.racer != config.display.racer || c.display.transponders != config.display.transponders) {
     shared.coming.reset();  // marked for somebody else; the next read, which can take a while, marks them again
     shared.savedAt = {};
+    shared.practice.reset();
   }
   config = std::move(c);
   if (same) return;  // a change to the display or the screens keeps the race on show

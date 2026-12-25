@@ -6,6 +6,7 @@ static constexpr int32_t kTrustMs = 3 * 60000;  // the colour, once the connecti
 static Light turnLight(const Snapshot& s, uint32_t now) {
   // There is no telling how many of the saved ones have been run since.
   if (!s.coming || s.isSaved()) return {};
+  if (s.practising()) return {};  // the first race can be hours away, with nothing to get ready for yet
   int before = 0;
   for (const ComingRace& r : *s.coming) {
     // As in nextRace in views.cpp: who moved up is driving, not looking at this.

@@ -29,6 +29,7 @@ std::vector<View>& viewsFrom(Source s) {
 }
 
 bool canShow(Source s, View v) {
+  if (v == View::Practice) return s == Source::Rctc;
   const auto& all = viewsFrom(s);
   return std::find(all.begin(), all.end(), v) != all.end();
 }

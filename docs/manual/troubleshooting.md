@@ -29,7 +29,7 @@
 
 - RC-Results has no public feed for other devices, so the display reads its web pages: the live page every 5 seconds, or every 15 to 30 when there has been no race or countdown for a while. On a phone's hotspot that is about 7 MB an hour while there is racing, and 2 to 3 MB in a long break.
 - RC-Results doesn't give last-lap times, so its live screen shows best laps. RCTC's shows last laps.
-- RCTC can change the addresses the display uses between its versions. The display was written for RCTC 0.2.0-alpha.6, from its source, and hasn't been tried with a running copy yet.
+- RCTC can change the addresses the display uses between its versions. The display was written for RCTC 0.2.0-alpha.6, from its source, and hasn't been tried with a running copy yet. **Practice** was written from the newer source of 25 December 2026 (commit 9b302e1).
 
 ## Still stuck?
 

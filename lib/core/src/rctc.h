@@ -30,6 +30,10 @@ bool parseQualifying(const std::string& json, Snapshot& out);
 // the final below.
 bool parseTicker(const std::string& json, Snapshot& out, bool& open);
 
+// GET /boards/practice. Sets `out` to the session, or to null when there has been none. Which row is the racer's is for
+// the caller to find. RCTC has it since after 0.2.0-alpha.6.
+bool parsePractice(const std::string& json, std::shared_ptr<Practice>& out);
+
 // GET /api/v1/public/events/{id}/races: every race of the event in running order. RCTC has it switched off at first.
 struct ListedRace {
   long id = 0;

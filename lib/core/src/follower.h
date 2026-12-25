@@ -56,6 +56,8 @@ class Follower {
   void readDrivers(const std::string& site);
   void listRaces(const std::string& site);
   void listRctcRaces();
+  void readPractice(const std::string& boards);
+  void findOwn(Practice& now, const Practice* before) const;
   struct Heat {
     int race = 0;
     std::string name;
@@ -107,6 +109,12 @@ class Follower {
   int listedFailures_ = 0;  // for this event, until it has been read
   std::string markedFor_;   // whose races `data.coming` marks
   long listedOf_ = 0;    // the event
+  std::shared_ptr<const Practice> practice_;  // RCTC: as in `data`, which starts again with each event
+  std::string practiceFor_;  // whose laps it has picked out
+  uint32_t practiceAt_ = 0;
+  int practiceFailures_ = 0;
+  bool practiceGiven_ = false;  // this RCTC is new enough to have it
+  bool raceWasOn_ = false;
   long listedNext_ = 0;  // the next race when it was read
   rcresults::Place place_;
 };

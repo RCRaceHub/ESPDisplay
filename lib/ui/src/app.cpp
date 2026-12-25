@@ -172,7 +172,10 @@ void App::picturesChanged() {
 Views App::needed() const {
   Views n = scheduler_.needed(config_.profile());
   // The LED goes by the same races, whichever screen is up.
-  if (config_.display.led > 0 && !config_.display.racer.empty()) n.set((size_t)View::MyRaces);
+  if (config_.display.led > 0 && !config_.display.racer.empty()) {
+    n.set((size_t)View::MyRaces);
+    if (canShow(config_.profile().source, View::Practice)) n.set((size_t)View::Practice);  // it is off during practice
+  }
   return n;
 }
 

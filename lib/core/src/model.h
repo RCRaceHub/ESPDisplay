@@ -96,6 +96,25 @@ struct ComingRace {
   bool open = false;  // more drivers can still be added; RCTC only
 };
 
+// Open practice, which has no heats: each car's laps, for as long as the session lasts. RCTC only.
+struct PracticeRow {
+  std::string name;
+  int laps = 0;
+  long lastMs = 0;  // 0 = none yet, as for the other two
+  long bestMs = 0;
+  long averageMs = 0;  // of their best few laps in a row
+  int runs = 0;        // times out on the track
+};
+struct Practice {
+  std::string name;
+  bool running = false;  // false once it has ended
+  int averageOf = 0;     // how many laps `averageMs` is over
+  std::vector<PracticeRow> rows;  // fastest lap first
+  int own = -1;           // the racer's among `rows`; -1 for none
+  bool namesake = false;  // more than one car has the racer's name, and `own` is the one that last did a lap
+  std::vector<long> recent;  // the racer's latest laps, newest first; 0 for one that went by unseen
+};
+
 struct Snapshot {
   std::string event;
   bool connected = true;  // false while the source can't be read, so the rest may be out of date
@@ -115,7 +134,10 @@ struct Snapshot {
   bool racerFound = false;  // in any list, so the name is right
   tm savedAt = {};          // when `coming` was read, if it is from before a restart; tm_mday 0 = it is up to date
   bool isSaved() const { return savedAt.tm_mday > 0; }
+  bool raceOn() const { return phase == Phase::Racing || phase == Phase::Grid || phase == Phase::Stopped; }
+  bool practising() const { return practice && practice->running && !raceOn(); }  // a race goes first
   std::string listedAs;     // who has the racer's transponder in the lists, when the racer isn't in them
+  std::shared_ptr<const Practice> practice;  // on now, or the latest that has ended; null for none
   std::shared_ptr<const Weather> weather;  // from the stand, whichever the source; null with no sensor
   bool picture = false;  // whether there may be one to show; App keeps it
 };

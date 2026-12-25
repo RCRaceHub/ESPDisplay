@@ -41,6 +41,44 @@ class Race:
         return rows
 
 
+class Practice:
+    """Open practice: cars come and go for an hour. RCTC only."""
+
+    PAUSE, AVERAGE_OF = 30, 5
+
+    def __init__(self, seconds=3600):
+        self.since = time.monotonic()
+        self.ended = None
+        rng = random.Random(7)
+        self.cars = []
+        for name in DRIVERS:
+            pace, t, run = rng.uniform(9.5, 12.0), rng.uniform(1, 40), 0
+            crossings = []  # when, the lap it ended if any, and which run it is in
+            while t < seconds:
+                run += 1
+                crossings.append((t, None, run))
+                for _ in range(rng.randint(6, 15)):
+                    lap = pace * rng.uniform(0.96, 1.06)
+                    t += lap
+                    crossings.append((t, lap, run))
+                t += rng.uniform(self.PAUSE + 10, 120)
+            self.cars.append((name, crossings))
+
+    def rows(self):
+        elapsed = (self.ended or time.monotonic()) - self.since
+        rows = []
+        for name, crossings in self.cars:
+            seen = [c for c in crossings if c[0] <= elapsed]
+            laps = [(lap, run) for _, lap, run in seen if lap]
+            n = self.AVERAGE_OF
+            spells = [laps[i:i + n] for i in range(len(laps) - n + 1)]
+            sums = [sum(lap for lap, _ in s) for s in spells if s[0][1] == s[-1][1]]  # in one run
+            if seen:
+                rows.append({"name": name, "laps": len(laps), "last": laps[-1][0] if laps else None,
+                             "best": min(laps)[0] if laps else None, "sum": min(sums, default=None), "runs": seen[-1][2]})
+        return sorted(rows, key=lambda r: (-r["laps"], r["best"] or 0))
+
+
 class RaceDay:
     """COUNTDOWN, then RACING (STOPPED if paused), then RESULT, then the next race."""
 
@@ -53,6 +91,7 @@ class RaceDay:
         self.finished = []
         self.offline_until = 0
         self.meeting_today = True
+        self.practice = None  # the latest
         self.stage, self.since, self.stopped_at = "COUNTDOWN", time.monotonic(), None
         self.race = Race(0, race_seconds)
 
@@ -64,7 +103,9 @@ class RaceDay:
 
     def update(self):
         with self.lock:
-            if self.stage == "COUNTDOWN" and self.elapsed() >= self.countdown_seconds:
+            if self.practising():
+                self.since = time.monotonic()  # the race waits for it
+            elif self.stage == "COUNTDOWN" and self.elapsed() >= self.countdown_seconds:
                 self._enter("RACING")
             elif self.stage == "RACING" and self.elapsed() >= self.race.length:
                 self.race.ended = time.time()
@@ -78,7 +119,12 @@ class RaceDay:
     def action(self, name):
         with self.lock:
             self.update()
-            if name == "next":  # to the next stage
+            if name == "practice" and not self.practising():  # a race that is on starts again after it
+                self._enter("COUNTDOWN")
+                self.practice = Practice()
+            elif self.practising() and name in ("practice", "next"):
+                self.practice.ended = time.monotonic()
+            elif name == "next":  # to the next stage
                 skip = {"COUNTDOWN": self.countdown_seconds, "RACING": self.race.length, "RESULT": self.result_seconds}[self.stage]
                 self.since, self.stopped_at = time.monotonic() - skip, None
             elif name == "stop" and self.stage == "RACING":
@@ -95,6 +141,9 @@ class RaceDay:
                 return False
             self.update()
             return True
+
+    def practising(self):
+        return self.practice is not None and not self.practice.ended
 
     def offline(self):
         return time.monotonic() < self.offline_until
@@ -126,5 +175,7 @@ class RaceDay:
         final = f" {r.final} Final" if r.final else ""
         stage = "STOPPED" if self.stopped_at else self.stage
         t = self.countdown() if self.stage == "COUNTDOWN" else self.elapsed()
+        if self.practising():
+            stage, t = "OPEN PRACTICE BEFORE IT", time.monotonic() - self.practice.since
         return {"race": f"{r.phase} race {r.number}, {r.class_name}{final}", "stage": stage, "seconds": int(t),
                 "offline": self.offline(), "meeting": self.meeting_today}

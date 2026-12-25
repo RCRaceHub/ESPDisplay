@@ -2,6 +2,8 @@
 
 #include <ArduinoJson.h>
 
+#include <algorithm>
+
 #include "text.h"
 
 namespace rctc {
@@ -194,6 +196,39 @@ bool parseTicker(const std::string& json, Snapshot& out, bool& open) {
     rows.push_back(std::move(r));
   }
   out.drivers = std::move(rows);
+  return true;
+}
+
+bool parsePractice(const std::string& json, std::shared_ptr<Practice>& out) {
+  JsonDocument filter, doc;
+  filter["status"] = filter["sessionName"] = filter["bestLapN"] = true;
+  for (const char* k : {"name", "laps", "bestLapMs", "bestConsecutiveNMs", "lastLapMs", "runs"}) filter["rows"][0][k] = true;
+  if (deserializeJson(doc, json, DeserializationOption::Filter(filter))) return false;
+  const std::string status = doc["status"] | "";
+  if (status == "NONE") {
+    out = nullptr;
+    return true;
+  }
+  if ((status != "RUNNING" && status != "STOPPED") || !doc["rows"].is<JsonArray>()) return false;
+  auto p = std::make_shared<Practice>();
+  p->running = status == "RUNNING";
+  p->name = str(doc["sessionName"]);
+  p->averageOf = doc["bestLapN"] | 0;
+  for (JsonObjectConst o : doc["rows"].as<JsonArrayConst>()) {
+    PracticeRow r;
+    r.name = str(o["name"]);
+    r.laps = o["laps"] | 0;
+    r.lastMs = o["lastLapMs"] | 0L;
+    r.bestMs = o["bestLapMs"] | 0L;
+    if (p->averageOf > 0) r.averageMs = (o["bestConsecutiveNMs"] | 0L) / p->averageOf;  // it is their sum
+    r.runs = o["runs"] | 0;
+    p->rows.push_back(std::move(r));
+  }
+  // RCTC has the most laps first, which says little when everybody comes and goes.
+  std::stable_sort(p->rows.begin(), p->rows.end(), [](const PracticeRow& a, const PracticeRow& b) {
+    return a.bestMs > 0 && (b.bestMs == 0 || a.bestMs < b.bestMs);
+  });
+  out = std::move(p);
   return true;
 }
 

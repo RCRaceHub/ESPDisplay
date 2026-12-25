@@ -711,6 +711,7 @@ static void screensPerSource() {
   using Views = std::vector<View>;
   for (Source s : {Source::RcResults, Source::Rctc})
     for (View v : {View::Clock, View::NowNext, View::Live, View::LastResult, View::Qualifying, View::NextDrivers, View::MyRaces, View::Weather, View::Picture}) OK(canShow(s, v));
+  OK(canShow(Source::Rctc, View::Practice) && !canShow(Source::RcResults, View::Practice));
 
   Config c = defaultConfig();
   c.profiles[0].views = c.profiles[1].views = {View::LastResult, View::NowNext, View::Clock};
@@ -1139,6 +1140,207 @@ static void followRctcLists() {
   site.pages["/boards/now-next"] = changed(fixture("now-next.json"), "\"eventId\":7", "\"eventId\":8");
   f.step();
   OK(!f.data.qualifying && f.data.lastResult.empty());
+}
+
+static void openPractice() {
+  std::shared_ptr<Practice> p;
+  const std::string page = fixture("practice.json");
+  OK(rctc::parsePractice(page, p));
+  OK(p->running);
+  EQ(p->name, "Sunday practice");
+  EQ(p->rows.size(), 8u);
+  EQ(p->rows[0].name, "Casey Test");  // the fastest, not the one with the most laps
+  EQ(p->rows[1].name, "Zoe Example");
+  EQ(p->rows[1].averageMs, 14731);  // RCTC gives the sum
+  EQ(p->rows[1].runs, 3);
+  EQ(p->rows[6].averageMs, 0);
+  EQ(p->rows[7].name, "Hal Fixture");  // no lap yet
+  OK(!rctc::parsePractice("<html>", p) && !rctc::parsePractice("{}", p) && !rctc::parsePractice("{\"status\":\"RUNNING\"}", p) && p);
+  OK(rctc::parsePractice("{\"status\":\"NONE\",\"sessionName\":null,\"bestLapN\":null,\"rows\":[]}", p) && !p);
+}
+
+static std::string practiceRow(const char* name, int laps, long last, long best = 14000) {
+  return "{\"name\":\"" + std::string(name) + "\",\"laps\":" + std::to_string(laps) + ",\"lastLapMs\":" + std::to_string(last) +
+         ",\"bestLapMs\":" + std::to_string(best) + ",\"runs\":1}";
+}
+static std::string practicePage(const std::string& rows, const char* status = "RUNNING", const char* session = "Morning") {
+  return "{\"status\":\"" + std::string(status) + "\",\"sessionName\":\"" + session + "\",\"bestLapN\":5,\"rows\":[" + rows + "]}";
+}
+
+static void followPractice() {
+  FakeSite site;
+  std::string &board = site.pages["/boards/now-next"], &page = site.pages["/boards/practice"];
+  const std::string noEvent = "{\"eventId\":null,\"eventName\":null,\"currentRace\":null,\"nextRace\":null}";
+  board = noEvent;
+  Profile p;
+  p.source = Source::Rctc;
+  p.rctcUrl = "http://10.0.0.2:8080";
+  Follower f(p, site.outside);
+  f.racer = "example ALEX";
+  page = practicePage(practiceRow("Bo Sample", 9, 13500, 13000) + "," + practiceRow("Alex Example", 4, 14100));
+  f.step();
+  EQ(site.count("practice"), 0);  // nobody asked
+  OK(!f.data.practice);
+  f.need.set((size_t)View::Practice);
+  auto read = [&](const std::string& now) {
+    page = now;
+    site.now += 3000;
+    f.step();
+    std::string s;
+    if (f.data.practice)
+      for (long ms : f.data.practice->recent) s += std::to_string(ms) + " ";
+    return s;
+  };
+  auto mine = [&](int laps, long last, const char* status = "RUNNING", const char* session = "Morning") {
+    return read(practicePage(practiceRow("Bo Sample", 9, 13500, 13000) + "," + practiceRow("Alex Example", laps, last), status, session));
+  };
+  EQ(mine(4, 14100), "14100 ");  // the ones before it aren't known
+  EQ(f.data.practice->own, 1);
+  OK(f.data.practising());
+  EQ(mine(4, 14100), "14100 ");
+  EQ(mine(5, 14100), "14100 14100 ");  // the same time again
+  EQ(mine(7, 14300), "14300 0 14100 14100 ");  // one went by unseen
+  EQ(mine(8, 14400), "14400 14300 0 14100 14100 ");
+  EQ(mine(500, 14500), "14500 0 0 0 0 ");
+  EQ(mine(500, 14500, "STOPPED"), "14500 0 0 0 0 ");
+  OK(!f.data.practising());
+  // Another session, by each thing that tells.
+  int asked = site.count("practice");
+  EQ(mine(501, 14600), "14500 0 0 0 0 ");
+  EQ(site.count("practice"), asked);  // an ended one is asked for less often
+  site.now += 15000;
+  EQ(mine(501, 14600), "14600 ");
+  EQ(mine(502, 14700), "14700 14600 ");
+  EQ(mine(503, 14800, "RUNNING", "Afternoon"), "14800 ");
+  EQ(mine(1, 14900, "RUNNING", "Afternoon"), "14900 ");
+  EQ(mine(0, 0, "RUNNING", "Evening"), "");
+  EQ(mine(1, 14900, "RUNNING", "Evening"), "14900 ");
+  EQ(f.data.practice->own, 1);
+
+  // Another name: none of the laps are theirs.
+  f.racer = "Bo Sample";
+  EQ(mine(2, 14950, "RUNNING", "Evening"), "13500 ");
+  EQ(f.data.practice->own, 0);
+  f.racer = "Example";
+  EQ(mine(2, 14950, "RUNNING", "Evening"), "");
+  EQ(f.data.practice->own, -1);
+  f.racer = "";
+  mine(2, 14950, "RUNNING", "Evening");
+  EQ(f.data.practice->own, -1);
+
+  // Two cars of one name: the one that last did a lap, and no list of laps, which could be a mixture.
+  f.racer = "Alex Example";
+  auto both = [&](int first, int second) {
+    const std::string recent = read(practicePage(practiceRow("Alex Example", first, 14000 + first, 14000) + "," + practiceRow("Alex Example", second, 15000 + second, 15000)));
+    return recent.empty() && f.data.practice->namesake ? f.data.practice->own : -9;
+  };
+  EQ(both(3, 3), 0);
+  EQ(both(3, 4), 1);
+  EQ(both(3, 4), 1);
+  EQ(both(4, 4), 0);
+  EQ(mine(4, 14004), "14004 ");  // and back to one
+  OK(!f.data.practice->namesake);
+
+  // A race goes first, and what is left of practice is asked for as soon as it ends.
+  for (const char* id : {"/races/501/live-timing", "/races/501/clock"}) site.pages[id] = "";
+  board = fixture("now-next.json");
+  mine(5, 14005);
+  OK(f.data.practice && !f.data.practising());
+  asked = site.count("practice");
+  board = noEvent;
+  mine(5, 14005, "STOPPED");
+  EQ(site.count("practice"), asked + 1);
+  OK(!f.data.practice->running);
+  // An event that starts clears the rest, not this.
+  board = changed(fixture("now-next.json"), "\"eventId\":7", "\"eventId\":8");
+  mine(5, 14005, "STOPPED");
+  OK(f.data.practice);
+  board = noEvent;
+
+  // Two failures are common; after that it can't be trusted, as nothing on screen would say it's old.
+  site.now += 15000;
+  mine(6, 14006);
+  page.clear();
+  auto step = [&](uint32_t wait) {
+    site.now += wait;
+    f.step();
+    return f.data.practice != nullptr;
+  };
+  OK(step(3000) && step(3000) && !step(3000) && f.status.empty());
+  // With no meeting on, one missed request isn't a lost connection either.
+  mine(6, 14006);
+  site.now += 15000;
+  mine(6, 14006);
+  OK(f.data.practice);
+  board.clear();
+  f.step();
+  OK(f.status.empty() && f.data.connected);
+  f.step();
+  f.step();
+  OK(!f.data.connected && f.data.practice);  // kept, with the message
+
+  // An RCTC from before it had this is asked once a minute.
+  FakeSite old;
+  old.pages = {{"/boards/now-next", noEvent}};
+  Follower g(p, old.outside);
+  g.need.set((size_t)View::Practice);
+  for (int i = 0; i < 200; i++, old.now += 3000) g.step();
+  OK(g.status.empty());
+  OK(old.count("practice") <= 13);
+}
+
+static void practiceOnScreen() {
+  const Profile p = [] {
+    Profile p;
+    p.source = Source::Rctc;
+    p.views = {View::LastResult, View::Clock};
+    return p;
+  }();
+  Snapshot s;
+  s.event = "Club round 3";
+  s.phase = Phase::Waiting;
+  s.lastResult = {Row()};
+  auto practice = std::make_shared<Practice>();
+  practice->running = true;
+  Scheduler sch;
+  sch.reset(0);
+  OK(sch.needed(p)[(size_t)View::Practice]);
+  OK(!sch.needed(Profile())[(size_t)View::Practice]);  // RC-Results
+  OK(sch.pick(p, s, 0) == View::LastResult);
+  s.practice = practice;
+  OK(sch.pick(p, s, 1000) == View::Practice);
+  OK(sch.pick(p, s, 100000) == View::Practice);
+  OK(sch.pick(Profile(), s, 100000) != View::Practice);
+  for (uint32_t t = 0; t <= 3600000; t += 1000) sch.inBreak(p, s, false, t);
+  OK(!sch.inBreak(p, s, false, 3601000));  // no logo
+  for (Phase on : {Phase::Grid, Phase::Racing, Phase::Stopped}) {
+    s.phase = on;
+    OK(sch.pick(p, s, 100000) == View::Live);
+  }
+  s.phase = Phase::Waiting;
+  sch.choose(View::Clock);
+  OK(sch.pick(p, s, 100000) == View::Clock);
+  OK(!sch.needed(p)[(size_t)View::Practice]);
+  sch.automatic(100000);
+  auto ended = std::make_shared<Practice>();
+  s.practice = ended;
+  OK(sch.pick(p, s, 100000) == View::LastResult);
+  sch.choose(View::Practice);
+  OK(sch.pick(p, s, 100000) == View::Practice);
+
+  // The first race can be the racer's, hours away.
+  DisplayOptions d;
+  d.racer = "Alex Example";
+  d.led = 100;
+  ComingRace race;
+  race.mine = true;
+  s.coming = std::make_shared<const std::vector<ComingRace>>(std::vector<ComingRace>{race});
+  const Light red = {255, 0, 0};
+  OK(raceLight(s, d, 0) == red);
+  s.practice = practice;
+  OK(raceLight(s, d, 0) == Light());
+  s.phase = Phase::Grid;
+  OK(raceLight(s, d, 0) == red);
 }
 
 static std::string shown(const Snapshot& s) {
@@ -2434,6 +2636,9 @@ int main() {
   followWithoutAMeeting();
   followRctc();
   followRctcLists();
+  openPractice();
+  followPractice();
+  practiceOnScreen();
   myRacesRcResults();
   myRacesBeforeFinalsAreDrawn();
   myRacesMovingUp();

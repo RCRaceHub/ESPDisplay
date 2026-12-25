@@ -3,12 +3,13 @@
 #include <string>
 #include <vector>
 
-enum class View { Clock, NowNext, Live, LastResult, Qualifying, NextDrivers, Weather, MyRaces, Picture };
-using Views = std::bitset<9>;  // by View
+enum class View { Clock, NowNext, Live, LastResult, Qualifying, NextDrivers, Weather, MyRaces, Picture, Practice };
+using Views = std::bitset<10>;  // by View
 enum class Source { RcResults, Rctc };
 
 const char* viewId(View v);
-// The screens each source has the data for, in the order they are offered. src/page.html has the same lists.
+// The screens each source has the data for that Automatic can step through, in the order they are offered.
+// src/page.html has the same lists. Practice isn't in them: it comes up by itself, or from the menu.
 // Tests change them, to try a source that lacks a screen.
 std::vector<View>& viewsFrom(Source s);
 bool canShow(Source s, View v);
