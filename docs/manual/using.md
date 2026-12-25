@@ -16,7 +16,7 @@ The current choice is blue. Tap **Close** to leave the menu without changing any
 
 It steps through the screens you chose, 10 seconds each. A new display has **My races** and **Live race**. Change them in the [settings](settings.md). To have it stay on the live race while one is on the grid or running, turn on **Go to live race** there. During open practice with RCTC it shows [Practice](screens.md#practice) instead, until a race is called. [What each screen shows](screens.md) has pictures of them all.
 
-The strip at the top left shows what's happening: **green** racing or open practice, **amber** on the grid, **red** stopped (RCTC only), **blue** waiting.
+The strip at the top left shows what's happening: **green** racing, or practice on the Practice screen, **amber** on the grid, **red** stopped (RCTC only), **blue** waiting.
 
 ### The logo in breaks
 

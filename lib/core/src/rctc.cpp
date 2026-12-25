@@ -214,6 +214,7 @@ bool parsePractice(const std::string& json, std::shared_ptr<Practice>& out) {
   p->running = status == "RUNNING";
   p->name = str(doc["sessionName"]);
   p->averageOf = doc["bestLapN"] | 0;
+  p->rows.reserve(doc["rows"].size());
   for (JsonObjectConst o : doc["rows"].as<JsonArrayConst>()) {
     PracticeRow r;
     r.name = str(o["name"]);

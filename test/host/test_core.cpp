@@ -1238,6 +1238,9 @@ static void followPractice() {
   EQ(both(3, 4), 1);
   EQ(both(3, 4), 1);
   EQ(both(4, 4), 0);
+  EQ(both(4, 0), 0);  // the other has only just come out
+  EQ(both(4, 1), 1);
+  EQ(both(4, 1), 1);
   EQ(mine(4, 14004), "14004 ");  // and back to one
   OK(!f.data.practice->namesake);
 
@@ -1251,6 +1254,21 @@ static void followPractice() {
   mine(5, 14005, "STOPPED");
   EQ(site.count("practice"), asked + 1);
   OK(!f.data.practice->running);
+  // An RCTC that was restarted counts from nothing, until the end.
+  site.now += 15000;
+  mine(1, 14001, "RUNNING", "Late");
+  EQ(mine(2, 14002, "RUNNING", "Late"), "14002 14001 ");
+  EQ(mine(44, 14002, "STOPPED", "Late"), "14002 14001 ");
+  // Not read any more, so there is no telling whether it is on.
+  site.now += 15000;
+  mine(1, 14001);
+  OK(f.data.practising());
+  f.need.reset();
+  mine(1, 14001);
+  OK(!f.data.practice);
+  f.need.set((size_t)View::Practice);
+  mine(1, 14001);
+  OK(f.data.practising());
   // An event that starts clears the rest, not this.
   board = changed(fixture("now-next.json"), "\"eventId\":7", "\"eventId\":8");
   mine(5, 14005, "STOPPED");

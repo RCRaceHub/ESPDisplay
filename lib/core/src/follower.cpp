@@ -180,7 +180,7 @@ void Follower::readPractice(const std::string& boards) {
       practice_ = nullptr;  // the rest of RCTC answers, so nothing else would say that it is out of date
     }
   }
-  data.practice = practice_;
+  data.practice = need[(size_t)View::Practice] ? practice_ : nullptr;  // no longer read, it would stay on for ever
 }
 
 // Picks out the racer's car, by the whole name as RCTC gives no transponders here. `before` is what was read last.
@@ -203,7 +203,7 @@ void Follower::findOwn(Practice& now, const Practice* before) const {
       const bool still = !before || std::any_of(before->rows.begin(), before->rows.end(), [&](const PracticeRow& r) {
         return sameName(r.name, name) && same(r, now.rows[i]);
       });
-      if (!still) now.own = i;
+      if (!still && now.rows[i].laps > 0) now.own = i;  // with none, it has only just come out
     }
     return;
   }
@@ -211,7 +211,9 @@ void Follower::findOwn(Practice& now, const Practice* before) const {
   // Nothing says that it is another session, apart from what can't be in the same one.
   const bool goesOn = was && !before->namesake && before->name == now.name && (before->running || !now.running) && own.laps >= was->laps;
   if (goesOn) now.recent = before->recent;
-  const int done = goesOn ? own.laps - was->laps : std::min(own.laps, 1);
+  int done = goesOn ? own.laps - was->laps : std::min(own.laps, 1);
+  // Once it has ended, RCTC adds the laps from before it was restarted.
+  if (goesOn && before->running && !now.running && own.lastMs == was->lastMs) done = 0;
   if (done == 0 || own.lastMs == 0) return;
   now.recent.insert(now.recent.begin(), std::min<size_t>(done, kRecent), 0);  // only the last of them is given
   now.recent[0] = own.lastMs;

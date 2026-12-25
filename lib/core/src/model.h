@@ -111,7 +111,7 @@ struct Practice {
   int averageOf = 0;     // how many laps `averageMs` is over
   std::vector<PracticeRow> rows;  // fastest lap first
   int own = -1;           // the racer's among `rows`; -1 for none
-  bool namesake = false;  // more than one car has the racer's name, and `own` is the one that last did a lap
+  bool namesake = false;  // more than one car has the racer's name, and `own` goes to whichever does a lap
   std::vector<long> recent;  // the racer's latest laps, newest first; 0 for one that went by unseen
 };
 

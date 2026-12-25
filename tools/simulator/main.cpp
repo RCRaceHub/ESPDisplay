@@ -123,6 +123,7 @@ void useConfig(const Config& c) {
   bool same = !config.profiles.empty() && sameSource(config.profile(), c.profile());
   if (c.display.racer != config.display.racer || c.display.transponders != config.display.transponders) {
     shared.coming.reset();
+    shared.practice.reset();
     shared.savedAt = {};
   }
   config = c;

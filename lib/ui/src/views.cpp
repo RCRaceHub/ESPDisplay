@@ -123,7 +123,7 @@ int header(Canvas& c, const Frame& f) {
   const Practice* practice = f.view == View::Practice ? f.data->practice.get() : nullptr;
   int hh = c.px(26);
   c.box(0, 0, c.w, hh, kPanel);
-  c.box(0, 0, c.px(5), hh, f.data->practising() ? kGreen : phaseColour(f.data->phase));
+  c.box(0, 0, c.px(5), hh, practice && f.data->practising() ? kGreen : phaseColour(f.data->phase));
   int tw = f.time.empty() ? 0 : c.text(f.half.empty() ? f.time : f.time + " " + f.half, c.w - c.px(8), hh / 2, 13, kText, middle_right);
   c.text(practice && !practice->name.empty() ? practice->name : f.data->event, c.px(13), hh / 2, 11, kDim, middle_left, c.w - tw - c.px(30));
   return hh;
@@ -495,7 +495,7 @@ void ownPractice(Canvas& c, const Frame& f, int top) {
   if (r.bestMs > 0) place += "   " + std::to_string(p.own + 1) + " of " + std::to_string(p.rows.size()) + " on best lap";
   c.text(place, right, y + c.px(62), 10, kDim, middle_right);
   if (p.namesake) {
-    c.text("This is the one that last did a lap", left, y + c.px(84), 11, kDim, middle_left, right - left);
+    c.text("It changes to whichever does a lap", left, y + c.px(84), 11, kDim, middle_left, right - left);
     return;
   }
   if (p.recent.empty()) return;
