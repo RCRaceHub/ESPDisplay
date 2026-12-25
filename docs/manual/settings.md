@@ -30,6 +30,8 @@ The display can save its settings to a microSD card in its slot, and load them a
 - **Save settings to the card** writes everything to a file called `rc-display.json`, replacing one saved there before.
 - **Load settings from the card** replaces the display's settings, its name and PIN included. The file's WiFi networks are added to those the display has. The password of the network it is on stays as it is.
 
+![Saying that the settings are saved](../images/menu-card-saved.png)
+
 The card must be formatted as **FAT32**. Cards of 32 GB or less usually are. Larger ones usually come as exFAT, which the display can't read.
 
 !!! warning "The file has your WiFi passwords in it"

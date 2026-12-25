@@ -40,7 +40,7 @@ class App {
     welcoming_ = true;
     welcomeUntil_ = now + 6000;
   }
-  void setConfig(const Config& c, uint32_t now);
+  void setConfig(Config c, uint32_t now);  // as feed::setConfig, only making the copy can run out of memory
   void picturesChanged();  // on the memory card; reads them again
   // Call often. True when something changed and the screen should be drawn at once.
   bool touch(bool pressed, int x, int y, uint32_t now);

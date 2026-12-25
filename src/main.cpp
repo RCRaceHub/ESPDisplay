@@ -5,6 +5,8 @@
 #include <WiFiManager.h>
 #include <WiFiMulti.h>
 
+#include <new>
+
 #include "app.h"
 #include "backup.h"
 #include "board.h"
@@ -69,12 +71,13 @@ static App app(lcd, {useConfig,
                      update::find, update::request, update::version()});
 
 static bool useConfig(const Config& c) {
+  Config next = c, forApp = c, forFeed = c;  // before saving, so that running out of memory can't leave half of it in use
   if (!store::save(c)) return false;
   bool renamed = c.display.hostName != config.display.hostName;
-  config = c;
+  config = std::move(next);
   applyDisplaySettings();
-  app.setConfig(config, millis());
-  feed::setConfig(config);
+  app.setConfig(std::move(forApp), millis());
+  feed::setConfig(std::move(forFeed));
   if (renamed) {  // the router hears of it after a restart
     MDNS.end();
     announce();
@@ -143,6 +146,7 @@ static void connectWifi() {
   for (size_t i = nets.size(); i-- > 0;)
     if (nets[i].ssid == joined.ssid) nets.erase(nets.begin() + i);
   nets.insert(nets.begin(), joined);
+  if (nets.size() > kMostSaved) nets.resize(kMostSaved);
   store::save(config);
 }
 
@@ -181,15 +185,14 @@ static void readSensor(uint32_t now) {
   if (sensor::read(r)) weather.add(r, now);
 }
 
-void loop() {
+static void pass() {
   static uint32_t drawnAt = 0;
   static Snapshot data;
   static std::string status;
   web::handle();
   uint32_t now = millis();
   readSensor(now);
-  static const uint32_t startedAt = now;
-  if (now - startedAt > 30000) update::works();
+  update::tick(WiFi.status() == WL_CONNECTED, now);
   int32_t x = 0, y = 0;
   bool pressed = lcd.getTouch(&x, &y);
   if (app.touch(pressed, x, y, now) || now - drawnAt >= 250) {
@@ -201,5 +204,13 @@ void loop() {
     app.draw(data, status, millis());  // later than `now` when a tap has just saved a setting
   }
   led::show(raceLight(data, config.display, now));  // on every pass, for even flashes
+}
+
+void loop() {
+  try {
+    pass();
+  } catch (const std::bad_alloc&) {  // unhandled, it restarts the display; the next pass draws it all again
+    log_e("Out of memory: %u bytes free", (unsigned)ESP.getFreeHeap());
+  }
   delay(5);
 }

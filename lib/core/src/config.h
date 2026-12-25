@@ -8,7 +8,7 @@ using Views = std::bitset<9>;  // by View
 enum class Source { RcResults, Rctc };
 
 const char* viewId(View v);
-// The screens each source has the data for, in the order they are offered. src/page.h has the same lists.
+// The screens each source has the data for, in the order they are offered. src/page.html has the same lists.
 // Tests change them, to try a source that lacks a screen.
 std::vector<View>& viewsFrom(Source s);
 bool canShow(Source s, View v);
@@ -36,7 +36,7 @@ struct TimeZone {
   const char* name;   // on the touch menu
   const char* rules;  // when the clocks change, as the C library reads them
 };
-// src/page.h has the same list.
+// src/page.html has the same list.
 extern const std::vector<TimeZone> kTimeZones;
 const TimeZone& timeZone(const std::string& id);  // the first one for an unknown id
 
@@ -60,6 +60,9 @@ struct DisplayOptions {
   std::string pin;             // 4 to 8 digits, needed to change settings from the settings page; empty = none
 };
 
+// Of the profiles and of the networks. More could take all the memory at every start.
+constexpr size_t kMostSaved = 20;
+
 struct Config {
   std::vector<WifiNetwork> networks;  // tried in order
   std::vector<Profile> profiles;
@@ -75,7 +78,8 @@ bool sameSource(const Profile& a, const Profile& b);
 // The settings file, described in docs/manual/settings-file.md. Files from before it had a version are read too.
 // Always leaves at least one profile and every value in range. False when it isn't valid JSON.
 // A network with no "password" key keeps the one `previous` has for it, and so does a display with no "pin".
-bool configFromJson(const std::string& json, const Config& previous, Config& out);
+// Only the first kMostSaved profiles and networks are read, and `leftOut` tells if there were more.
+bool configFromJson(const std::string& json, const Config& previous, Config& out, bool* leftOut = nullptr);
 // The same for a file on the memory card, saved here or on another display or written by hand. False too when it has no
 // proper list of profiles, and `out` is then left alone. Its networks are added to those in `current`, and its passwords
 // used, except for the network that is `joined` now, so that the display can still be reached.

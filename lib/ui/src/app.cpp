@@ -14,18 +14,24 @@ constexpr uint32_t kSettleMs = 300;
 constexpr uint32_t kPictureRetryMs = 60000, kChosenPictureRetryMs = 5000;
 // Most displays have no logo, and nobody is waiting for it.
 constexpr uint32_t kLogoRetryMs = 5 * 60000;
+
+// Holds the screen while it exists. Drawing can run out of memory halfway, and the screen has to be let go then too.
+struct Writing {
+  explicit Writing(LovyanGFX& lcd) : lcd(lcd) { lcd.startWrite(); }
+  ~Writing() { lcd.endWrite(); }
+  LovyanGFX& lcd;
+};
 }  // namespace
 
 template <class Draw>
 void App::show(Draw draw) {
   pictureUp_ = nullptr;
-  lcd_.startWrite();
+  Writing hold(lcd_);
   for (int top = 0; top < lcd_.height(); top += kBandHeight) {
     draw(band_, top);
     band_.pushSprite(0, top);
     lcd_.waitDMA();  // the board is still sending the band when pushSprite returns, and it's drawn over next
   }
-  lcd_.endWrite();
 }
 
 bool App::begin() {
@@ -151,8 +157,8 @@ bool App::showLogo(const std::string& status, uint32_t now) {
   return true;
 }
 
-void App::setConfig(const Config& c, uint32_t now) {
-  config_ = c;
+void App::setConfig(Config c, uint32_t now) {
+  config_ = std::move(c);
   pictureUp_ = nullptr;  // it may be the other way up now
   scheduler_.reset(now);
 }

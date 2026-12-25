@@ -10,7 +10,8 @@ namespace feed {
 void begin(const Config& c);
 // Whether My races has something to show without a connection, kept from before a restart. Call before begin.
 bool hasSavedDay(const Config& c);
-void setConfig(const Config& c);  // switches to the active profile and drops the old data
+// Switches to the active profile and drops the old data. Only making the copy can run out of memory, not the switch.
+void setConfig(Config c);
 void need(Views views);  // the views that can come up
 // Looks for a racer in the club's heat lists, see DriverSearch. Asked again with the same words until the answer, which
 // is JSON, says it is done. Never waits.

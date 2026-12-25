@@ -120,4 +120,13 @@ void works() {
   if (!store::updatedTo().empty()) store::setUpdatedTo("");
 }
 
+void tick(bool onWifi, uint32_t now) {
+  static bool joined = false;
+  static uint32_t joinedAt = 0;
+  if (!joined && !onWifi) return;
+  if (!joined) joinedAt = now;
+  joined = true;
+  if (now - joinedAt > 30000) works();
+}
+
 }  // namespace update

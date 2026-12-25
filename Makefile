@@ -17,12 +17,14 @@ CXXFLAGS = -std=gnu++17 -Wall -Wextra -Wno-maybe-uninitialized -O1 -g -Ilib/core
 CORE = $(wildcard lib/core/src/*.cpp)
 
 .PHONY: test
-test: build/test_core build/test_sensor build/test_card build/test_update build/test_time
+test: build/test_core build/test_sensor build/test_card build/test_update build/test_time build/test_store build/test_feed
 	./build/test_core
 	./build/test_sensor
 	./build/test_card
 	./build/test_update
 	./build/test_time
+	./build/test_store
+	./build/test_feed
 	python3 -m unittest discover -s test/mock
 
 build/test_core: $(LIBS_CHANGED) test/host/test_core.cpp $(CORE) $(wildcard lib/core/src/*.h)
@@ -37,10 +39,15 @@ build/test_sensor: $(LIBS_CHANGED) test/host/test_sensor.cpp $(wildcard test/hos
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -Itest/host/fake -Isrc -isystem $(BME280) -o $@ \
 		test/host/test_sensor.cpp src/sensor.cpp build/bme280.o
 
-# The device's own card code, with a pretend card that is a folder in build, and the settings and pictures saved on it.
-build/test_card: $(LIBS_CHANGED) test/host/test_card.cpp $(wildcard test/host/fake/* test/host/fake/uri/* src/card.* src/backup.* src/pictures.* src/web.* src/feed.h src/page.h src/timekeeping.h lib/core/src/*.h) $(CORE)
+build/page_gz.h: src/page.html tools/settings_page.py
 	@mkdir -p build
-	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
+	python3 tools/settings_page.py $@
+	touch $@
+
+# The device's own card code, with a pretend card that is a folder in build, and the settings and pictures saved on it.
+build/test_card: $(LIBS_CHANGED) test/host/test_card.cpp $(wildcard test/host/fake/* test/host/fake/uri/* src/card.* src/backup.* src/pictures.* src/web.* src/feed.h src/timekeeping.h) build/page_gz.h $(wildcard lib/core/src/*.h) $(CORE)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -Ibuild -o $@ \
 		-Wl,--wrap=rename,--wrap=fsync test/host/test_card.cpp src/card.cpp src/backup.cpp src/pictures.cpp src/web.cpp $(CORE) -lpthread
 
 # The device's own update code, with a pretend card and flash.
@@ -54,6 +61,18 @@ build/test_time: test/host/test_time.cpp $(wildcard test/host/fake/* src/timekee
 	@mkdir -p build
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -Itest/host/fake -Isrc -Wl,--wrap=time,--wrap=settimeofday -o $@ \
 		test/host/test_time.cpp src/timekeeping.cpp
+
+# The device's own storage, with pretend flash that can lose power.
+build/test_store: $(LIBS_CHANGED) test/host/test_store.cpp $(wildcard test/host/fake/* src/store.*) lib/core/src/config.h lib/core/src/config.cpp lib/core/src/text.cpp
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ \
+		test/host/test_store.cpp src/store.cpp lib/core/src/config.cpp lib/core/src/text.cpp
+
+# The device's own fetching task, with pretend WiFi and a pretend web.
+build/test_feed: $(LIBS_CHANGED) test/host/test_feed.cpp $(wildcard test/host/fake/* src/feed.* src/store.*) src/card.h src/timekeeping.h $(wildcard lib/core/src/*.h) $(CORE)
+	@mkdir -p build
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined -DCARD_ROOT='"build/card"' -DFIXTURES='"test/host/fixtures"' -Itest/host/fake -Isrc -o $@ \
+		test/host/test_feed.cpp src/feed.cpp src/store.cpp $(CORE) -lpthread
 
 # Needs libsdl2-dev, which LovyanGFX uses on a PC. Nothing opens a window.
 LGFX_SRC = $(wildcard $(LGFX)/lgfx/Fonts/*/*.c $(LGFX)/lgfx/utility/*.c $(LGFX)/lgfx/v1/lv_font/*.c \
@@ -84,12 +103,18 @@ build/preview_views: $(LIBS_CHANGED) tools/preview/main.cpp $(wildcard tools/moc
 
 # Taps through the menu on a screen in memory.
 .PHONY: test-app
-test-app: build/test_app
+test-app: build/test_app build/test_main
 	./build/test_app
+	./build/test_main
 
 build/test_app: $(LIBS_CHANGED) test/host/test_app.cpp tools/mock/card.h $(wildcard lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
 	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DFIXTURES='"test/host/fixtures"' -Wl,--wrap=malloc -o $@ test/host/test_app.cpp $(wildcard lib/ui/src/*.cpp) $(CORE) \
 		$(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
+
+# Starting up, and the display's own loop, with a screen in memory and pretend WiFi.
+build/test_main: $(LIBS_CHANGED) test/host/test_main.cpp $(wildcard test/host/fake/* src/*.h src/main.cpp lib/ui/src/* lib/core/src/*.h) $(CORE) $(LGFX_OBJ)
+	$(CXX) $(CXXFLAGS) $(LGFX_FLAGS) -DBOARD_TEST -DCARD_ROOT='"build/card"' -Itest/host/fake -Isrc -o $@ test/host/test_main.cpp src/main.cpp \
+		$(wildcard lib/ui/src/*.cpp) $(CORE) $(LGFX_OBJ) $(shell sdl2-config --libs) -lpthread
 
 # The display in a window, with a mock race day. Also needs libcurl4-openssl-dev.
 .PHONY: simulate check-sources

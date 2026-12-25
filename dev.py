@@ -14,6 +14,8 @@ WINDOWS = os.name == "nt"
 PYTHON = VENV / ("Scripts/python.exe" if WINDOWS else "bin/python")
 PIO = VENV / ("Scripts/pio.exe" if WINDOWS else "bin/pio")
 CARD_FILE = ROOT / ".pio/build/rc-display.bin"
+ROOM = 0x1E0000  # for the firmware, in min_spiffs.csv
+LOW = 64 * 1024  # GitHub warns when less than this is left
 PLATFORMIO = "platformio==6.2.0"  # the version the automatic build uses
 
 
@@ -51,8 +53,12 @@ def check_firmware(file):
     """What the display looks for before it installs a file; see lib/core/src/firmware_file.h."""
     if file[0] != 0xE9 or file[288:304] != b"RC-DISPLAY-FW-1\0" or file[304:308] != b"cyd\0":
         sys.exit("Displays would refuse this firmware as an update: its mark isn't where they look for it")
-    if len(file) > 0x1E0000:
-        sys.exit(f"The firmware is {len(file) - 0x1E0000:,} bytes too big to be installed")
+    if len(file) > ROOM:
+        sys.exit(f"The firmware is {len(file) - ROOM:,} bytes too big to be installed")
+    left = f"The firmware is {len(file):,} bytes, which leaves {ROOM - len(file):,} for new features"
+    print(left)
+    if ROOM - len(file) < LOW and os.environ.get("GITHUB_ACTIONS"):
+        print(f"::warning::{left}")
 
 
 def make_card_file():

@@ -17,7 +17,7 @@ Only install files from this project. The display checks that a file is meant fo
 
 ## 2. Install it
 
-Put the card in the display while it's on WiFi, as it has no menu until then. Tap the screen, then **Settings**, **Memory card** and **Update the display**. It shows the version on the card and the one it has now.
+Put the card in the display while it's on WiFi: a new version that can't join a network afterwards isn't kept. Tap the screen, then **Settings**, **Memory card** and **Update the display**. It shows the version on the card and the one it has now.
 
 | Ready to install | Installing | Done |
 |---|---|---|
@@ -42,6 +42,6 @@ The old version stays on the display until the new one has run properly, so a ba
 | **The card stopped answering** | It came out or is faulty. Try again, or another card |
 | **Can't write to the display's memory** | Try again. If it stays, use USB |
 | **The file is damaged. Copy it again** | The copy was cut short or went wrong |
-| **Update undone** | The new version stopped or lost power in its first 30 seconds, or couldn't join the WiFi. The display is back on the version it had. If the new one hangs, switch the display off and on to get here |
+| **Update undone** | The new version stopped or lost power in its first 30 seconds, or was switched off or restarted before it had joined the WiFi. The display is back on the version it had. If the new one hangs, switch the display off and on to get here |
 
 ![Update undone](../images/update-undone.png)

@@ -1,8 +1,10 @@
 #pragma once
 #include <cstdint>
 #include <ctime>
+#include <initializer_list>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "weather.h"
@@ -44,6 +46,32 @@ struct RaceClock {
   }
 };
 
+// The drivers of a race, as they were read. Copies share them: the display has little memory, and several parts of it
+// each keep a snapshot.
+class Rows {
+ public:
+  Rows() = default;
+  Rows(std::vector<Row> rows) {
+    if (!rows.empty()) rows_ = std::make_shared<const std::vector<Row>>(std::move(rows));
+  }
+  Rows(std::initializer_list<Row> rows) : Rows(std::vector<Row>(rows)) {}
+
+  operator const std::vector<Row>&() const { return all(); }
+  bool empty() const { return !rows_; }
+  size_t size() const { return all().size(); }
+  const Row& operator[](size_t i) const { return all()[i]; }
+  auto begin() const { return all().begin(); }
+  auto end() const { return all().end(); }
+  void clear() { rows_ = nullptr; }
+
+ private:
+  const std::vector<Row>& all() const {
+    static const std::vector<Row> none;
+    return rows_ ? *rows_ : none;
+  }
+  std::shared_ptr<const std::vector<Row>> rows_;  // null for none
+};
+
 // The order of one class, or the drivers in one race.
 struct Table {
   int race = 0;  // its number in the round, for a race
@@ -76,12 +104,12 @@ struct Snapshot {
   RaceLabel current;
   RaceLabel next;
   RaceClock clock;
-  std::vector<Row> live;
+  Rows live;
   RaceLabel lastRace;
-  std::vector<Row> lastResult;
+  Rows lastResult;
   Tables qualifying;      // by class; null until known, never empty
   RaceLabel driversRace;  // the next race to start, for `drivers`
-  std::vector<Row> drivers;
+  Rows drivers;
   std::shared_ptr<const std::vector<ComingRace>> coming;  // in running order; null until known
   std::string notComing;   // what to say when the racer is in none of them
   bool racerFound = false;  // in any list, so the name is right

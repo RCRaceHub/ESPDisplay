@@ -4,8 +4,8 @@ A small BME280 sensor on the stand gives the **Weather** screen its temperature,
 
 ![Weather screen](../images/weather.png)
 
-!!! warning "Not tried on a real board yet"
-    The wiring comes from the board's published pinout and the code from the sensor maker's driver.
+!!! note "Readings not compared yet"
+    A real display has found its sensor with the four wires below, but its readings haven't been checked against another thermometer.
 
 ## What to buy
 
@@ -23,7 +23,7 @@ Switch the display off first. Go by the names printed on the boards, not the col
 | IO27 | SDA |
 | IO22 | SCL |
 
-Leave any other pins on the sensor, such as CSB and SDO, unconnected. Don't use the display's P3 socket: one of its pins runs the backlight.
+If the sensor has six pins, also join CSB to 3.3V and SDO to GND. Many boards do that themselves, but one that doesn't can come and go. Don't use the display's P3 socket: one of its pins runs the backlight.
 
 Put the sensor outside the case or by a vent, out of the sun. Heat from the display and lights makes it read high.
 
@@ -38,5 +38,6 @@ Tap the screen, then **Weather**. To have it come up by itself, [add it to **Aut
 ## If it isn't found
 
 - Check the four wires against the table. Swapped SDA and SCL is the usual mistake, and does no harm.
+- If it has six pins and comes and goes, check that CSB is joined to 3.3V and SDO to GND.
 - Check it's a BME280 and not a BMP280.
 - You can plug it back in without restarting. The screen finds it within 10 seconds. When unplugged, the last reading stays for up to 30 seconds.

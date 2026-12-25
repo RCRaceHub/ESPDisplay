@@ -137,10 +137,18 @@ static void refuses() {
 static void trial() {
   updatedTo = "app0";
   running = 0;
+  canKeep = true;
+  update::tick(false, 1000);
+  update::tick(false, 90000);
+  OK(!kept);  // not while it hasn't joined WiFi, however long it runs
+  update::tick(true, 100000);
+  update::tick(true, 130000);
+  OK(!kept);
+  canKeep = false;
   update::works();
   OK(!kept && updatedTo == "app0");  // it couldn't be kept, so it's still on trial
   canKeep = true;
-  update::works();
+  update::tick(false, 131000);  // long enough since it joined, and losing it since doesn't matter
   OK(kept && updatedTo.empty());
 }
 

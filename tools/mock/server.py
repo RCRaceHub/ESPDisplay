@@ -71,7 +71,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/mock/state":
                 return self.send(day.describe())
             if self.settings and url.path == "/settings":
-                return self.send((ROOT / "src/page.h").read_text("utf-8").split('R"html(')[1].split(')html"')[0])
+                return self.send((ROOT / "src/page.html").read_text("utf-8"))
             if self.settings and url.path == "/api/config":
                 return self.send(self.shown_settings())
             if self.settings and url.path == "/api/clubs":
