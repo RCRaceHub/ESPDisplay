@@ -10,9 +10,17 @@ With a microSD card in the display, each race you finish is added to a file you 
 1. Put in a microSD card of 32GB or less, formatted as FAT32.
 2. Set **Your name** on the [settings page](settings.md), exactly as the race lists show it. Only races with that name in them are logged.
 
-The settings page says how many races it has added since it was switched on, or what went wrong. It doesn't matter which screen is showing.
+The settings page says, under **Race log**, how many races it has added since it was switched on, or what went wrong. It doesn't matter which screen is showing.
 
-To read the log, switch the display off, move the card to a computer and open `race-log.csv`. It goes on from one meeting to the next. Delete or rename the file to start a new one.
+## Getting the file
+
+Open the [settings page](settings.md#on-a-phone-or-laptop) on a phone or computer on the same WiFi. Under **Race log**, press **Download race log**. It saves a copy of `race-log.csv`, and the log on the card stays as it is. The display's screen and touch stand still while it sends the file: usually for a second or two, but for up to half a minute if your phone loses the WiFi halfway.
+
+![Race log on the settings page](../images/settings-race-log.png)
+
+You can also switch the display off, move the card to a computer and open `race-log.csv` there. Do that if the file is too large to download, which takes many seasons.
+
+The log goes on from one meeting to the next. To start a new one, delete or rename the file on the card.
 
 ## What is in it
 

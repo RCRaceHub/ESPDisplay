@@ -46,7 +46,6 @@ small{display:block;opacity:.7}
 <h2>Display</h2>
 <label>Your name<input data-g="racer" maxlength="40" autocomplete="off"><small>Your full name, as the race lists show it. My races uses it to find when you race next</small></label>
 <label>Your transponder numbers<input data-g="transponders" maxlength="80" autocomplete="off"><small>With a comma between them. My races warns you if the race lists have another one for you. RC-Results only</small></label>
-<p><small id="log" role="status"></small></p>
 <div data-for="rc-results"><button id="find">Find me in the heat lists</button><div id="found" role="status"></div></div>
 <label>Brightness<input data-g="brightness" type="range" min="5" max="100"></label>
 <label>Race light<input data-g="led" type="range" min="0" max="100"><small>The LED on the back: amber with one race before yours, red when you're next, green while you race. All the way left is off</small></label>
@@ -55,6 +54,9 @@ small{display:block;opacity:.7}
 <label><input data-g="analogueClock" type="checkbox">Analogue clock<small>The Clock screen shows a dial</small></label>
 <label><input data-g="twelveHour" type="checkbox">12-hour time<small>Such as 8:41 pm, on every screen</small></label>
 <label>Time zone<select data-g="timeZone"></select></label><p><small id="time"></small></p>
+<h2>Race log</h2>
+<small id="log" role="status"></small>
+<button id="getlog">Download race log</button><small id="logmsg" role="status"></small>
 <h2>Pictures</h2>
 <small>On the microSD card in the display. These are changed at once, without Save. Any photo or logo will do: it is made to fit first</small>
 <div id="pics"><p>Looking at the card</p></div><button id="again" hidden>Look again</button><input id="photo" type="file" accept="image/*" hidden>
@@ -220,8 +222,9 @@ $('#add').onclick=()=>{c.profiles.push({...structuredClone(p()),name:p().name+' 
 $('#del').onclick=()=>{c.profiles.splice(c.active,1);c.active=0;draw()};
 $('#addnet').onclick=()=>{const s=$('#ssid').value;if(!s)return;c.networks=c.networks.filter(n=>n.ssid!=s);
   c.networks.push({ssid:s,password:$('#pass').value});$('#ssid').value=$('#pass').value='';draw()};
-$('#export').onclick=()=>{const a=el('a','');const copy=structuredClone(c);copy.networks.forEach(n=>delete n.password);delete copy.display.pin;delete copy.display.pinSet;
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}));a.download='rc-display.json';a.click()};
+function download(blob,name){const a=el('a','');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+$('#export').onclick=()=>{const copy=structuredClone(c);copy.networks.forEach(n=>delete n.password);delete copy.display.pin;delete copy.display.pinSet;
+  download(new Blob([JSON.stringify(copy,null,2)],{type:'application/json'}),'rc-display.json')};
 $('#import').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{try{const file=JSON.parse(await e.target.files[0].text()),n=complete(file),g=c.display;
   // A downloaded file has no WiFi passwords, so keep this display's networks and take only ones that can work.
@@ -332,6 +335,12 @@ $('#send').onclick=async()=>{
   work(false)};
 const showLog=()=>fetch('/api/race-log').then(async r=>{if(r.ok)$('#log').textContent=await r.text()}).catch(()=>{});
 showLog();setInterval(showLog,30000);
+$('#getlog').onclick=async()=>{
+  const say=t=>$('#logmsg').textContent=t;$('#getlog').disabled=true;say('Getting it from the card');
+  try{download(await patiently(async()=>{const r=await fetch('/api/race-log.csv');if(!r.ok)throw Error(await r.text());
+    const file=await r.blob();if(file.size!=r.headers.get('Content-Length'))throw TypeError();return file}),'race-log.csv');say('')}
+  catch(e){say(e instanceof TypeError?'The display did not answer, or stopped halfway. Try again closer to it, or take the card out to copy the file':e.message)}  // a TypeError also when the file is cut short
+  $('#getlog').disabled=false};
 // Gives the display this device's time, which it takes only if it has none, and says what it goes by.
 const FROM={internet:'from the internet','race data':'from the race data',phone:"from a phone or computer with this page open, as it can't reach the internet"};
 async function showTime(){let text='';

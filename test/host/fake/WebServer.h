@@ -24,6 +24,16 @@ class WebServer {
   struct Client {
     bool stopped = false;
     void stop() { stopped = true; }
+    // Takes `room` bytes, and then the phone is gone.
+    size_t write(const uint8_t* data, size_t n) {
+      if (pause) pause();
+      n = std::min(n, room - std::min(room, written.size()));
+      written.append((const char*)data, n);
+      return n;
+    }
+    std::string written;
+    size_t room = SIZE_MAX;
+    std::function<void()> pause;  // before each piece
   };
   struct Answer {
     int code = 0;  // 0 when there was none
@@ -42,6 +52,8 @@ class WebServer {
   void sendHeader(const char* name, const char* value) { sent[name] = value; }
   std::map<std::string, std::string> sent;
   void send(int code, const char*, const char* text) { answer_ = {code, text}; }
+  void setContentLength(size_t n) { promised = n; }
+  size_t promised = 0;
   void send_P(int code, const char*, const char* data, size_t size) { answer_ = {code, std::string(data, size)}; }
   void streamFile(fs::File& f, const char*) { answer_ = {200, std::string(f.size(), 'x')}; }
   String header(const char* name) { return headers_[name]; }

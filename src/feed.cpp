@@ -195,13 +195,11 @@ void clubsStep() {
   clubsAt = millis();
 }
 
-const char* const kLogFile = "/race-log.csv";
-
 bool readLog(const std::function<void(const char*, size_t)>& use) {
   card::Mounted sd;
   if (!sd) return false;
-  if (!sd.files().exists(kLogFile)) return true;
-  File f = sd.files().open(kLogFile, "r");
+  if (!sd.files().exists(kRaceLogFile)) return true;
+  File f = sd.files().open(kRaceLogFile, "r");
   if (!f) return false;
   const size_t size = f.size();
   char piece[512];
@@ -218,7 +216,7 @@ bool readLog(const std::function<void(const char*, size_t)>& use) {
 
 const RaceLog::File logFile{card::present, readLog, [](const std::string& lines, const std::string& header) {
                               card::Mounted sd;
-                              return sd && sd.append(kLogFile, lines, header);
+                              return sd && sd.append(kRaceLogFile, lines, header);
                             }};
 
 void logStep(RaceLog& log, const Follower& follower) {
