@@ -1,7 +1,4 @@
-#pragma once
-#include <pgmspace.h>
-
-static const char kPage[] PROGMEM = R"html(<!doctype html>
+<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RC display settings</title>
 <style>
@@ -345,4 +342,3 @@ async function showTime(){let text='';
 // The card has to wait until the display has read the clubs, as it hasn't the memory for both.
 current().then(use).then(()=>{showTime();Promise.race([lookup,wait(15000)]).then(listPictures)}).catch(()=>$('#msg').textContent='The display did not answer');
 </script></body></html>
-)html";

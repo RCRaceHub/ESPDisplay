@@ -124,10 +124,12 @@ struct Device {
     data.phase = Phase::Racing;
     data.current.title = "Race 1";
     data.live = data.lastResult = {r};
+    std::vector<Row> drivers;
     for (int i = 0; i < 9; i++) {
       r.name = "Driver " + std::to_string(i);
-      data.drivers.push_back(r);
+      drivers.push_back(r);
     }
+    data.drivers = drivers;
     data.qualifying = std::make_shared<const std::vector<Table>>(std::vector<Table>{{0, "Buggy", data.drivers}, {0, "Truck", {r}}});
   }
 
@@ -1113,6 +1115,25 @@ static void severalLogos() {
   OK(one.screen() == a);
 }
 
+// Running out of memory halfway through a drawing, here for a name in it, doesn't leave the screen held.
+static void drawingWithoutRoom() {
+  Device d;
+  d.data.current.className = std::string(200, 'x');
+  const std::string before = d.screen();
+  const uint32_t holds = d.lcd.getStartCount();
+  bool ran = false;
+  largestPiece = 100;
+  try {
+    d.app.draw(d.data, "", d.now);
+  } catch (const std::bad_alloc&) {
+    ran = true;
+  }
+  largestPiece = SIZE_MAX;
+  OK(ran);
+  OK(d.lcd.getStartCount() == holds);
+  OK(d.screen() == before);
+}
+
 int main() {
   savedRaces();
   picture();
@@ -1129,6 +1150,7 @@ int main() {
   displaySettings();
   clockStyles();
   pagesWithoutRoom();
+  drawingWithoutRoom();
   raceLightNeeds();
   raceLightAgreesWithMyRaces();
   updating();

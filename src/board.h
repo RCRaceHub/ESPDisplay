@@ -133,6 +133,8 @@ constexpr int kSensorSda = 27, kSensorScl = 22;
 constexpr led::Pins kLed = {4, 16, 17};
 // The microSD slot, which has its own bus.
 constexpr card::Pins kCard = {18, 19, 23, 5};
+#elif defined(BOARD_TEST)
+#include "test_board.h"  // a screen in memory, for test/host/test_main.cpp
 #else
 #error "No board chosen: add a BOARD_ flag to the environment in platformio.ini"
 #endif

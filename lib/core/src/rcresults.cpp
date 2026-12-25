@@ -208,7 +208,7 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* plac
   } else if (s.clock.ms > 0) {
     s.next = s.current;  // the page has already moved on to the race it is counting down to
   }
-  s.live = rows;
+  s.live = std::move(rows);
   out = s;
   if (place) *place = where;
   return true;
@@ -291,7 +291,7 @@ bool parseRace(const std::string& html, Snapshot& out) {
   out.lastRace.title = race.substr(0, race.find(" - "));
   out.lastRace.className = afterDash(race);
   out.lastRace.round = htmlText(round);
-  out.lastResult = rows;
+  out.lastResult = std::move(rows);
   return true;
 }
 

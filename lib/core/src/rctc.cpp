@@ -65,7 +65,7 @@ bool parseLive(const std::string& json, Snapshot& out) {
     filter[0][k] = true;
   JsonDocument doc;
   if (deserializeJson(doc, json, DeserializationOption::Filter(filter)) || !doc.is<JsonArray>()) return false;
-  out.live.clear();
+  std::vector<Row> rows;
   for (JsonObjectConst o : doc.as<JsonArrayConst>()) {
     Row r;
     r.pos = o["position"] | 0;
@@ -77,8 +77,9 @@ bool parseLive(const std::string& json, Snapshot& out) {
     r.totalMs = o["totalTimeMs"] | 0L;
     r.lapsDown = o["lapsDown"] | 0;
     r.gapMs = o["gapToLeaderMs"] | -1L;
-    out.live.push_back(r);
+    rows.push_back(std::move(r));
   }
+  out.live = std::move(rows);
   return true;
 }
 
@@ -109,7 +110,7 @@ bool parseResults(const std::string& json, Snapshot& out) {
   if (deserializeJson(doc, json, DeserializationOption::Filter(filter)) || !doc["results"].is<JsonArray>())
     return false;
   out.lastRace = label(doc["race"]);
-  out.lastResult.clear();
+  std::vector<Row> rows;
   for (JsonObjectConst o : doc["results"].as<JsonArrayConst>()) {
     Row r;
     r.pos = o["position"] | 0;
@@ -118,9 +119,10 @@ bool parseResults(const std::string& json, Snapshot& out) {
     r.laps = o["lapsCompleted"] | 0;
     r.totalMs = o["totalTimeMs"] | 0L;
     r.bestMs = o["bestLapMs"] | 0L;
-    out.lastResult.push_back(r);
+    rows.push_back(std::move(r));
   }
-  fillGaps(out.lastResult);
+  fillGaps(rows);
+  out.lastResult = std::move(rows);
   return true;
 }
 
@@ -184,13 +186,14 @@ bool parseTicker(const std::string& json, Snapshot& out, bool& open) {
     return false;
   // RCTC doesn't know the marshals of a race while its drivers depend on the final below.
   open = doc["marshalsPending"] | false;
-  out.drivers.clear();
+  std::vector<Row> rows;
   for (JsonVariantConst name : doc["nextDrivers"].as<JsonArrayConst>()) {
     Row r;
-    r.pos = (int)out.drivers.size() + 1;
+    r.pos = (int)rows.size() + 1;
     r.name = str(name);
-    out.drivers.push_back(r);
+    rows.push_back(std::move(r));
   }
+  out.drivers = std::move(rows);
   return true;
 }
 

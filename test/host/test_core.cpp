@@ -419,6 +419,32 @@ static void config() {
   EQ(back.display.brightness, 5);
   OK(!back.display.upsideDown);
 
+  // More than the display has memory for.
+  c = Config();
+  c.active = 5;
+  c.profiles.resize(kMostSaved);
+  for (size_t i = 0; i < kMostSaved; i++) c.networks.push_back({"n" + std::to_string(i), "x"});
+  bool leftOut = true;
+  OK(configFromJson(configToJson(c, true), Config(), back, &leftOut) && !leftOut);
+  EQ(back.profiles.size(), kMostSaved);
+  c.profiles.resize(300);
+  OK(configFromJson(configToJson(c, true), Config(), back, &leftOut) && leftOut);
+  EQ(back.profiles.size(), kMostSaved);
+  c.profiles.resize(1);
+  c.active = 0;
+  c.networks.push_back({"last", "x"});
+  OK(configFromJson(configToJson(c, true), Config(), back, &leftOut) && leftOut);
+  EQ(back.networks.size(), kMostSaved);
+  OK(configFromJson("{\"profiles\":[{\"views\":[\"live\",\"clock\",\"live\"]}]}", Config(), back));
+  EQ(back.profile().views.size(), 2u);
+  // Those on a card are added to the display's own, which can come to more. The one it is on stays.
+  c.networks.pop_back();
+  Config full = c, merged;
+  for (WifiNetwork& n : full.networks) n.ssid = "own " + n.ssid;
+  OK(configFromBackup(configToJson(c, true), full, "own n19", merged));
+  EQ(merged.networks.size(), kMostSaved);
+  EQ(merged.networks[0].ssid, "own n19");
+
   Profile a = defaultConfig().profiles[0], b = a;
   b.name = "Other";
   b.dwellSec = 60;
@@ -504,7 +530,7 @@ static void scheduler() {
   sch.reset(0);
   OK(sch.pick(p, s, 0) == View::Clock);  // nothing else has data
   s.current.title = "Race 1";
-  s.lastResult.push_back(Row());
+  s.lastResult = {Row()};
   sch.reset(0);
   OK(sch.pick(p, s, 0) == View::NowNext);
   OK(sch.pick(p, s, 9999) == View::NowNext);
@@ -513,7 +539,7 @@ static void scheduler() {
   OK(sch.pick(p, s, 30000) == View::NowNext);
   s.phase = Phase::Racing;
   OK(sch.pick(p, s, 31000) == View::Live);
-  s.live.push_back(Row());
+  s.live = {Row()};
   p.followRace = false;
   OK(sch.pick(p, s, 32000) != View::Live);
 
@@ -692,8 +718,8 @@ static void screensPerSource() {
   const Profile &club = c.profiles[0], &rctc = c.profiles[1];
   Snapshot s;
   s.current.title = "Race 1";
-  s.live.push_back(Row());
-  s.lastResult.push_back(Row());
+  s.live = {Row()};
+  s.lastResult = {Row()};
   Scheduler sch;
   {
     Without gone(Source::RcResults, View::LastResult);
@@ -822,6 +848,22 @@ static void followRcResults() {
   f.step();
   EQ(site.count("MeetingSummary"), 2);
   EQ(site.count("raceId="), 1);  // the same race isn't fetched twice
+
+  // With no race and no countdown it asks less often, but never so seldom that a race could start unseen for long.
+  auto waits = [&](uint32_t later) {
+    site.now += later;
+    return f.step();
+  };
+  EQ(waits(5 * 60000), 5000u);
+  EQ(waits(5 * 60000), 15000u);
+  EQ(waits(49 * 60000), 15000u);
+  EQ(waits(2 * 60000), 30000u);
+  site.pages.erase("LiveRace?meetingId=22334");
+  EQ(waits(30000), 5000u);  // to be sure soon whether it's gone
+  site.pages["LiveRace?meetingId=22334"] = fixture("live-countdown.html");
+  EQ(waits(5000), 5000u);
+  site.pages["LiveRace?meetingId=22334"] = fixture("live-finished.html");
+  EQ(waits(5000), 5000u);  // it starts counting again
 
   // A new day starts again: yesterday's data goes, and there is no meeting.
   site.setDay(14, 11, 347);

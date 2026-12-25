@@ -2,9 +2,9 @@
 
 Everything you can change is in one JSON file, kept on the display. The touch menu, the [settings page](settings.md) and its **Backup** all work on this same file. [example-settings.json](example-settings.json) is a complete one.
 
-To write or edit one on a computer, start from the example or from **Download settings**, then use **Load settings** and **Save** on the settings page. It needs at least one profile. Any other setting you leave out gets its default below (a new display starts with `my-races` and `live`, and `followRace` off), and numbers out of range are moved into range.
+To write or edit one on a computer, start from the example or from **Download settings**, then use **Load settings** and **Save** on the settings page. It needs at least one profile, and there is room for 20 profiles and 20 networks. Any other setting you leave out gets its default below (a new display starts with `my-races` and `live`, and `followRace` off), and numbers out of range are moved into range.
 
-The display can also [save it to a microSD card](settings.md#on-a-memory-card), as `rc-display.json`. That copy is complete: it has the WiFi passwords, name and PIN, and loading it brings them back. A file with more than 20 profiles or 20 networks isn't loaded from a card.
+The display can also [save it to a microSD card](settings.md#on-a-memory-card), as `rc-display.json`. That copy is complete: it has the WiFi passwords, name and PIN, and loading it brings them back.
 
 Loading a file on the settings page replaces the profiles and display settings. The display keeps its own name and PIN and the WiFi networks it already has, and adds the file's only if they have a password.
 

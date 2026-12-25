@@ -21,5 +21,7 @@ void request();         // restarts to install it, as that needs more memory tha
 std::vector<std::string> begin(const std::function<void(int percent)>& progress);
 // This version works, so keep it. Call it before any restart the user asks for, too.
 void works();
+// Call often. Keeps this version once it has run for 30 seconds since it joined WiFi.
+void tick(bool onWifi, uint32_t now);
 
 }  // namespace update

@@ -9,6 +9,9 @@
 
 static constexpr uint32_t kMinute = 60000, kSecond = 1000;
 static const char* const kNoMeeting = "No meeting on RC-Results today";
+// How long with no race and no countdown before it asks RC-Results less often: on a phone's hotspot, a display left on
+// after the last race costs data for nothing. Never so seldom that a race could start unseen for long.
+static constexpr uint32_t kQuietMs = 10 * kMinute, kLongQuietMs = 60 * kMinute;
 static constexpr size_t kMaxComing = 80;  // a long day, and a limit if a page is misread
 
 bool Follower::due(uint32_t& last, uint32_t every) {
@@ -271,9 +274,9 @@ void Follower::readDrivers(const std::string& site) {
   if (data.phase != Phase::Racing && !anyLaps(data.live) && !data.live.empty()) {
     // The live page already lists them, bump-ups included.
     data.driversRace = data.current;
-    data.drivers = data.live;
-    std::stable_sort(data.drivers.begin(), data.drivers.end(),
-                     [](const Row& a, const Row& b) { return atoi(a.car.c_str()) < atoi(b.car.c_str()); });
+    std::vector<Row> rows = data.live;
+    std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return atoi(a.car.c_str()) < atoi(b.car.c_str()); });
+    data.drivers = std::move(rows);
     return;
   }
   data.drivers.clear();
@@ -283,14 +286,15 @@ void Follower::readDrivers(const std::string& site) {
   const std::vector<Heat>& races = racesIn(at.part, site);
   for (const Heat& h : races) {
     if (h.race != at.race) continue;
-    data.drivers.clear();
+    std::vector<Row> rows;
     for (const Driver& d : h.drivers) {
       Row r;
-      r.pos = (int)data.drivers.size() + 1;
+      r.pos = (int)rows.size() + 1;
       r.car = d.car;
       r.name = d.name;
-      data.drivers.push_back(r);
+      rows.push_back(std::move(r));
     }
+    data.drivers = std::move(rows);
     data.driversRace.title = "Race " + std::to_string(at.race) + " of " + std::to_string(races.back().race);
     data.driversRace.className = h.name;
     data.driversRace.round = at.part + ", round " + std::to_string(at.round);
@@ -420,7 +424,7 @@ uint32_t Follower::stepRcResults() {
       finished.clear();
       finishedKnown = false;
       orderOf_ = 0;
-      orderAt_ = resultAt_ = 0;
+      orderAt_ = resultAt_ = quietSince_ = 0;
       place_ = Place();
     }
     if (meeting_ == 0) {
@@ -478,5 +482,17 @@ uint32_t Follower::stepRcResults() {
   if (need[(size_t)View::Qualifying]) readOrder(site);
   if (need[(size_t)View::NextDrivers]) readDrivers(site);
   if (need[(size_t)View::MyRaces]) listRaces(site);
-  return 5000;
+  return ok ? untilNext() : 5000;
+}
+
+// How long to wait after reading the live page.
+uint32_t Follower::untilNext() {
+  if (data.phase != Phase::Waiting || data.clock.direction != 0) {
+    quietSince_ = 0;
+    return 5000;
+  }
+  const uint32_t now = out_.millis();
+  if (quietSince_ == 0) quietSince_ = std::max<uint32_t>(now, 1);
+  const uint32_t quiet = now - quietSince_;
+  return quiet < kQuietMs ? 5000 : quiet < kLongQuietMs ? 15000 : 30000;
 }

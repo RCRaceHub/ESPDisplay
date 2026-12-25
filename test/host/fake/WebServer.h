@@ -9,7 +9,7 @@
 #include "FS.h"
 #include "uri/UriBraces.h"
 
-enum HTTPMethod { HTTP_GET, HTTP_PUT, HTTP_DELETE };
+enum HTTPMethod { HTTP_GET, HTTP_PUT, HTTP_DELETE, HTTP_POST };
 enum HTTPRawStatus { RAW_START, RAW_WRITE, RAW_END, RAW_ABORTED };
 struct HTTPRaw {
   HTTPRawStatus status;
@@ -39,9 +39,10 @@ class WebServer {
   void collectHeaders(const char**, size_t) {}
   void begin() {}
   void handleClient() {}
-  void sendHeader(const char*, const char*) {}
+  void sendHeader(const char* name, const char* value) { sent[name] = value; }
+  std::map<std::string, std::string> sent;
   void send(int code, const char*, const char* text) { answer_ = {code, text}; }
-  void send_P(int code, const char*, const char* text) { answer_ = {code, text}; }
+  void send_P(int code, const char*, const char* data, size_t size) { answer_ = {code, std::string(data, size)}; }
   void streamFile(fs::File& f, const char*) { answer_ = {200, std::string(f.size(), 'x')}; }
   String header(const char* name) { return headers_[name]; }
   String arg(const char* name) { return strcmp(name, "plain") == 0 ? body_ : String(); }

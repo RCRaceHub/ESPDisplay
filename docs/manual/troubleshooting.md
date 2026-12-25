@@ -18,6 +18,7 @@
 | Set the RCTC address in the settings | The profile has no address for the timing laptop. [Add it](settings.md#rctc) on the settings page |
 | RCTC not reachable | Check the address, that the display is on the same network as the laptop, and that the laptop's firewall allows port 8080. Some venue WiFi stops devices talking to each other |
 | Short of memory | It starts reading again by itself within 10 seconds. If it stays, [open an issue](https://github.com/RCRaceHub/ESPDisplay/issues) saying which meeting it was following |
+| Busy: the display is short of memory | On the settings page. Press the button again in a moment |
 | No memory card | Push the card in until it stays, with the display off. Try another card |
 | Can't read the card | Format it as FAT32 on a computer, which erases it. Larger cards usually come as exFAT |
 | No sensor found | See [Weather sensor](sensor.md#if-it-isnt-found) |
@@ -26,7 +27,7 @@
 
 ## Limits
 
-- RC-Results has no public feed for other devices, so the display reads its web pages: the live page every 5 seconds.
+- RC-Results has no public feed for other devices, so the display reads its web pages: the live page every 5 seconds, or every 15 to 30 when there has been no race or countdown for a while. On a phone's hotspot that is about 7 MB an hour while there is racing, and 2 to 3 MB in a long break.
 - RC-Results doesn't give last-lap times, so its live screen shows best laps. RCTC's shows last laps.
 - RCTC can change the addresses the display uses between its versions. The display was written for RCTC 0.2.0-alpha.6, from its source, and hasn't been tried with a running copy yet.
 

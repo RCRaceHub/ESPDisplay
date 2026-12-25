@@ -1,7 +1,8 @@
-"""Run by PlatformIO before a build: puts the version, from Git, in a header for src/card_update.cpp."""
+"""Run by PlatformIO before a build: makes headers of the version, from Git, and of the settings page."""
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 Import("env")  # noqa: F821, given by PlatformIO
@@ -24,4 +25,8 @@ folder.mkdir(parents=True, exist_ok=True)
 header, text = folder / "firmware_version.h", f'#define FIRMWARE_VERSION "{version}"\n'
 if not header.exists() or header.read_text() != text:  # or everything using it is compiled again
     header.write_text(text)
+sys.path.insert(0, str(Path(env["PROJECT_DIR"]) / "tools"))  # noqa: F821
+import settings_page  # noqa: E402
+
+settings_page.write(folder / "page_gz.h")
 env.Append(CPPPATH=[str(folder)])  # noqa: F821

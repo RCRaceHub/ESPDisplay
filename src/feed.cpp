@@ -149,32 +149,29 @@ SavedDay* savedDay;
 
 // One request of the search the settings page has asked for, if any.
 void searchStep() {
-  static DriverSearch* running = nullptr;
+  static std::unique_ptr<DriverSearch> running;
   static uint32_t number = 0;
-  {
-    std::lock_guard<std::mutex> hold(lock);
-    if (search.number != number) {
-      delete running;
-      number = search.number;
-      running = new DriverSearch(search.where, outside, search.name);
-    }
-  }
-  if (!running) return;
   std::string answer;
   try {
-    if (!running->step()) return;
+    {
+      std::lock_guard<std::mutex> hold(lock);
+      if (search.number != number) {
+        running.reset();
+        number = search.number;
+        running = std::make_unique<DriverSearch>(search.where, outside, search.name);
+      }
+    }
+    if (!running || !running->step()) return;
     answer = running->json();
   } catch (const std::bad_alloc&) {  // unhandled, it restarts the display
-    delete running;
-    running = nullptr;
+    running.reset();
     answer = "{\"done\":true,\"problem\":\"Not enough memory. Try again\",\"note\":\"\",\"drivers\":[]}";
   }
   // For checking on the board: a long list is held next to the follower's.
   Serial.printf("Driver search done. Memory: %u bytes free, %u at the lowest\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap());
   std::lock_guard<std::mutex> hold(lock);
   if (search.number == number) search.answer.swap(answer);
-  delete running;
-  running = nullptr;
+  running.reset();
 }
 
 // Reads the clubs when the settings page has asked for them.
@@ -239,101 +236,115 @@ void logStep(RaceLog& log, const Follower& follower) {
   logged.swap(now);
 }
 
-void run(void*) {
-  RaceLog* log = nullptr;
-  Follower* follower = nullptr;
-  uint32_t seen = 0, waitFrom = 0, wait = 0;
-  bool joined = false;
-  std::unique_ptr<WiFiMulti> multi;
-  std::string multiFor;
-  for (;;) {
-    vTaskDelay(pdMS_TO_TICKS(50));
+// The task that fetches everything.
+class Loop {
+ public:
+  void pass() {
+    if (!follower_ && millis() - waitFrom_ < wait_) return;  // out of memory a moment ago
     Config c;
     bool changed;
+    uint32_t latest;
     Views need;
     std::string racer, transponders;
     {
       std::lock_guard<std::mutex> hold(lock);
-      changed = version != seen;
-      seen = version;
+      latest = version;
+      changed = latest != seen_;
       need = wanted;
       racer = config.display.racer;
       transponders = config.display.transponders;
-      if (changed || WiFi.status() != WL_CONNECTED) c = config;
+      if (changed || !follower_ || WiFi.status() != WL_CONNECTED) c = config;
     }
-    if (changed) {
-      delete follower;
-      follower = new Follower(c.profile(), outside);
-      delete log;
-      log = new RaceLog(outside, logFile);
-      savedDay->load(c.profile(), c.display);
-      wait = 0;
-    }
-    if ((need & ~follower->need).any()) wait = 0;  // one more to read for, such as from the menu
-    if (racer != follower->racer || transponders != follower->transponders) wait = 0;
-    follower->need = need;
-    follower->racer = racer;
-    follower->transponders = transponders;
-    if (WiFi.status() != WL_CONNECTED) {
-      follower->data.connected = false;  // until it has read something again, not just joined the WiFi
-      Snapshot data = savedDay->shown(*follower);
-      {
-        std::lock_guard<std::mutex> hold(lock);
-        if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;
-        shared = std::move(data);
-        status = joined ? "WiFi lost, reconnecting" : "No WiFi yet. To set it up, tap for Settings";
+    if (changed || !follower_) {
+      follower_.reset();  // first, for its memory
+      auto next = std::make_unique<Follower>(c.profile(), outside);
+      if (changed) {
+        log_.reset();
+        log_ = std::make_unique<RaceLog>(outside, logFile);
+        savedDay->load(c.profile(), c.display);
       }
-      // The same one from try to try, as it remembers which networks failed and goes on to the others.
-      std::string networks;
-      for (auto& n : c.networks) networks += n.ssid + "\n" + n.password + "\n";
-      if (!multi || networks != multiFor) {
-        multi = std::make_unique<WiFiMulti>();
-        for (auto& n : c.networks) multi->addAP(n.ssid.c_str(), n.password.c_str());
-        multiFor = networks;
-      }
-      multi->run(10000);
-      wait = 0;
-      continue;
+      follower_ = std::move(next);
+      seen_ = latest;  // only now, as any of this can run out of memory and has to be done again then
+      wait_ = 0;
     }
-    joined = true;
-    multi.reset();
+    if ((need & ~follower_->need).any()) wait_ = 0;  // one more to read for, such as from the menu
+    if (racer != follower_->racer || transponders != follower_->transponders) wait_ = 0;
+    follower_->need = need;
+    follower_->racer = racer;
+    follower_->transponders = transponders;
+    if (WiFi.status() != WL_CONNECTED) return join(c);
+    joined_ = true;
+    multi_.reset();
     clubsStep();
     searchStep();
-    if (millis() - waitFrom < wait) continue;
+    if (millis() - waitFrom_ < wait_) return;
+    wait_ = follower_->step();
+    waitFrom_ = millis();
+    Snapshot data = savedDay->shown(*follower_);
+    savedDay->keep(*follower_);
+    if (!share(data, follower_->status)) return;
     try {
-      wait = follower->step();
-      waitFrom = millis();
-      Snapshot data = savedDay->shown(*follower);
-      savedDay->keep(*follower);
-      {
-        std::lock_guard<std::mutex> hold(lock);
-        // The profile or the racer changed while this was being fetched.
-        if (version != seen || racer != config.display.racer || transponders != config.display.transponders) continue;
-        shared = std::move(data);
-        status = follower->status;
-      }
-    } catch (const std::bad_alloc&) {
-      // Start again with nothing held, which a restart of the whole display would do too.
-      log_e("Out of memory: %u bytes free, %u in one piece", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
-      const Profile profile = follower->profile();
-      delete follower;
-      follower = new Follower(profile, outside);
-      follower->need = need;  // as now, so that it isn't asked to hurry
-      follower->racer = racer;
-      follower->transponders = transponders;
-      {
-        std::lock_guard<std::mutex> hold(lock);
-        shared.connected = false;  // the screen keeps what it has, which can get out of date
-        status = "Short of memory";  // this has to fit too
-      }
-      wait = 10000;
-      waitFrom = millis();
-      continue;
-    }
-    try {
-      logStep(*log, *follower);
+      logStep(*log_, *follower_);
     } catch (const std::bad_alloc&) {
       log_e("Out of memory for the race log");
+    }
+  }
+
+  // Starts again with nothing held, which a restart of the whole display would do too.
+  void shortOfMemory() {
+    log_e("Out of memory: %u bytes free, %u in one piece", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+    follower_.reset();
+    multi_.reset();
+    wait_ = 10000;
+    waitFrom_ = millis();
+    std::lock_guard<std::mutex> hold(lock);
+    shared.connected = false;    // the screen keeps what it has, which can get out of date
+    status = "Short of memory";  // this has to fit too
+  }
+
+ private:
+  // Shows what was read. False when the profile or the racer has changed since.
+  bool share(Snapshot& data, const std::string& text) {
+    std::lock_guard<std::mutex> hold(lock);
+    if (version != seen_ || follower_->racer != config.display.racer || follower_->transponders != config.display.transponders) return false;
+    shared = std::move(data);
+    status = text;
+    return true;
+  }
+
+  // Tries the saved networks for a while.
+  void join(const Config& c) {
+    follower_->data.connected = false;  // until it has read something again, not just joined the WiFi
+    Snapshot data = savedDay->shown(*follower_);
+    if (!share(data, joined_ ? "WiFi lost, reconnecting" : "No WiFi yet. To set it up, tap for Settings")) return;
+    // The same one from try to try, as it remembers which networks failed and goes on to the others.
+    std::string networks;
+    for (auto& n : c.networks) networks += n.ssid + "\n" + n.password + "\n";
+    if (!multi_ || networks != multiFor_) {
+      multi_ = std::make_unique<WiFiMulti>();
+      for (auto& n : c.networks) multi_->addAP(n.ssid.c_str(), n.password.c_str());
+      multiFor_ = networks;
+    }
+    multi_->run(10000);
+    wait_ = 0;
+  }
+
+  std::unique_ptr<Follower> follower_;  // null at the start, and after running out of memory
+  std::unique_ptr<RaceLog> log_;
+  uint32_t seen_ = 0, waitFrom_ = 0, wait_ = 0;
+  bool joined_ = false;
+  std::unique_ptr<WiFiMulti> multi_;
+  std::string multiFor_;
+};
+
+void run(void*) {
+  Loop loop;
+  for (;;) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+    try {
+      loop.pass();
+    } catch (const std::bad_alloc&) {
+      loop.shortOfMemory();
     }
   }
 }

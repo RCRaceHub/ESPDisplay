@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <new>
 #include <thread>
 
 static int checks = 0, failures = 0;
@@ -380,6 +381,31 @@ static void timeFromThePage() {
   OK(put("application/json", "{\"time\":\"x\"}").code == 200 && offered == 0);
 }
 
+// The page itself, and saving from it.
+static void settingsFromThePage() {
+  Config config = defaultConfig();
+  int saves = 0;
+  bool noMemory = false;
+  web::begin(config, [&](const Config&) {
+    if (noMemory) throw std::bad_alloc();
+    return ++saves > 0;
+  }, [] {});
+  WebServer& server = *WebServer::last;
+  server.sent.clear();
+  auto page = server.request(HTTP_GET, "/", {}, "");
+  OK(page.code == 200 && page.text.substr(0, 2) == "\x1f\x8b" && server.sent["Content-Encoding"] == "gzip");
+  auto put = [&](const std::string& body) { return server.request(HTTP_PUT, "/api/config", {{"Content-Type", "application/json"}}, body); };
+  OK(put(configToJson(config, false)).code == 200 && saves == 1);
+  OK(put("{").code == 400 && saves == 1);
+  config.profiles.resize(kMostSaved + 1);
+  const auto tooMany = put(configToJson(config, false));
+  OK(tooMany.code == 400 && tooMany.text == "The display holds up to 20 profiles and 20 networks" && saves == 1);
+  OK(put("{\"profiles\":[{}]" + std::string(17000, ' ') + "}").code == 413 && saves == 1);
+  config.profiles.resize(2);
+  noMemory = true;
+  OK(put(configToJson(config, false)).code == 503 && saves == 1);  // and it carries on
+}
+
 int main() {
   finding();
   sharing();
@@ -389,6 +415,7 @@ int main() {
   changingPictures();
   picturesFromThePage();
   timeFromThePage();
+  settingsFromThePage();
   std::filesystem::remove_all(root);
   printf("%d checks, %d failed\n", checks, failures);
   return failures != 0;

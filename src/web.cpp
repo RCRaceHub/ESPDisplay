@@ -4,9 +4,11 @@
 #include <WebServer.h>
 #include <uri/UriBraces.h>
 
+#include <new>
+
 #include "card.h"
 #include "feed.h"
-#include "page.h"
+#include "page_gz.h"  // made by tools/settings_page.py from page.html
 #include "pictures.h"
 #include "timekeeping.h"
 
@@ -15,6 +17,26 @@ WebServer server(80);
 const Config* config;
 std::function<bool(const Config&)> save;
 std::function<void()> picturesChanged;
+
+constexpr const char* kNoMemory = "Busy: the display is short of memory. Try again in a moment";
+constexpr size_t kMostSettings = 16 * 1024;
+
+// Running out of memory in one of these would restart the display, in the middle of a race too.
+std::function<void()> guarded(void (*handler)()) {
+  return [handler] {
+    try {
+      handler();
+    } catch (const std::bad_alloc&) {
+      log_e("Out of memory for the settings page");
+      server.send(503, "text/plain", kNoMemory);
+    }
+  };
+}
+
+void sendPage() {
+  server.sendHeader("Content-Encoding", "gzip");
+  server.send_P(200, "text/html; charset=utf-8", (const char*)kPage, sizeof kPage);
+}
 
 void sendConfig() {
   server.sendHeader("Cache-Control", "no-store");
@@ -67,8 +89,14 @@ void putTime() {
 void putConfig() {
   if (!sentJson() || !allowed()) return;
   Config c;
-  if (!configFromJson(server.arg("plain").c_str(), *config, c)) {
+  bool leftOut = false;
+  const String sent = server.arg("plain");
+  if (sent.length() > kMostSettings) {
+    server.send(413, "text/plain", "Those settings are too long");
+  } else if (!configFromJson(sent.c_str(), *config, c, &leftOut)) {
     server.send(400, "text/plain", "That isn't a settings file");
+  } else if (leftOut) {
+    server.send(400, "text/plain", ("The display holds up to " + std::to_string(kMostSaved) + " profiles and " + std::to_string(kMostSaved) + " networks").c_str());
   } else if (!save(c)) {
     server.send(500, "text/plain", "Could not save the settings");
   } else {
@@ -126,8 +154,8 @@ Refusal refusal = kNotRaw;
 constexpr uint32_t kLongestMs = 20000;  // the screen and touch wait for it
 uint32_t arrivingSince = 0;
 
-// Called for each piece. The server has not read the address's arguments yet, only its path and the headers.
-void receivePicture() {
+// Called for each piece, by receivePicture(). The server has not read the address's arguments yet, only its path and the headers.
+void receivePiece() {
   const HTTPRaw& raw = server.raw();
   if (raw.status == RAW_START) {
     const int size = server.clientContentLength();
@@ -153,6 +181,15 @@ void receivePicture() {
     return;
   } else if (raw.status == RAW_WRITE) {
     pictures::add(raw.buf, raw.currentSize);
+  }
+}
+
+void receivePicture() {
+  try {
+    receivePiece();
+  } catch (const std::bad_alloc&) {
+    pictures::cancel();
+    refusal = {503, kNoMemory};
   }
 }
 
@@ -185,18 +222,18 @@ void begin(const Config& current, std::function<bool(const Config&)> onSave, std
   picturesChanged = onPictures;
   static const char* headers[] = {"Content-Type", "X-Pin"};
   server.collectHeaders(headers, 2);
-  server.on("/", HTTP_GET, [] { server.send_P(200, "text/html; charset=utf-8", kPage); });
-  server.on("/api/config", HTTP_GET, sendConfig);
-  server.on("/api/config", HTTP_PUT, putConfig);
-  server.on("/api/time", HTTP_PUT, putTime);
-  server.on("/api/clubs", HTTP_GET, findClubs);
-  server.on("/api/race-log", HTTP_GET, raceLog);
-  server.on("/api/drivers", HTTP_GET, findDrivers);
-  server.on("/api/pictures", HTTP_GET, listPictures);
+  server.on("/", HTTP_GET, guarded(sendPage));
+  server.on("/api/config", HTTP_GET, guarded(sendConfig));
+  server.on("/api/config", HTTP_PUT, guarded(putConfig));
+  server.on("/api/time", HTTP_PUT, guarded(putTime));
+  server.on("/api/clubs", HTTP_GET, guarded(findClubs));
+  server.on("/api/race-log", HTTP_GET, guarded(raceLog));
+  server.on("/api/drivers", HTTP_GET, guarded(findDrivers));
+  server.on("/api/pictures", HTTP_GET, guarded(listPictures));
   const UriBraces picture("/api/pictures/{}");
-  server.on(picture, HTTP_GET, sendPicture);
-  server.on(picture, HTTP_PUT, putPicture, receivePicture);
-  server.on(picture, HTTP_DELETE, deletePicture);
+  server.on(picture, HTTP_GET, guarded(sendPicture));
+  server.on(picture, HTTP_PUT, guarded(putPicture), receivePicture);
+  server.on(picture, HTTP_DELETE, guarded(deletePicture));
   server.onNotFound([] { server.send(404, "text/plain", "Not found"); });
   server.begin();
 }

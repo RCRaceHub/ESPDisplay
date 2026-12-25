@@ -100,14 +100,15 @@ static std::string cleanUrl(std::string url) {
   return url;
 }
 
-bool configFromJson(const std::string& json, const Config& previous, Config& out) {
+bool configFromJson(const std::string& json, const Config& previous, Config& out, bool* leftOut) {
   JsonDocument doc;
   if (deserializeJson(doc, json) || !doc.is<JsonObject>()) return false;
   Config c;
+  if (leftOut) *leftOut = doc["networks"].size() > kMostSaved || doc["profiles"].size() > kMostSaved;
   for (JsonObjectConst n : doc["networks"].as<JsonArrayConst>()) {
     WifiNetwork w;
     w.ssid = n["ssid"] | "";
-    if (w.ssid.empty()) continue;
+    if (w.ssid.empty() || c.networks.size() == kMostSaved) continue;
     if (n["password"].is<const char*>()) {
       w.password = n["password"] | "";
     } else {
@@ -117,6 +118,7 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
     c.networks.push_back(w);
   }
   for (JsonObjectConst o : doc["profiles"].as<JsonArrayConst>()) {
+    if (c.profiles.size() == kMostSaved) break;
     Profile p;
     std::string name = trim(o["name"] | "");
     if (!name.empty()) p.name = name;
@@ -130,7 +132,7 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
       p.views.clear();
       for (JsonVariantConst v : o["views"].as<JsonArrayConst>())
         for (auto& k : kViews)
-          if (v == k.id) p.views.push_back(k.view);
+          if (v == k.id && std::find(p.views.begin(), p.views.end(), k.view) == p.views.end()) p.views.push_back(k.view);
     }
     if (p.views.empty()) p.views = {View::Clock};
     p.followRace = o["followRace"] | true;
@@ -162,7 +164,6 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
 }
 
 bool configFromBackup(const std::string& json, const Config& current, const std::string& joined, Config& out) {
-  constexpr size_t kMost = 20;  // of each, as more could take all the memory at every start
   std::vector<WifiNetwork> nets;
   auto has = [&](const std::string& ssid) {
     return std::any_of(nets.begin(), nets.end(), [&](const WifiNetwork& n) { return n.ssid == ssid; });
@@ -171,7 +172,7 @@ bool configFromBackup(const std::string& json, const Config& current, const std:
     JsonDocument doc;
     if (deserializeJson(doc, json)) return false;
     JsonArrayConst profiles = doc["profiles"], networks = doc["networks"];
-    if (profiles.size() == 0 || profiles.size() > kMost || networks.size() > kMost) return false;
+    if (profiles.size() == 0 || profiles.size() > kMostSaved || networks.size() > kMostSaved) return false;
     for (JsonVariantConst p : profiles)
       if (!p.is<JsonObjectConst>()) return false;
     for (const WifiNetwork& mine : current.networks)
@@ -183,8 +184,9 @@ bool configFromBackup(const std::string& json, const Config& current, const std:
     }
   }  // before it is read again
   for (const WifiNetwork& mine : current.networks)
-    if (!has(mine.ssid)) nets.push_back(mine);
+    if (!has(mine.ssid) && nets.size() < kMostSaved) nets.push_back(mine);
   if (!configFromJson(json, current, out)) return false;
+  if (nets.size() > kMostSaved) nets.resize(kMostSaved);  // the one it is on comes first
   out.networks = nets;
   return true;
 }

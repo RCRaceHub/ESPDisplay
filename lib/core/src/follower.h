@@ -51,6 +51,7 @@ class Follower {
  private:
   uint32_t stepRctc();
   uint32_t stepRcResults();
+  uint32_t untilNext();
   void readOrder(const std::string& site);
   void readDrivers(const std::string& site);
   void listRaces(const std::string& site);
@@ -79,6 +80,7 @@ class Follower {
   uint32_t venueAt_ = 0;
   uint32_t resultAt_ = 0;
   bool wasRacing_ = false;
+  uint32_t quietSince_ = 0;  // RC-Results: with no race on and no countdown; 0 = there is one
   // The qualifying order, and the races' drivers. The listings are RC-Results' only.
   uint32_t orderAt_ = 0;
   uint32_t driversAt_ = 0;
