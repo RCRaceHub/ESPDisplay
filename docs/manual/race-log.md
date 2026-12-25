@@ -3,7 +3,7 @@
 With a microSD card in the display, each race you finish is added to a file you can open in a spreadsheet. Everything else works without a card.
 
 !!! warning "Not tried at a real meeting yet"
-    It has been tested on a PC, with saved RC-Results pages and a mock race day.
+    On a real display it has logged mock race days and a past meeting from RC-Results.
 
 ## Setting it up
 

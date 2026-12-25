@@ -2,7 +2,7 @@
 
 ## What you need
 
-- **The board:** a Cheap Yellow Display with resistive touch, model **ESP32-2432S028R**, 2.8", 320x240. It comes with an ILI9341 or an ST7789 screen chip, and the firmware works out which. The capacitive touch version (2432S028C) and the 2.4" and 3.5" boards are different and haven't been tried.
+- **The board:** a Cheap Yellow Display with resistive touch, model **ESP32-2432S028R**, 2.8", 320x240. It comes with an ILI9341 or an ST7789 screen chip, and the firmware works out which. It has been run on one with a newer ST7789; the others haven't been tried. The capacitive touch version (2432S028C) and the 2.4" and 3.5" boards are different and won't work without changes.
 - **A USB cable that carries data**, with a normal USB-A plug at the computer end. The USB-C socket on some of these boards is reported not to power up from a USB-C to USB-C cable.
 - **A computer** for the first install, and a phone to set up the WiFi.
 - **5V USB power on the stand:** a charger, a power bank, or a 12V to 5V USB converter on the stand's lighting supply. Never connect 12V to the board itself.

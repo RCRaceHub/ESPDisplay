@@ -13,6 +13,7 @@ lib/core          reading RC-Results and RCTC, settings, choosing the screen; no
   rcresults, rctc turn pages and JSON into a Snapshot (model.h)
 lib/ui            drawing (views), the menu's choices (menu) and touch (app), scaled to any screen size
 src               the device: panel, WiFi, fetching, storage, settings page, weather sensor, microSD card, LED, updates
+  wifi_memory     limits the memory a burst of WiFi packets can take
 tools/simulator   the same lib/core and lib/ui in a window
 tools/mock        the mock race day
 tools/preview     draws the pictures in the manual
@@ -29,7 +30,7 @@ The settings page makes every picture 320 x 240 and turns it into a plain JPG be
 
 ## Updates and going back
 
-The flash has two halves for the firmware, of 1,966,080 bytes each. An update goes in the half that isn't running. A build that doesn't fit in one can't be installed at all, over USB either, so keep an eye on the size that `python dev.py build` prints.
+The flash has two halves for the firmware, of 1,966,080 bytes each. An update goes in the half that isn't running. A build that doesn't fit in one can't be installed at all, over USB either, so keep an eye on the size that `python dev.py build` prints. In December 2026 it was 93% full, with about 140 KB left.
 
 A new version runs on trial until it calls `update::works()`, 30 seconds after it has joined WiFi. If it restarts before that, for any reason, the ESP32 starts the old version again. One that hangs stays until the power is switched off and on. So call it before any restart that the user asks for.
 

@@ -6,7 +6,7 @@ Everything runs through one script, `dev.py`. Run `python dev.py` for the list o
 
 On Ubuntu or Debian, first run `sudo apt install python3-venv git`.
 
-1. Install [Python](https://www.python.org/downloads/) 3.10 or newer, ticking **Add Python to PATH**, and [Git](https://git-scm.com/downloads).
+1. Install [Python](https://www.python.org/downloads/) 3.10 to 3.14, ticking **Add Python to PATH**, and [Git](https://git-scm.com/downloads).
 2. In PowerShell or a terminal:
 
     ```
@@ -19,6 +19,9 @@ This puts the build tool in the folder's own `.venv`, and the ESP32 compiler and
 
 !!! tip "If Windows says a path is too long"
     Clone to a short folder such as `C:\src`, and turn on Windows [long paths](https://learn.microsoft.com/windows/win32/fileio/maximum-file-path-limitation).
+
+!!! tip "Which Python"
+    The automatic build uses 3.13. On Windows, 3.15 can't install one of the ESP32 tools yet, as there is no ready-made version of `littlefs-python` for it.
 
 ## Build and deploy
 
