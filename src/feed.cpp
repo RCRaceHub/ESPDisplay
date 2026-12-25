@@ -240,9 +240,8 @@ void logStep(RaceLog& log, const Follower& follower) {
 class Loop {
  public:
   void pass() {
-    if (!follower_ && millis() - waitFrom_ < wait_) return;  // out of memory a moment ago
     Config c;
-    bool changed;
+    bool changed, resting;
     uint32_t latest;
     Views need;
     std::string racer, transponders;
@@ -250,12 +249,18 @@ class Loop {
       std::lock_guard<std::mutex> hold(lock);
       latest = version;
       changed = latest != seen_;
+      resting = !follower_ && latest == tried_ && millis() - waitFrom_ < wait_;  // out of memory a moment ago
       need = wanted;
       racer = config.display.racer;
       transponders = config.display.transponders;
-      if (changed || !follower_ || WiFi.status() != WL_CONNECTED) c = config;
+      if (!resting && (changed || !follower_ || WiFi.status() != WL_CONNECTED)) c = config;
+    }
+    if (resting) {
+      if (WiFi.status() == WL_CONNECTED) lookUp();  // the settings page doesn't have to wait as well
+      return;
     }
     if (changed || !follower_) {
+      tried_ = latest;
       follower_.reset();  // first, for its memory
       auto next = std::make_unique<Follower>(c.profile(), outside);
       if (changed) {
@@ -275,8 +280,7 @@ class Loop {
     if (WiFi.status() != WL_CONNECTED) return join(c);
     joined_ = true;
     multi_.reset();
-    clubsStep();
-    searchStep();
+    lookUp();
     if (millis() - waitFrom_ < wait_) return;
     wait_ = follower_->step();
     waitFrom_ = millis();
@@ -303,6 +307,12 @@ class Loop {
   }
 
  private:
+  // What the settings page has asked for.
+  static void lookUp() {
+    clubsStep();
+    searchStep();
+  }
+
   // Shows what was read. False when the profile or the racer has changed since.
   bool share(Snapshot& data, const std::string& text) {
     std::lock_guard<std::mutex> hold(lock);
@@ -331,7 +341,8 @@ class Loop {
 
   std::unique_ptr<Follower> follower_;  // null at the start, and after running out of memory
   std::unique_ptr<RaceLog> log_;
-  uint32_t seen_ = 0, waitFrom_ = 0, wait_ = 0;
+  uint32_t seen_ = 0, tried_ = 0;       // the versions last taken up, and last begun on
+  uint32_t waitFrom_ = 0, wait_ = 0;
   bool joined_ = false;
   std::unique_ptr<WiFiMulti> multi_;
   std::string multiFor_;
@@ -380,18 +391,22 @@ void begin(const Config& c) {
   xTaskCreatePinnedToCore(run, "feed", 12 * 1024, nullptr, 1, nullptr, 0);
 }
 
-void setConfig(const Config& c) {
+void setConfig(Config c) {
   std::lock_guard<std::mutex> hold(lock);
   bool same = !config.profiles.empty() && sameSource(config.profile(), c.profile());
   if (c.display.racer != config.display.racer || c.display.transponders != config.display.transponders) {
     shared.coming.reset();  // marked for somebody else; the next read, which can take a while, marks them again
     shared.savedAt = {};
   }
-  config = c;
+  config = std::move(c);
   if (same) return;  // a change to the display or the screens keeps the race on show
   version++;
   shared = Snapshot();
-  status = "Loading " + c.profile().name;
+  try {
+    status = "Loading " + config.profile().name;
+  } catch (const std::bad_alloc&) {
+    status = "Loading";
+  }
 }
 
 void need(Views views) {

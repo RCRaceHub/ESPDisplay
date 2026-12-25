@@ -11,7 +11,7 @@ static int checks = 0, failures = 0;
     checks++; \
     if (!(x)) { \
       failures++; \
-      printf("test_store.cpp:%d: %s\\n", __LINE__, #x); \
+      printf("test_store.cpp:%d: %s\n", __LINE__, #x); \
     } \
   } while (0)
 

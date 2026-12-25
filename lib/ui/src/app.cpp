@@ -157,8 +157,8 @@ bool App::showLogo(const std::string& status, uint32_t now) {
   return true;
 }
 
-void App::setConfig(const Config& c, uint32_t now) {
-  config_ = c;
+void App::setConfig(Config c, uint32_t now) {
+  config_ = std::move(c);
   pictureUp_ = nullptr;  // it may be the other way up now
   scheduler_.reset(now);
 }

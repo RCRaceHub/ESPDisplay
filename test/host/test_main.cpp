@@ -14,6 +14,7 @@
 #include "backup.h"
 #include "card.h"
 #include "card_update.h"
+#include "failing_new.h"
 #include "feed.h"
 #include "sensor.h"
 #include "store.h"
@@ -30,7 +31,7 @@ static int checks = 0, failures = 0;
     checks++; \
     if (!(x)) { \
       failures++; \
-      printf("test_main.cpp:%d: %s\\n", __LINE__, #x); \
+      printf("test_main.cpp:%d: %s\n", __LINE__, #x); \
     } \
   } while (0)
 
@@ -55,6 +56,7 @@ static Config cardSettings;
 static int saves = 0, tries = 0, feeds = 0, webs = 0;
 static bool kept = false, noMemory = false;
 static int gets = 0;
+static Config inFeed;
 
 std::function<void(const std::vector<std::string>&)> WiFiMulti::tried = [](const std::vector<std::string>& names) {
   tries++;
@@ -72,7 +74,11 @@ namespace store {
 void begin() {}
 bool isNew() { return ::isNew; }
 Config load() { return stored; }
-bool save(const Config& c) { return stored = c, saves++, true; }
+bool save(const Config& c) {
+  Config copy = c;
+  stored = std::move(copy);
+  return saves++, true;
+}
 void requestSetup() { setupAsked = true; }
 bool takeSetupRequest() { return std::exchange(setupAsked, false); }
 }  // namespace store
@@ -104,7 +110,7 @@ void tick(bool onWifi, uint32_t) { kept |= onWifi; }
 namespace feed {
 void begin(const Config&) { feeds++; }
 bool hasSavedDay(const Config&) { return savedDay; }
-void setConfig(const Config&) {}
+void setConfig(Config c) { inFeed = std::move(c); }
 void need(Views) {}
 void get(Snapshot&, std::string&) {
   gets++;
@@ -208,10 +214,33 @@ static void shortOfMemory() {
   OK(before > 0 && gets == before + 1);
 }
 
+// Wherever it runs out while settings are saved, they are either not saved or all in use.
+static void savingWithoutRoom() {
+  inRange = "track";
+  OK(!switchOn());
+  Config c = stored;
+  c.display.brightness = 100;
+  c.display.racer = "A racer with quite a long name";
+  int n = 0;
+  for (; saves == 0 && n < 500; n++) {
+    bool failed = false;
+    newsLeft = n;
+    try {
+      saveFromPage(c);
+    } catch (const std::bad_alloc&) {
+      failed = true;
+    }
+    newsLeft = -1;
+    if (failed != (saves == 0)) OK(!"failed after saving");
+    if (failed && Display::last->brightness == 255) OK(!"in use but not saved");
+  }
+  OK(n > 5 && n < 500 && inFeed.display.racer == c.display.racer && Display::last->brightness == 255);
+}
+
 int main() {
   int failed = 0;
   // Each in a process of its own, as a display is only switched on once.
-  for (auto test : {joins, noNetworkInRange, savedRaces, firstTime, settingsOnACard, notNewAnyMore, setupFromTheMenu, shortOfMemory}) {
+  for (auto test : {joins, noNetworkInRange, savedRaces, firstTime, settingsOnACard, notNewAnyMore, setupFromTheMenu, shortOfMemory, savingWithoutRoom}) {
     fflush(stdout);
     const pid_t child = fork();
     if (child == 0) {

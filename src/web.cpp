@@ -90,12 +90,12 @@ void putConfig() {
   if (!sentJson() || !allowed()) return;
   Config c;
   bool leftOut = false;
-  const String sent = server.arg("plain");
-  if (sent.length() > kMostSettings) {
-    server.send(413, "text/plain", "Those settings are too long");
-  } else if (!configFromJson(sent.c_str(), *config, c, &leftOut)) {
-    server.send(400, "text/plain", "That isn't a settings file");
-  } else if (leftOut) {
+  {
+    const String sent = server.arg("plain");  // a copy, which saving needs the room of
+    if (sent.length() > kMostSettings) return server.send(413, "text/plain", "Those settings are too long");
+    if (!configFromJson(sent.c_str(), *config, c, &leftOut)) return server.send(400, "text/plain", "That isn't a settings file");
+  }
+  if (leftOut) {
     server.send(400, "text/plain", ("The display holds up to " + std::to_string(kMostSaved) + " profiles and " + std::to_string(kMostSaved) + " networks").c_str());
   } else if (!save(c)) {
     server.send(500, "text/plain", "Could not save the settings");

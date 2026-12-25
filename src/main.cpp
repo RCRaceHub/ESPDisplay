@@ -71,13 +71,13 @@ static App app(lcd, {useConfig,
                      update::find, update::request, update::version()});
 
 static bool useConfig(const Config& c) {
-  Config next = c;  // before saving, so that running out of memory can't leave half of it in use
+  Config next = c, forApp = c, forFeed = c;  // before saving, so that running out of memory can't leave half of it in use
   if (!store::save(c)) return false;
   bool renamed = c.display.hostName != config.display.hostName;
   config = std::move(next);
   applyDisplaySettings();
-  app.setConfig(config, millis());
-  feed::setConfig(config);
+  app.setConfig(std::move(forApp), millis());
+  feed::setConfig(std::move(forFeed));
   if (renamed) {  // the router hears of it after a restart
     MDNS.end();
     announce();

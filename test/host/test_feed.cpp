@@ -17,6 +17,7 @@
 #include <thread>
 
 #include "card.h"
+#include "failing_new.h"
 #include "timekeeping.h"
 
 static int checks = 0, failures = 0;
@@ -25,7 +26,7 @@ static int checks = 0, failures = 0;
     checks++; \
     if (!(x)) { \
       failures++; \
-      printf("test_feed.cpp:%d: %s\\n", __LINE__, #x); \
+      printf("test_feed.cpp:%d: %s\n", __LINE__, #x); \
     } \
   } while (0)
 
@@ -188,6 +189,63 @@ static void runningOutOfMemory() {
   OK(status.empty() && data.event == "Club Round 3");
 }
 
+// Wherever it runs out while the settings change, saving them again puts it right.
+static void changingSettingsWithoutRoom() {
+  const Config before = config;
+  Config after = config;
+  after.active = 0;
+  after.display.racer = "A racer with quite a long name";
+  bool failed = true;
+  int n = 0;
+  for (; failed && n < 200; n++) {
+    feed::setConfig(before);
+    pass();
+    failed = false;
+    newsLeft = n;
+    try {
+      feed::setConfig(after);
+    } catch (const std::bad_alloc&) {
+      failed = true;
+    }
+    newsLeft = -1;
+    feed::setConfig(after);
+    asked.clear();
+    pass();
+    if (askedFor("/now-next") > 0 || askedFor("venueId=1057") == 0) {
+      OK(!"still reads the old profile");
+      break;
+    }
+  }
+  OK(n > 5 && n < 200);
+  feed::setConfig(before);
+  pass();
+}
+
+// The settings page can look things up, and another profile is taken up at once, while it gets over running out.
+static void restingAfterRunningOut() {
+  noMemory = true;
+  pass(5000);
+  noMemory = false;
+  OK(feed::findClubs() == "{\"done\":false}");
+  asked.clear();
+  pass();
+  OK(feed::findClubs().find("Glasgow") != std::string::npos && askedFor("/now-next") == 0);
+  config.active = 0;
+  feed::setConfig(config);
+  noMemory = true;
+  asked.clear();
+  pass();
+  OK(askedFor("venueId=1057") == 1);
+  pass();
+  OK(askedFor("venueId=1057") == 1);  // it rests again, not trying the same one over and over
+  noMemory = false;
+  config.active = 1;
+  feed::setConfig(config);
+  pass();
+  look();
+  OK(status.empty() && data.event == "Club Round 3");
+}
+
 static void changingSettings() {
   asked.clear();
   config.display.brightness = 20;
@@ -255,6 +313,8 @@ int main() {
   starting();
   losingWifi();
   runningOutOfMemory();
+  restingAfterRunningOut();
+  changingSettingsWithoutRoom();
   changingSettings();
   lookups();
   largePages();
