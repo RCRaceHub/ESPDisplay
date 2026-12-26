@@ -4,7 +4,7 @@
 
 static constexpr uint32_t kMinute = 60000;
 static constexpr size_t kWaits = 5;                    // so that it follows a day that speeds up or slows down
-static constexpr int32_t kFirstWaitMs = 3 * kMinute;   // until it has been measured. A guess
+static constexpr int32_t kFirstWaitMs = kMinute;       // until it has been measured. A guess on the short side: too late misses the race
 static constexpr uint32_t kUnseenMs = kMinute;         // a race can come and go in a longer time than this
 static constexpr uint32_t kLongestGap = 30 * kMinute;  // from start to start; more is a break
 static constexpr long kBackMs = 5000;                  // a race's time that goes back by more has started afresh

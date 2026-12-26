@@ -2672,7 +2672,7 @@ static void raceTimes() {
   // A countdown does, with a guess at the rest.
   t.see({0, false, -1, 5 * 60000, 90000}, now);
   EQ(t.next(now).nextAt, now + 90000);
-  EQ(t.next(now).everyMs, 8 * kMin);
+  EQ(t.next(now).everyMs, 6 * kMin);
 
   // Watches a race from `start` for 5 minutes, and then the wait.
   auto run = [&](long race, uint32_t start, uint32_t until) {
@@ -2681,7 +2681,7 @@ static void raceTimes() {
   };
   run(1, 10 * kMin, 20 * kMin);
   run(2, 20 * kMin, 30 * kMin);
-  EQ(t.next(now).everyMs, 8 * kMin);  // the lower of the guess and the one measured
+  EQ(t.next(now).everyMs, 6 * kMin);  // the lower of the guess and the one measured
   run(3, 30 * kMin, 40 * kMin);
   EQ(t.next(now).everyMs, 10 * kMin);
   EQ(t.next(now).nextAt, now);  // 10 minutes after the last start, which is now
@@ -2698,11 +2698,11 @@ static void raceTimes() {
   again.see(on(1), 5000);
   again.see(off, 60000);
   again.see(on(1), 100000);
-  EQ(again.next(100000).everyMs, 8 * kMin);
-  EQ(again.next(100000).nextAt, 100000 + 8 * kMin);
+  EQ(again.next(100000).everyMs, 6 * kMin);
+  EQ(again.next(100000).nextAt, 100000 + 6 * kMin);
   // Races may have been missed while nothing was read.
   again.see(on(5, 0), 100000 + 20 * kMin);
-  EQ(again.next(100000 + 20 * kMin).everyMs, 8 * kMin);
+  EQ(again.next(100000 + 20 * kMin).everyMs, 6 * kMin);
   // The next race can be shorter, as after practice, and then the wait between them is what stays the same.
   RaceTimes shorter;
   for (int race = 1; race <= 4; race++)
@@ -2716,15 +2716,22 @@ static void raceTimes() {
   shorter.see({5, true, 4 * 60000, 5 * 60000, -1}, 65 * kMin + 50000);
   shorter.see({5, true, 1000, 5 * 60000, -1}, 65 * kMin + 60000);
   EQ(shorter.next(66 * kMin).nextAt, 74 * kMin - 1000);
+  // Races close together from the first one on: never a later time than the real one.
+  RaceTimes close;
+  for (uint32_t at = 10 * kMin; at < 28 * kMin; at += 5000) {
+    const uint32_t race = (at - 10 * kMin) / (6 * kMin), into = (at - 10 * kMin) % (6 * kMin);
+    close.see(into < 5 * kMin ? on(race + 1, into) : off, at);
+    OK(close.next(at).nextAt <= (10 + 6 * (race + 1)) * kMin && close.next(at).everyMs <= 6 * kMin);
+  }
   // First seen when it is well on, with and without its time.
   RaceTimes late;
   late.see(on(1, 2 * 60000), 10 * kMin);
-  EQ(late.next(10 * kMin).nextAt, 16 * kMin);
+  EQ(late.next(10 * kMin).nextAt, 14 * kMin);
   RaceTimes unknown;
   unknown.see(on(1), 10 * kMin);
   EQ(unknown.next(10 * kMin).everyMs, 0u);
   unknown.see(on(1, 60000), 11 * kMin);
-  EQ(unknown.next(11 * kMin).nextAt, 18 * kMin);
+  EQ(unknown.next(11 * kMin).nextAt, 16 * kMin);
 }
 
 static void raceTimesFollowed() {
@@ -2732,8 +2739,8 @@ static void raceTimesFollowed() {
   site.pages = {{"venueId=1057", fixture("venue.html")}, {"LiveRace?meetingId=22334", fixture("live-racing.html")}};
   Follower f(clubProfile(), site.outside);
   f.step();
-  EQ(f.data.starts.everyMs, 8u * 60000);  // 5 minutes long, says the page
-  EQ(f.data.starts.nextAt, site.now - 106000 + 8 * 60000);  // 1:46 into it
+  EQ(f.data.starts.everyMs, 6u * 60000);  // 5 minutes long, says the page
+  EQ(f.data.starts.nextAt, site.now - 106000 + 6 * 60000);  // 1:46 into it
   site.pages["LiveRace?meetingId=22334"] = fixture("live-countdown.html");
   site.now += 5000;
   f.step();
@@ -2777,7 +2784,7 @@ static void raceTimesFollowed() {
   Follower g(p, track.outside);
   track.now = 600000;
   g.step();
-  EQ(g.data.starts.nextAt, 600000u - 60000 + 8 * 60000);  // and not when the race's own clock runs out
+  EQ(g.data.starts.nextAt, 600000u - 60000 + 6 * 60000);  // and not when the race's own clock runs out
 }
 
 static std::string dayOf(const RaceLog& log, const char* racer = "Alex Example") {
