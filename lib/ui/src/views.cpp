@@ -562,7 +562,7 @@ void temperatureGraph(Canvas& c, const Frame& f, int top, int bottom) {
   const int left = c.px(38), right = c.w - c.px(16), y0 = top + c.px(31), y1 = bottom - c.px(25);
   c.text("Temperature", c.px(14), top + c.px(12), 10, kDim);
   c.text("Low " + number(lowest, 1) + "   High " + number(highest, 1), right, top + c.px(12), 10, kDim, middle_right);
-  const Scale scale = temperatureScale(lowest, highest, std::max(2, (y1 - y0) / c.px(16)));
+  const Scale scale = temperatureScale(lowest, highest, std::max(2, (y1 - y0) / c.px(15)));
   auto xOf = [&](const Weather::Point& p) {
     float ago = std::min(1.f, (float)(f.now - p.at) / WeatherLog::kHistoryMs);
     return right - (int)((right - left) * ago);

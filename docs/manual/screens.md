@@ -103,9 +103,9 @@ Choose how the clock looks under [**Settings**, **Display**](settings.md). 12-ho
 
 **Qualifying** shows the class on track or up next, or each class in turn when it can't tell which that is. Long lists turn a page every 5 seconds, and in Automatic they carry on from where they stopped.
 
-| Weather | Weather, just switched on |
-|---|---|
-| ![Weather](../images/weather.png) | ![Weather, just switched on](../images/weather-start.png) |
+| Weather | Weather, just switched on | Weather, with a message |
+|---|---|---|
+| ![Weather](../images/weather.png) | ![Weather, just switched on](../images/weather-start.png) | ![Weather, with a message](../images/weather-message.png) |
 
 **Weather** needs a [sensor on the stand](sensor.md). The graph starts again each time the display is switched on.
 
