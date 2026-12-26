@@ -32,7 +32,8 @@ bool parseNowNext(const std::string& json, Races& ids, Snapshot& out) {
   if (deserializeJson(doc, json) || !doc.is<JsonObject>()) return false;
   JsonObjectConst cur = doc["currentRace"], next = doc["nextRace"], last = doc["lastCompletedRace"];
   long event = doc["eventId"] | 0L;
-  if (event > 0) {
+  ids.isOn = event > 0;
+  if (ids.isOn) {
     if (ids.eventId > 0 && event != ids.eventId) out = Snapshot();  // nothing from the last event stays up
     ids.eventId = event;
   }

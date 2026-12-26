@@ -1048,7 +1048,16 @@ static void breaksInAMeeting() {
   OK(!logoAfter(club, 0));
   OK(logoAfter(club, 1));
   OK(club.status == "No meeting on RC-Results today" && club.data.noneToday);
+  const std::string venue = site.pages["venueId=1057"];
+  site.pages["venueId=1057"] = changed(venue, "13-Dec-2026", "14-Dec-2026");  // added later in the day
+  OK(!logoAfter(club, 4));
+  OK(!club.data.noneToday && !club.data.event.empty());
   site.pages.clear();
+  Profile numbered = clubProfile();
+  numbered.meetingId = 22334;
+  Follower byNumber(numbered, site.outside);
+  OK(logoAfter(byNumber, 1));
+  OK(!byNumber.data.connected && !byNumber.status.empty());
   Follower lost(clubProfile(), site.outside);  // never reached
   OK(logoAfter(lost, 1));
   OK(!lost.data.connected && !lost.data.noneToday);
@@ -1074,6 +1083,15 @@ static void breaksInAMeeting() {
   site.pages = {{"/boards/now-next", "{\"eventId\":null,\"eventName\":null}"}};
   Follower idle(p, site.outside);
   OK(logoAfter(idle, 1));
+  // An event that is closed with races still to run.
+  site.pages = {{"/boards/now-next", "{\"eventId\":7,\"eventName\":\"Club day\"}"}, {"/public/events/7/races", fixture("event-races.json")}};
+  Follower closed(p, site.outside);
+  closed.need.set((size_t)View::MyRaces);
+  closed.step();
+  OK(!closed.data.coming->empty());
+  site.pages["/boards/now-next"] = "{\"eventId\":null,\"eventName\":null}";
+  OK(logoAfter(closed, 1));
+  OK(closed.data.coming->empty());
 }
 
 static void followWithoutAMeeting() {

@@ -8,7 +8,8 @@
 namespace rctc {
 
 struct Races {
-  long eventId = 0;
+  long eventId = 0;    // stays after it has ended, to tell when another one starts
+  bool isOn = false;   // the event
   long currentId = 0;  // the race to show live: on track, stopped or on the grid
   long nextId = 0;
   long lastId = 0;

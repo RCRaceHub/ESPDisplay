@@ -28,7 +28,7 @@ With a [`logo.jpg` on the memory card](pictures.md), **Automatic** shows only th
 
 | | |
 |---|---|
-| It comes up | After 5 minutes with no race on or on the grid, or 2 minutes if the club runs a countdown with more than 5 minutes left. RCTC doesn't give out its countdown. With no meeting it takes 1 minute: none is on today, or the display hasn't reached one since it was switched on |
+| It comes up | After 5 minutes with no race on or on the grid, or 2 minutes if the club runs a countdown with more than 5 minutes left. RCTC doesn't give out its countdown. With no meeting it takes 1 minute: none is on today, or the display hasn't reached one since it was switched on. If it can't join any WiFi when switched on, it shows how to [set that up](getting-started.md) instead |
 | It goes away | When a meeting is found, a race goes to the grid, or 5 minutes before the start with a countdown. It then starts with the first of your screens |
 | It stays away | While your race is the next one, or may be as its drivers aren't known yet, if **My races** is one of your screens or the [race light](#the-race-light) is on. Also during open practice, and if the connection is lost during a meeting, as your screens then keep what was read last. The same goes for [races saved](screens.md#my-races) before a restart |
 | Messages | A problem, such as no connection, shows along the bottom |

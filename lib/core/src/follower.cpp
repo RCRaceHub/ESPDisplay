@@ -158,19 +158,20 @@ uint32_t Follower::stepRctc() {
       driversRead_ |= rctc::parseTicker(body, data, driversOpen_);
   }
   if (myRaces) {
-    if (ids_.eventId != listedOf_ || ids_.nextId != listedNext_) {
-      if (ids_.eventId != listedOf_) {
+    const long listOf = ids_.isOn ? ids_.eventId : 0;  // a race that was never run would stay listed for ever
+    if (listOf != listedOf_ || ids_.nextId != listedNext_) {
+      if (listOf != listedOf_) {
         listed_.clear();
         listedRead_ = false;
         listedFailures_ = 0;
       }
-      listedOf_ = ids_.eventId;
+      listedOf_ = listOf;
       listedNext_ = ids_.nextId;
       listedAt_ = 0;
     }
     // Most clubs won't have it switched on, and then only this race and the next are known.
-    if (ids_.eventId > 0 && due(listedAt_, listedFailures_ > 0 && listedFailures_ < 3 ? 10 * kSecond : kMinute)) {
-      std::string url = p_.rctcUrl + "/api/v1/public/events/" + std::to_string(ids_.eventId) + "/races";
+    if (listOf > 0 && due(listedAt_, listedFailures_ > 0 && listedFailures_ < 3 ? 10 * kSecond : kMinute)) {
+      std::string url = p_.rctcUrl + "/api/v1/public/events/" + std::to_string(listOf) + "/races";
       if (out_.get(url, body, nullptr) && rctc::parseRaces(body, listed_)) listedRead_ = true;
       else if (!listedRead_) listedFailures_++;
     }
