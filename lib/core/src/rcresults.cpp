@@ -192,6 +192,11 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* plac
   else if (colour == "Orange" || colour == "Red") s.phase = Phase::Grid;
   else s.phase = Phase::Waiting;
 
+  int minutes = 0, seconds = 0;
+  size_t duration = details.find("Duration:");
+  if (duration != std::string::npos && sscanf(details.c_str() + duration, "Duration: %d:%d", &minutes, &seconds) == 2)
+    s.clock.lengthMs = (minutes * 60L + seconds) * 1000;
+
   std::string text = htmlText(clock);  // "Race 3 1:17"
   size_t space = text.rfind(' ');
   int a = 0, b = 0, c = 0;
@@ -201,6 +206,7 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* plac
     s.clock.ms = (parts == 3 ? a * 3600L + b * 60L + c : a * 60L + b) * 1000L;
     s.clock.readAt = now;
     s.clock.direction = s.phase == Phase::Racing ? 1 : s.clock.ms > 0 ? -1 : 0;
+    if (s.phase == Phase::Racing) s.clock.elapsedMs = s.clock.ms;
   }
 
   if (s.phase == Phase::Racing) {

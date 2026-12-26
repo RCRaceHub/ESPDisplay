@@ -315,6 +315,7 @@ class Loop {
   bool share(Snapshot& data, const std::string& text) {
     std::lock_guard<std::mutex> hold(lock);
     if (version != seen_ || follower_->racer != config.display.racer || follower_->transponders != config.display.transponders) return false;
+    data.day = log_->day(follower_->racer);
     shared = std::move(data);
     status = text;
     return true;
@@ -396,6 +397,7 @@ void setConfig(Config c) {
     shared.coming.reset();  // marked for somebody else; the next read, which can take a while, marks them again
     shared.savedAt = {};
     shared.practice.reset();
+    shared.day.reset();
   }
   config = std::move(c);
   if (same) return;  // a change to the display or the screens keeps the race on show

@@ -9,6 +9,7 @@
 constexpr const char* kRaceLogFile = "/race-log.csv";  // on the card
 
 // Writes the racer's own finished races to a spreadsheet file (CSV), a row for each race with its lap times at the end.
+// It also keeps today's for the My day screen, which needs no card.
 // It reads a race once its result is out, whichever screen is showing, and only while no race is on track.
 class RaceLog {
  public:
@@ -27,6 +28,8 @@ class RaceLog {
   void step(const Follower& f);
 
   std::shared_ptr<const Weather> weather;  // now, at the stand; null with no sensor
+  // Today's races for this racer, null for none.
+  DayRaces day(const std::string& racer) const;
   int added = 0;                           // races, since it started
   std::string problem;                     // why the last race isn't in the file, empty for none
   std::string summary() const;             // for the settings page
@@ -46,6 +49,7 @@ class RaceLog {
     long id = 0;
     std::unique_ptr<Seen> seen;  // null for nothing
     int tries = 0;
+    bool inDay = false;  // read for My day, and waiting for a card to be logged on
     int misses = 0;  // of those, how many when the site was there but the page wasn't
     uint32_t triedAt = 0;
   };
@@ -61,9 +65,18 @@ class RaceLog {
   };
   enum class Result { Done, Again };
 
+  struct DayEntry {
+    long id = 0;
+    std::string date;
+    long long order = 0;
+    DayRace race;
+  };
+
   void notice(const Follower& f);
-  Result logRcResults(const Follower& f, Waiting& w);
-  Result logRctc(const Follower& f, Waiting& w);
+  Result logRcResults(const Follower& f, Waiting& w, bool card);
+  Result logRctc(const Follower& f, Waiting& w, bool card);
+  void keepForDay(const Race& race, long id, long long order);
+  void dropFromDay(const std::function<bool(const DayEntry&)>& which);
   Result missed(Waiting& w);
   bool inFile(const std::string& id, bool& found);
   Result write(const Race& race, const Waiting& w);
@@ -71,6 +84,8 @@ class RaceLog {
   const Outside& out_;
   const File file_;
   std::string racer_;
+  std::vector<DayEntry> entries_;
+  DayRaces day_;  // the same, for the screen
   std::vector<long> known_;     // every race that has been put in `waiting_`
   std::vector<Waiting> waiting_;
   bool cutOff_ = false;         // the file ends in part of a row, as when the power went while it was written

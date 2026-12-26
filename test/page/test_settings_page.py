@@ -377,7 +377,7 @@ class SettingsPageTest(unittest.TestCase):
     def test_offers_only_the_screens_the_source_can_show(self):
         self.page.evaluate("delete SHOWS.rctc['now-next']; c.profiles[0].views = ['live', 'now-next', 'clock']; draw()")
         rows = self.page.locator("#views .row")
-        expect(rows).to_have_count(9)
+        expect(rows).to_have_count(10)
         self.page.select_option("[data-k=source]", "rctc")
         expect(rows).to_have_count(8)
         expect(self.page.locator("#views")).not_to_contain_text("Now and next")

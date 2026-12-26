@@ -36,7 +36,8 @@ struct NextRace {
   uint32_t colour;
   std::string check;  // why it might be somebody else's, empty for no doubt
 };
-NextRace nextRace(const Snapshot& s);
+// `at` is the frame it goes in, whose clock is needed to say when.
+NextRace nextRace(const Snapshot& s, const Frame* at = nullptr);
 
 // Draws the part of a w x h screen that starts at line `top` into g.
 void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f);

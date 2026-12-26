@@ -20,7 +20,17 @@ When you race next, for the name in the [settings](settings.md#the-whole-display
 - **Never somebody else's race:** it goes by your whole name, so "Smith" or "Alex" on its own finds nobody. Capitals and the order of the names don't matter.
 - **Your transponders:** with your numbers in the [settings](settings.md#find-your-transponders), it warns you when the lists have your name with another number: that may be another driver of the same name, or the club may have the wrong number for you. It never goes by a number alone, as drivers lend each other transponders. It also says so if two drivers in a race have your name and it can't tell which is you. RCTC doesn't give the numbers out, so with it there is only your name.
 - If it can't find your name in any list, it asks you to check it, or says whose name your transponder is listed for.
-- It counts races, not minutes, and the order can change on the day. Listen for the call too.
+- **The time is a rough guess**, to the nearest 5 minutes, and the order can change on the day. Listen for the call too.
+
+### How it works out the time
+
+Neither system gives out a timetable, so the display times how far apart the races start.
+
+- **At first it guesses** that each race takes its own length plus 3 minutes. Once it has seen a few start, it goes by the middle one of the last 5 gaps, so one long wait doesn't upset it.
+- **Between races** with no countdown on, the time stands still when the next race is late.
+- **It doesn't know about breaks.** It gives no time for a final while qualifying is still on, or once a break has gone on for long, and says how many races are before yours instead. It does the same while the connection is lost.
+- It starts again with the guess when the display restarts.
+- **RCTC** needs its public data API on for this, as without it only the next race is known. Then it can still say "You're next, about 6 min".
 
 | A place still to be won | Your name with another transponder | Your transponder with another name |
 |---|---|---|
@@ -44,6 +54,28 @@ The display keeps the list of races in its own storage, so My races still has so
 | RCTC | RCTC with its public data API on |
 |---|---|
 | ![RCTC](../images/my-races-rctc.png) | ![RCTC with its public data API on](../images/my-races-rctc-list.png) |
+
+## My day
+
+Each race you have finished today: your position, laps and best lap, for the name in the [settings](settings.md#the-whole-display). Add it to your screens or choose it from the menu.
+
+| After three rounds | After the first | In two classes |
+|---|---|---|
+| ![After three rounds](../images/my-day.png) | ![After the first](../images/my-day-first.png) | ![In two classes](../images/my-day-two-classes.png) |
+
+| In two classes, the next page | No results yet | No name in the settings |
+|---|---|---|
+| ![In two classes, the next page](../images/my-day-two-classes-page-2.png) | ![No results yet](../images/my-day-none.png) | ![No name in the settings](../images/my-day-no-name.png) |
+
+- **Best lap** is your best of the day.
+- **Last average** is your average lap in the last race: its total time divided by its laps.
+- **Since race before** is how much that average has changed. Green with a minus is faster, so a setup change may have helped.
+- If you race in two classes, those three are for the class you raced last, and R1 is round 1, F1 final 1 and P1 practice 1.
+- Races are read between races, one at a time, so a result can take a few minutes to appear. It needs no memory card.
+- **RC-Results:** after a restart it reads the whole day again.
+- **RCTC:** it only gives out the last race to finish, so races from before the display was switched on are missing.
+- It starts again each day. If the referee changes a result later, it keeps the old one.
+- If two drivers in a race have your name, it says so and shows no result.
 
 ## Practice
 
@@ -141,7 +173,8 @@ The menu and the settings offer only the screens the profile's system has the da
 
 | | RC-Results (RC-Timing) | RCTC |
 |---|---|---|
-| **My races** | When you race next, the race on now and all those still to come that are listed | Whether you are in this race or the next one. The later races too, without their drivers, if its public data API is on |
+| **My races** | When you race next and roughly how long that is, the race on now and all those still to come that are listed | Whether you are in this race or the next one. The later races too, without their drivers, if its public data API is on |
+| **My day** | Your position, laps and best lap in each race today | The same, for races since the display was switched on |
 | **Live race** | Laps, best laps, gaps and time raced | Laps, last laps, gaps and time left. Says when the race is stopped |
 | **Now and next** | Class and round on track, time raced, number of the next race. Between races, the next class and a countdown | Class and round on track and next, time left |
 | **Last result** | Laps, best laps and gaps | Laps, best laps and gaps |

@@ -26,6 +26,7 @@ static bool hasData(View v, const Snapshot& s) {
     case View::Qualifying: return s.qualifying != nullptr;
     case View::NextDrivers: return !s.drivers.empty();
     case View::MyRaces: return s.coming && !s.coming->empty();
+    case View::MyDay: return s.day != nullptr;
     case View::Weather: return s.weather != nullptr;
     case View::Picture: return s.picture;
     case View::Practice: return s.practice != nullptr;

@@ -2602,6 +2602,194 @@ static void logRctcQueue() {
   EQ(card.rows().size(), 4u);
 }
 
+// How far apart races start, and when the next one is likely to.
+static void raceTimes() {
+  constexpr uint32_t kMin = 60000;
+  auto on = [](long race, long elapsed = -1) { return RaceTimes::Now{race, true, elapsed, 5 * 60000, -1}; };
+  const RaceTimes::Now off{0, false, -1, 5 * 60000, -1};
+  RaceTimes t;
+  EQ(t.next(0).everyMs, 0u);
+  uint32_t now = 1000;
+  t.see(off, now);
+  EQ(t.next(now).everyMs, 0u);  // nothing says when it starts
+  // A countdown does, with a guess at the rest.
+  t.see({0, false, -1, 5 * 60000, 90000}, now);
+  EQ(t.next(now).nextAt, now + 90000);
+  EQ(t.next(now).everyMs, 8 * kMin);
+
+  // Watches a race from `start` for 5 minutes, and then the wait.
+  auto run = [&](long race, uint32_t start, uint32_t until) {
+    for (now = start; now < start + 5 * kMin; now += 5000) t.see(on(race, now - start), now);
+    for (; now < until; now += 5000) t.see(off, now);
+  };
+  run(1, 10 * kMin, 20 * kMin);
+  run(2, 20 * kMin, 30 * kMin);
+  EQ(t.next(now).everyMs, 8 * kMin);  // the lower of the guess and the one measured
+  run(3, 30 * kMin, 40 * kMin);
+  EQ(t.next(now).everyMs, 10 * kMin);
+  EQ(t.next(now).nextAt, now);  // 10 minutes after the last start, which is now
+  // A break doesn't count, and nor does one that is a little shorter.
+  run(4, 40 * kMin, 100 * kMin);
+  EQ(t.next(now).everyMs, 0u);  // there is no telling when it ends
+  run(5, 100 * kMin, 125 * kMin);
+  run(6, 125 * kMin, 134 * kMin);
+  EQ(t.next(now).everyMs, 10 * kMin);
+
+  // The same race stopped and started afresh says nothing, and the next one counts from its second start.
+  RaceTimes again;
+  again.see(off, 1000);
+  again.see(on(1), 5000);
+  again.see(off, 60000);
+  again.see(on(1), 100000);
+  EQ(again.next(100000).everyMs, 8 * kMin);
+  EQ(again.next(100000).nextAt, 100000 + 8 * kMin);
+  // Races may have been missed while nothing was read.
+  again.see(on(5, 0), 100000 + 20 * kMin);
+  EQ(again.next(100000 + 20 * kMin).everyMs, 8 * kMin);
+  // First seen when it is well on, with and without its time.
+  RaceTimes late;
+  late.see(on(1, 2 * 60000), 10 * kMin);
+  EQ(late.next(10 * kMin).nextAt, 16 * kMin);
+  RaceTimes unknown;
+  unknown.see(on(1), 10 * kMin);
+  EQ(unknown.next(10 * kMin).everyMs, 0u);
+  unknown.see(on(1, 60000), 11 * kMin);
+  EQ(unknown.next(11 * kMin).nextAt, 18 * kMin);
+}
+
+static void raceTimesFollowed() {
+  FakeSite site;
+  site.pages = {{"venueId=1057", fixture("venue.html")}, {"LiveRace?meetingId=22334", fixture("live-racing.html")}};
+  Follower f(clubProfile(), site.outside);
+  f.step();
+  EQ(f.data.starts.everyMs, 8u * 60000);  // 5 minutes long, says the page
+  EQ(f.data.starts.nextAt, site.now - 106000 + 8 * 60000);  // 1:46 into it
+  site.pages["LiveRace?meetingId=22334"] = fixture("live-countdown.html");
+  site.now += 5000;
+  f.step();
+  EQ(f.data.starts.nextAt, site.now + 77000);
+  site.setDay(14, 11, 347);
+  f.step();
+  EQ(f.data.starts.everyMs, 0u);
+
+  FakeSite track;
+  track.pages = {{"/boards/now-next", fixture("now-next.json")},
+                 {"/clock", "{\"elapsedMs\":60000,\"durationMs\":300000,\"remainingMs\":240000,\"running\":true}"}};
+  Profile p;
+  p.source = Source::Rctc;
+  p.rctcUrl = "http://10.0.0.2:8080";
+  Follower g(p, track.outside);
+  track.now = 600000;
+  g.step();
+  EQ(g.data.starts.nextAt, 600000u - 60000 + 8 * 60000);  // and not when the race's own clock runs out
+}
+
+static std::string dayOf(const RaceLog& log, const char* racer = "Alex Example") {
+  std::string s;
+  if (const DayRaces day = log.day(racer))
+    for (const DayRace& r : *day)
+      s += r.round + " " + r.className + " " + std::to_string(r.row.pos) + " " + std::to_string(r.row.laps) + (r.note.empty() ? "" : " " + r.note) + "; ";
+  return s;
+}
+
+static void myDay() {
+  FakeSite site;
+  const std::string race = "<a href=\"RaceResult?raceId=", live = "LiveRace?meetingId=22334", meeting = "MeetingSummary?meetingId=22334",
+                    list = "<a href=\"Listing?listingId=1\">Heat List</a>";
+  site.pages = {{"venueId=1057", fixture("venue.html")},
+                {live, fixture("live-finished.html")},
+                {meeting, list + race + "465398\">Race 2</a>" + race + "465400\">Race 1</a>" + race + "465402\">Race 3</a>"},
+                {"RaceResult?raceId=465398", changed(fixture("race.html"), "<h3>Finals - Round 2", "<h3>Qualifying - Round 1")},
+                {"RaceResult?raceId=465400", changed(fixture("race.html"), "Alex Example", "Someone Else")}};
+  Follower f(clubProfile(), site.outside);
+  f.racer = "Alex Example";
+  FakeCard card;
+  card.in = false;
+  RaceLog log(site.outside, card.file);
+  auto step = [&] {
+    site.now += 30000;
+    f.step();
+    log.step(f);
+  };
+  for (int i = 0; i < 3; i++) step();
+  EQ(dayOf(log), "");  // not one of the screens
+  EQ(site.count("RaceResult?raceId=465398"), 0);
+  f.need.set((size_t)View::MyDay);
+  for (int i = 0; i < 4; i++) step();
+  EQ(dayOf(log), "Round 1 MicroB - B Final 1 27; ");  // with no card. The last one's page can't be read yet
+  EQ(dayOf(log, "Someone Else"), "");
+  site.pages["RaceResult?raceId=465402"] = fixture("race.html");
+  for (int i = 0; i < 4; i++) step();
+  EQ(dayOf(log), "Round 1 MicroB - B Final 1 27; Final 2 MicroB - B Final 1 27; ");
+  const int asked = site.count("RaceResult?raceId=465398");
+  EQ(asked, 1);
+  EQ(site.count("DriverResult"), 0);  // the laps are only for the log
+  // Then a card is put in, and the log gets them too.
+  site.pages["DriverResult?raceId=465398&driverId=1"] = site.pages["DriverResult?raceId=465402&driverId=1"] = fixture("driver.html");
+  card.in = true;
+  for (int i = 0; i < 3; i++) step();
+  EQ(card.rows().size(), 3u);
+  EQ(dayOf(log), "Round 1 MicroB - B Final 1 27; Final 2 MicroB - B Final 1 27; ");
+  // After a restart they are read again, though they are in the log already.
+  {
+    Follower g(clubProfile(), site.outside);
+    g.racer = f.racer;
+    RaceLog again(site.outside, card.file);
+    for (int i = 0; i < 4; i++) {
+      site.now += 30000;
+      g.step();
+      again.step(g);
+    }
+    EQ(dayOf(again), dayOf(log));
+    EQ(card.rows().size(), 3u);
+  }
+  // Another racer's stay out of it.
+  f.racer = "Someone Else";
+  log.step(f);
+  EQ(dayOf(log), "");
+  for (int i = 0; i < 4; i++) step();
+  EQ(dayOf(log, "Someone Else"), "Final 2 MicroB - B Final 1 27; ");
+  // Two of one name.
+  f.racer = "Bo Sample";
+  site.pages["RaceResult?raceId=465398"] = changed(fixture("race.html"), "Alex Example", "Bo Sample");
+  site.pages.erase("RaceResult?raceId=465400");
+  site.pages.erase("RaceResult?raceId=465402");
+  for (int i = 0; i < 4; i++) step();
+  EQ(dayOf(log, "Bo Sample"), "Final 2 MicroB - B Final 0 0 Two drivers have your name; ");
+  site.setDay(14, 11, 347);
+  step();
+  EQ(dayOf(log, "Bo Sample"), "");
+}
+
+static void myDayRctc() {
+  FakeSite site;
+  site.setDay(23, 11, 356);
+  site.pages = {{"/boards/now-next", changed(fixture("now-next.json"), "\"RUNNING\"", "\"STOPPED\"")},
+                {"/api/v1/results/500", fixture("race-result.json")}};
+  Profile p;
+  p.source = Source::Rctc;
+  p.rctcUrl = "http://10.0.0.2:8080";
+  Follower f(p, site.outside);
+  f.racer = "Zoe Example";
+  f.need.set((size_t)View::MyDay);
+  FakeCard card;
+  card.in = false;
+  RaceLog log(site.outside, card.file);
+  auto step = [&] {
+    site.now += 30000;
+    f.step();
+    log.step(f);
+  };
+  step();
+  EQ(dayOf(log, "Zoe Example"), "Round 1 Stock Buggy 2 3 Did not finish; ");
+  step();
+  EQ(site.count("/api/v1/results/500"), 1);
+  // Run again under the same number, so that result no longer counts.
+  site.pages["/boards/now-next"] = "{\"eventId\":7,\"currentRace\":{\"raceId\":500,\"status\":\"RUNNING\"}}";
+  step();
+  EQ(dayOf(log, "Zoe Example"), "");
+}
+
 static void logRctc() {
   setenv("TZ", timeZone("Europe/Berlin").rules, 1);
   tzset();
@@ -2713,6 +2901,10 @@ int main() {
   logLongDay();
   logRctcQueue();
   logRctc();
+  raceTimes();
+  raceTimesFollowed();
+  myDay();
+  myDayRctc();
   savedDay();
   savedDayMixUps();
   printf("%d checks, %d failed\n", checks, failures);

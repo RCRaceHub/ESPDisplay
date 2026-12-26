@@ -6,6 +6,7 @@
 
 #include "config.h"
 #include "model.h"
+#include "race_times.h"
 #include "rcresults.h"
 #include "rctc.h"
 
@@ -69,6 +70,7 @@ class Follower {
   void mark(ComingRace& race, const std::vector<Driver>& drivers) const;
   uint32_t notTheirs(const Driver& d) const;
   const Driver* canMoveUpTo(const Heat& race, const std::vector<Heat>& all) const;
+  void timeRaces(long race, bool counting);
   bool due(uint32_t& last, uint32_t every);
   void result(bool ok, const std::string& problem);
 
@@ -79,6 +81,7 @@ class Follower {
   long lastRace_ = 0;
   int day_ = -1;
   int failures_ = 0;
+  RaceTimes times_;
   uint32_t venueAt_ = 0;
   uint32_t resultAt_ = 0;
   bool wasRacing_ = false;

@@ -91,6 +91,8 @@ bool parseClock(const std::string& json, uint32_t now, Snapshot& out) {
   RaceClock c;
   c.known = true;
   c.readAt = now;
+  c.elapsedMs = doc["elapsedMs"];
+  c.lengthMs = doc["durationMs"] | 0L;
   bool running = doc["running"] | false;
   if (doc["remainingMs"].is<long>()) {
     c.ms = doc["remainingMs"];

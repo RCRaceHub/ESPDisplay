@@ -4,11 +4,12 @@
 lib/core          reading RC-Results and RCTC, settings, choosing the screen; no hardware
   follower        what to fetch and when, for one profile
   saved_day       keeps the races to come in storage, for a restart with no connection
+  race_times      works out when the next races are likely to start
   race_light      the LED's colour, from the races to come
   picture         says what is wrong with a JPG the display can't draw
   club_list       lists the clubs on RC-Results, for the settings page
   driver_search   finds a racer and their transponders, for the settings page
-  race_log        writes the racer's finished races, with their laps, for a spreadsheet
+  race_log        reads the racer's finished races, for My day and, with their laps, for a spreadsheet
   firmware_file   tells this project's firmware files from others, for updates
   rcresults, rctc turn pages and JSON into a Snapshot (model.h)
 lib/ui            drawing (views), the menu's choices (menu) and touch (app), scaled to any screen size

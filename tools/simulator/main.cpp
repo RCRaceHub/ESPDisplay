@@ -124,6 +124,7 @@ void useConfig(const Config& c) {
   if (c.display.racer != config.display.racer || c.display.transponders != config.display.transponders) {
     shared.coming.reset();
     shared.practice.reset();
+    shared.day.reset();
     shared.savedAt = {};
   }
   config = c;
@@ -135,6 +136,8 @@ void useConfig(const Config& c) {
 
 void followMeeting(const std::atomic<bool>& running) {
   Follower* follower = nullptr;
+  std::string logText;
+  std::unique_ptr<RaceLog> log;
   SavedDay savedDay(storage, outside);
   int seen = -1;
   uint32_t from = 0, wait = 0;
@@ -146,6 +149,7 @@ void followMeeting(const std::atomic<bool>& running) {
         seen = version;
         delete follower;
         follower = new Follower(config.profile(), outside);
+        log = std::make_unique<RaceLog>(outside, logFile(logText));
         savedDay.load(config.profile(), config.display);
         wait = 0;
       }
@@ -163,6 +167,8 @@ void followMeeting(const std::atomic<bool>& running) {
     from = now();
     Snapshot data = savedDay.shown(*follower);
     savedDay.keep(*follower);
+    log->step(*follower);
+    data.day = log->day(follower->racer);
     std::lock_guard<std::mutex> hold(lock);
     if (version != seen || follower->racer != config.display.racer || follower->transponders != config.display.transponders) continue;
     shared = std::move(data);
@@ -286,11 +292,12 @@ int check() {
       f.racer = "Alex Example";
       std::string file;
       RaceLog log(outside, logFile(file));
-      bool live = false, result = false, order = false, drivers = false, coming = false, logged = false;
-      for (uint32_t until = now() + 90000; now() < until && !(live && result && order && drivers && coming && logged);) {
+      bool live = false, result = false, order = false, drivers = false, coming = false, logged = false, day = false;
+      for (uint32_t until = now() + 90000; now() < until && !(live && result && order && drivers && coming && logged && day);) {
         uint32_t wait = f.step();
         log.step(f);
         logged |= log.added > 0 && file.find("could not be read") == std::string::npos;
+        day |= log.day(f.racer) != nullptr;
         live |= f.data.phase == Phase::Racing && !f.data.live.empty() && f.data.live[0].laps > 0;
         result |= !f.data.lastResult.empty();
         order |= f.data.qualifying != nullptr;
@@ -299,9 +306,9 @@ int check() {
           for (const ComingRace& r : *f.data.coming) coming |= r.mine;
         std::this_thread::sleep_for(std::chrono::milliseconds(wait));
       }
-      printf("%s: live race %s, last result %s, qualifying %s, next drivers %s, my races %s, race log %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
-             result ? "read" : "NOT READ", order ? "read" : "NOT READ", drivers ? "read" : "NOT READ", coming ? "read" : "NOT READ", logged ? "written" : "NOT WRITTEN", f.status.c_str());
-      if (!live || !result || !order || !drivers || !coming || !logged) failed++;
+      printf("%s: live race %s, last result %s, qualifying %s, next drivers %s, my races %s, race log %s, my day %s %s\n", p.name.c_str(), live ? "read" : "NOT READ",
+             result ? "read" : "NOT READ", order ? "read" : "NOT READ", drivers ? "read" : "NOT READ", coming ? "read" : "NOT READ", logged ? "written" : "NOT WRITTEN", day ? "read" : "NOT READ", f.status.c_str());
+      if (!live || !result || !order || !drivers || !coming || !logged || !day) failed++;
       if (p.source != Source::RcResults) return;
       DriverSearch search(p, outside, "Example");
       while (!search.step()) {}

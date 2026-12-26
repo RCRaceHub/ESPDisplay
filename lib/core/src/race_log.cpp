@@ -15,6 +15,8 @@ static constexpr int kMaxMisses = 10;  // which with those waits takes nearly ha
 static constexpr int kNamedLaps = 60;  // columns with a heading; a longer race runs on past them
 
 static const char* const kNoLaps = "Lap times could not be read";
+static constexpr size_t kMostInDay = 30;
+
 static const char* const kNamesake = "Two drivers have your name so neither is logged";
 
 static bool has(const std::vector<long>& ids, long id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); }
@@ -37,7 +39,7 @@ static std::string seconds(long ms) {
 
 static std::string number(int n) { return n > 0 ? std::to_string(n) : ""; }
 
-static std::string day(const tm& t) {
+static std::string dateOf(const tm& t) {
   char b[16];
   return std::string(b, strftime(b, sizeof b, "%Y-%m-%d", &t));
 }
@@ -70,6 +72,45 @@ void RowSearch::add(const char* p, size_t size) {
   }
 }
 
+// "Qualifying - Round 2" -> "Round 2", "Finals, round 1" -> "Final 1"
+static std::string shortRound(const std::string& round) {
+  const size_t last = round.find_last_not_of("0123456789");
+  const std::string number = last == std::string::npos ? round : round.substr(last + 1);
+  if (number.empty()) return round;
+  return (round.rfind("Final", 0) == 0 ? "Final " : round.rfind("Practice", 0) == 0 ? "Practice " : "Round ") + number;
+}
+
+DayRaces RaceLog::day(const std::string& racer) const { return racer == racer_ ? day_ : nullptr; }
+
+void RaceLog::dropFromDay(const std::function<bool(const DayEntry&)>& which) {
+  auto from = std::remove_if(entries_.begin(), entries_.end(), which);
+  if (from == entries_.end()) return;
+  entries_.erase(from, entries_.end());
+  day_ = nullptr;
+  if (entries_.empty()) return;
+  auto races = std::make_shared<std::vector<DayRace>>();
+  for (const DayEntry& e : entries_) races->push_back(e.race);
+  day_ = std::move(races);
+}
+
+void RaceLog::keepForDay(const Race& race, long id, long long order) {
+  DayEntry e;
+  e.id = id;
+  e.date = race.date;
+  e.order = order;
+  e.race = {shortRound(race.label.round), race.label.className, race.row, race.note == kNamesake ? "Two drivers have your name" : race.note};
+  // A new list each time, as the screen may still be drawing the old one.
+  std::vector<DayEntry> all;
+  for (const DayEntry& old : entries_)
+    if (old.id != id) all.push_back(old);
+  all.insert(std::upper_bound(all.begin(), all.end(), order, [](long long o, const DayEntry& other) { return o < other.order; }), std::move(e));
+  if (all.size() > kMostInDay) all.erase(all.begin());
+  auto races = std::make_shared<std::vector<DayRace>>();
+  for (const DayEntry& each : all) races->push_back(each.race);
+  entries_ = std::move(all);
+  day_ = std::move(races);
+}
+
 std::string RaceLog::summary() const {
   if (racer_.empty()) return "Add your name to log your races on the memory card";
   if (!problem.empty()) return problem;
@@ -83,25 +124,41 @@ void RaceLog::step(const Follower& f) {
     waiting_.clear();
     problem.clear();
     watching_ = false;
+    entries_.clear();
+    day_ = nullptr;
+  }
+  // A display that stays on starts a new day. One following a chosen meeting keeps that one's, whenever it was.
+  tm today;
+  if (!entries_.empty() && f.profile().meetingId == 0 && out_.localTime(today)) {
+    const std::string date = dateOf(today);
+    dropFromDay([&](const DayEntry& e) { return e.date != date; });
   }
   if (!f.reached || !f.finishedKnown) return;  // with no connection there is nothing to try
   notice(f);
   // The live race goes first. Between races there is time to catch up.
   if (racer_.empty() || f.data.phase == Phase::Racing) return;
-  auto due = std::find_if(waiting_.begin(), waiting_.end(), [&](const Waiting& w) {
+  auto isDue = [&](const Waiting& w) {
     return w.tries == 0 || out_.millis() - w.triedAt >= kRetryMs * std::min(w.tries, kSlowest);
-  });
-  if (due == waiting_.end() || !file_.ready()) return;  // nothing is read with no card to write it to
+  };
+  auto due = std::find_if(waiting_.begin(), waiting_.end(), isDue);
+  if (due == waiting_.end()) return;
+  const bool card = file_.ready();
+  if (!card) {  // with none to write it to, a race is only read if My day wants it
+    if (!f.need[(size_t)View::MyDay]) return;
+    due = std::find_if(due, waiting_.end(), [&](const Waiting& w) { return !w.inDay && isDue(w); });
+    if (due == waiting_.end()) return;
+  }
   problem.clear();
   due->tries++;
   due->triedAt = out_.millis();
   Result r;
   try {
-    r = f.profile().source == Source::Rctc ? logRctc(f, *due) : logRcResults(f, *due);
+    r = f.profile().source == Source::Rctc ? logRctc(f, *due, card) : logRcResults(f, *due, card);
   } catch (const std::bad_alloc&) {  // unhandled, it restarts the display
     problem = "Not enough memory to read a race result";
     r = missed(*due);
   }
+  if (!card && due->inDay) due->tries = due->misses = 0;  // for when there is a card
   if (r != Result::Done) return;
   waiting_.erase(due);
   if (waiting_.capacity() > 2 * waiting_.size() + 8) waiting_.shrink_to_fit();  // the card needs the memory
@@ -128,6 +185,7 @@ void RaceLog::notice(const Follower& f) {
   if (f.onTrack != 0) {  // RCTC runs a race again under the same number, and drops its old result
     known_.erase(std::remove(known_.begin(), known_.end(), f.onTrack), known_.end());
     waiting_.erase(std::remove_if(waiting_.begin(), waiting_.end(), [&](const Waiting& w) { return w.id == f.onTrack; }), waiting_.end());
+    dropFromDay([&](const DayEntry& e) { return e.id == f.onTrack; });
   }
   std::vector<long> fresh;
   for (long id : f.finished)
@@ -171,7 +229,7 @@ bool RaceLog::inFile(const std::string& id, bool& found) {
   return true;
 }
 
-RaceLog::Result RaceLog::logRcResults(const Follower& f, Waiting& w) {
+RaceLog::Result RaceLog::logRcResults(const Follower& f, Waiting& w, bool card) {
   using namespace rcresults;
   const std::string site = f.profile().siteUrl.empty() ? kHost : f.profile().siteUrl;
   const std::string name = toAscii(racer_);
@@ -191,16 +249,20 @@ RaceLog::Result RaceLog::logRcResults(const Follower& f, Waiting& w) {
     race.label = page.lastRace;
     race.drivers = (int)page.lastResult.size();
     driver = findDriver(body, name);
+    if (found > 1) {
+      race.row = Row();
+      race.note = kNamesake;
+    }
   }  // the page's memory is needed for the card and the laps
+  keepForDay(race, w.id, w.id);  // the site numbers them as they are run
+  w.inDay = true;
+  if (!card) return Result::Again;
   if (w.seen) race.time = w.seen->time;
   race.id = "RC-Results " + std::to_string(w.id) + " " + std::to_string(driver) + " " + race.date;
   bool logged = false;
   if (!inFile(race.id, logged)) return Result::Again;
   if (logged) return Result::Done;
-  if (found > 1) {
-    race.row = Row();
-    race.note = kNamesake;
-  } else if (race.row.laps > 0) {
+  if (found == 1 && race.row.laps > 0) {
     std::string body;
     bool ok = driver > 0 && out_.get(site + driverPath(w.id, driver), body, "<footer") && parseLaps(body, race.lapsMs);
     if (!ok) {
@@ -214,7 +276,7 @@ RaceLog::Result RaceLog::logRcResults(const Follower& f, Waiting& w) {
   return write(race, w);
 }
 
-RaceLog::Result RaceLog::logRctc(const Follower& f, Waiting& w) {
+RaceLog::Result RaceLog::logRctc(const Follower& f, Waiting& w, bool card) {
   rctc::ResultReader result(toAscii(racer_));
   bool ok = out_.read(f.profile().rctcUrl + "/api/v1/results/" + std::to_string(w.id),
                       [&](const char* p, size_t n) { result.add(p, n); });
@@ -227,25 +289,28 @@ RaceLog::Result RaceLog::logRctc(const Follower& f, Waiting& w) {
   time_t finished = (time_t)result.finishedAt;
   tm local;
   localtime_r(&finished, &local);
-  race.date = day(local);
+  race.date = dateOf(local);
   race.time = minute(local);
   race.event = w.seen->event;
   race.label = w.seen->label;
   race.drivers = result.drivers;
   // The time it finished tells a race from the same one run again.
   race.id = "RCTC " + std::to_string(w.id) + " " + std::to_string(result.entryId) + " " + std::to_string(result.finishedAt);
+  if (result.found > 1) {
+    race.note = kNamesake;
+  } else {
+    race.row = result.row;
+    race.lapsMs = std::move(result.lapsMs);
+    if (result.absent) race.note = "Did not start";
+    else if (result.retired) race.note = "Did not finish";
+  }
+  keepForDay(race, w.id, result.finishedAt);
+  w.inDay = true;
+  if (!card) return Result::Again;
   bool logged = false;
   if (!inFile(race.id, logged)) return Result::Again;
   if (logged) return Result::Done;
-  if (result.found > 1) {
-    race.note = kNamesake;
-    return write(race, w);
-  }
-  race.row = result.row;
-  race.lapsMs = std::move(result.lapsMs);
-  if (result.absent) race.note = "Did not start";
-  else if (result.retired) race.note = "Did not finish";
-  else if (race.lapsMs.empty() && race.row.laps > 0) race.note = kNoLaps;
+  if (race.note.empty() && race.lapsMs.empty() && race.row.laps > 0) race.note = kNoLaps;
   return write(race, w);
 }
 
