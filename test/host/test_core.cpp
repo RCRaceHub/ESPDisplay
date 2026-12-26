@@ -1911,25 +1911,30 @@ static void findsTransponders() {
   EQ(find(clubProfile(), "Alex").problem, "No meetings listed for this club");
 }
 
+static std::vector<rcresults::Club> clubsIn(const std::string& html, size_t piece = 7) {
+  rcresults::ClubPage page;
+  for (size_t at = 0; at < html.size(); at += piece) page.add(html.data() + at, std::min(piece, html.size() - at));
+  return page.clubs;
+}
+
 static void listsClubs() {
-  std::vector<rcresults::Club> clubs;
-  OK(rcresults::parseClubs(fixture("clubs.html"), clubs));
-  EQ(clubs.size(), 148u);
-  auto name = [&](long id) {
-    for (auto& c : clubs)
-      if (c.id == id) return c.name;
-    return std::string();
-  };
-  EQ(name(1057), "Glasgow RC");
-  EQ(name(1134), "Stonehaven & District RCC");
+  for (size_t piece : {1u, 7u, 1000u, 100000u}) {
+    const auto clubs = clubsIn(fixture("clubs.html"), piece);
+    EQ(clubs.size(), 148u);
+    auto name = [&](long id) {
+      for (auto& c : clubs)
+        if (c.id == id) return c.name;
+      return std::string();
+    };
+    EQ(name(1057), "Glasgow RC");
+    EQ(name(1134), "Stonehaven & District RCC");
+  }
   // A live meeting's link to its club doesn't list it twice, or under the meeting's name.
   std::string link = "<a href=\"/Viewer/Main/VenueMeetings?venueId=5\">";
-  OK(rcresults::parseClubs(link + "Club night</a>" + link + "Five RC</a>" + link + "</a>", clubs));
+  const auto clubs = clubsIn(link + "Club night</a>" + link + "Five RC</a>" + link + "</a>");
   EQ(clubs.size(), 1u);
   EQ(clubs[0].name, "Five RC");
-  // Anything else leaves the last list alone.
-  OK(!rcresults::parseClubs("<p>Down</p>", clubs) && !rcresults::parseClubs(link + "Cut of", clubs));
-  EQ(clubs.size(), 1u);
+  OK(clubsIn("<p>Down</p>").empty() && clubsIn(link + "Cut of").empty() && clubsIn(link + "Cut of" + link).empty());
 
   FakeSite site;
   EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"RC-Results not reachable\",\"clubs\":[]}");
@@ -1938,6 +1943,13 @@ static void listsClubs() {
   EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"RC-Results has no list of clubs\",\"clubs\":[]}");
   site.pages["/Viewer/"] = link + "Five &amp; Dime</a>";
   EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"\",\"clubs\":[{\"id\":5,\"name\":\"Five & Dime\"}]}");
+  const std::string six = "<a href=\"/Viewer/Main/VenueMeetings?venueId=6\">The &quot;Six&quot;</a>";
+  site.pages["/Viewer/"] += six;
+  EQ(clubList(site.outside),
+     "{\"done\":true,\"problem\":\"\",\"clubs\":[{\"id\":5,\"name\":\"Five & Dime\"},{\"id\":6,\"name\":\"The \\\"Six\\\"\"}]}");
+  OK(site.held.empty());  // the display hasn't always the memory for the page
+  site.cutOff = "/Viewer/";  // half a list would look like all of it
+  EQ(clubList(site.outside), "{\"done\":true,\"problem\":\"RC-Results not reachable\",\"clubs\":[]}");
 }
 
 static void savedDay() {

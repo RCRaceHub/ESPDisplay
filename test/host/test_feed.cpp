@@ -297,6 +297,20 @@ static void lookups() {
   pass();
   std::string clubs = feed::findClubs();
   OK(clubs.find("Glasgow") != std::string::npos && clubs.find("\"done\":true") != std::string::npos);
+  // Running out halfway through the page doesn't look like the site being down.
+  const auto web = HTTPClient::web;
+  for (int n : {0, 5, 40}) {
+    HTTPClient::web = [&](const std::string& url, std::string& body) {
+      const int code = web(url, body);
+      if (url.find("/Viewer/") != std::string::npos) newsLeft = n;
+      return code;
+    };
+    OK(feed::findClubs() == waiting);
+    pass();
+    newsLeft = -1;
+    OK(feed::findClubs().find("Not enough memory") != std::string::npos);
+  }
+  HTTPClient::web = web;
   noMemory = true;
   OK(feed::findClubs() == waiting);
   pass();
