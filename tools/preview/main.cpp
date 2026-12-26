@@ -344,6 +344,7 @@ static void screens(int w, int h) {
       logo{{{"/logo.jpg", "tools/mock/card/logo.jpg"}}}, progressive{{{"/logo.jpg", FIXTURES "/progressive.jpg"}}};
   savePicture("picture-start", w, h, both, "", true);
   savePicture("picture-logo", w, h, logo, "", false);
+  savePicture("picture-not-reached", w, h, logo, "RC-Results not reachable", false);
   savePicture("picture", w, h, both, "", false);
   savePicture("picture-problem", w, h, both, "WiFi lost, reconnecting", false);
   savePicture("picture-none", w, h, {}, "", false);

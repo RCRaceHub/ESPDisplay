@@ -536,10 +536,12 @@ uint32_t Follower::stepRcResults() {
       data.connected = true;
       if (found == 0) {
         status = kNoMeeting;
+        data.noneToday = true;
         listsRead = true;  // there are none
         return 2000;
       }
       meeting_ = found;
+      data.noneToday = false;
       listsRead = false;
     }
   }

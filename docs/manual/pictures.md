@@ -1,6 +1,6 @@
 # Logo and pictures
 
-The display can show your club's logo while it starts and in breaks between races, and a logo, track map or any other picture on its own screen. They are kept on a microSD card in the display. Everything else works without one.
+The display can show your club's logo while it starts, in breaks between races and when there is no meeting, and a logo, track map or any other picture on its own screen. They are kept on a microSD card in the display. Everything else works without one.
 
 ![Example logo at start-up](../images/picture-start.png)
 
@@ -24,8 +24,8 @@ Your browser turns the picture into the kind of file the display needs, so the r
 
 | File | Where it shows |
 |---|---|
-| `logo.jpg` | At start-up, [in breaks](using.md#the-logo-in-breaks), and on the **Picture** screen if there is no `picture.jpg` |
-| `logo2.jpg`, `logo3.jpg`, `logo4.jpg` | In breaks, taking turns with `logo.jpg`. For a national association or a sponsor, say |
+| `logo.jpg` | At start-up, [in breaks and with no meeting](using.md#the-logo-in-breaks), and on the **Picture** screen if there is no `picture.jpg` |
+| `logo2.jpg`, `logo3.jpg`, `logo4.jpg` | In breaks and with no meeting, taking turns with `logo.jpg`. For a national association or a sponsor, say |
 | `picture.jpg` | On the **Picture** screen, such as a track map |
 
 Any of them works without the others. If there is no `logo.jpg`, the display starts with the next one there is.
@@ -67,4 +67,4 @@ The Picture screen says what is wrong.
 
 If `picture.jpg` can't be shown, the logo doesn't take its place. Fix or delete `picture.jpg`.
 
-A logo that can't be shown is left out in breaks. To see what is wrong with it, copy it to the card as `picture.jpg` for a moment.
+A logo that can't be shown is left out then. To see what is wrong with it, copy it to the card as `picture.jpg` for a moment.

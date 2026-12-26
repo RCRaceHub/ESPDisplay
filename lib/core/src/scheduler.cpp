@@ -4,12 +4,21 @@
 // With a long countdown running it is sure to be one, so that takes less.
 static constexpr uint32_t kBreakMs = 5 * 60000, kTimedBreakMs = 2 * 60000;
 static constexpr long kStartsSoonMs = 5 * 60000;
+// With no meeting there is nothing to miss. Time to see what the display says at the start, and to use it after a tap.
+static constexpr uint32_t kNoMeetingMs = 60000;
 
 static bool countingDown(const Snapshot& s) { return s.clock.known && s.clock.direction < 0; }
 
+// Nothing at all to show of one: none is on, or it hasn't been reached. One that was read before the connection went
+// stays up, and so do races saved before a restart.
+static bool noMeeting(const Snapshot& s) {
+  return s.event.empty() && s.current.empty() && s.next.empty() && !s.raceOn() && !s.practice && (!s.coming || s.coming->empty());
+}
+
 static bool nothingOn(const Snapshot& s, bool racerNamed, uint32_t now) {
-  // With no connection there is no telling, and what was read last is worth more than a logo.
-  if (!s.connected || s.event.empty() || s.raceOn() || s.practising()) return false;
+  if (noMeeting(s)) return true;
+  // With the connection lost there is no telling, and what was read last is worth more than a logo.
+  if (!s.connected || (s.event.empty() && !s.practice) || s.raceOn() || s.practising()) return false;
   if (countingDown(s) && s.clock.at(now) <= kStartsSoonMs) return false;
   // A racer whose race is next has to see that, also when it only may be theirs. Saved races can be long over.
   if (!racerNamed || s.isSaved() || !s.coming || s.coming->empty()) return true;
@@ -66,10 +75,13 @@ Views Scheduler::needed(const Profile& p) const {
 }
 
 bool Scheduler::inBreak(const Profile& p, const Snapshot& s, bool racerNamed, uint32_t now) {
-  const bool was = quiet_;
+  const bool was = quiet_, hadMeeting = !noMeeting_;
   quiet_ = nothingOn(s, racerNamed, now);
-  if (quiet_ && !was) quietSince_ = now;
-  return quiet_ && !chosen_ && p.logoInBreaks && now - quietSince_ >= (countingDown(s) ? kTimedBreakMs : kBreakMs);
+  noMeeting_ = noMeeting(s);
+  // A meeting that comes up is shown first, as after a race.
+  if (quiet_ && (!was || (!hadMeeting && !noMeeting_))) quietSince_ = now;
+  const uint32_t wait = noMeeting_ ? kNoMeetingMs : countingDown(s) ? kTimedBreakMs : kBreakMs;
+  return quiet_ && !chosen_ && p.logoInBreaks && now - quietSince_ >= wait;
 }
 
 View Scheduler::pick(const Profile& p, const Snapshot& s, uint32_t now) {

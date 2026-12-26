@@ -589,8 +589,27 @@ static void breaks() {
   s.connected = false;
   OK(!after(s, 10));
   s = quiet;
+  s.phase = Phase::None;
   s.event.clear();  // no meeting today
-  OK(!after(s, 10));
+  OK(!after(s, 0));
+  OK(after(s, 1));
+  s.connected = false;  // or none reached since the start
+  OK(after(s, 1));
+  Snapshot kept = s;  // races from before a restart, or practice, are something to show
+  kept.coming = std::make_shared<const std::vector<ComingRace>>(1);
+  OK(!after(kept, 10));
+  kept = s;
+  kept.practice = std::make_shared<Practice>();
+  OK(!after(kept, 10));
+  kept.connected = true;  // it has ended
+  OK(!after(kept, 4));
+  OK(after(kept, 5));
+  kept = s;
+  kept.next.title = "Race 1";  // a meeting that has no name
+  OK(!after(kept, 10));
+  kept = s;
+  kept.phase = Phase::Racing;
+  OK(!after(kept, 10));
 
   // A long countdown is a break until 5 minutes before the start.
   s = quiet;
@@ -655,8 +674,19 @@ static void breaks() {
   sch.automatic(40 * kMin);
   OK(!sch.inBreak(p, quiet, racer, 40 * kMin));
   OK(sch.inBreak(p, quiet, racer, 45 * kMin));
+  // The meeting ends at midnight, and the next one that comes up is shown first.
+  Snapshot none;
+  OK(sch.inBreak(p, none, racer, 46 * kMin));
+  OK(sch.inBreak(p, none, racer, 47 * kMin));
+  OK(!sch.inBreak(p, quiet, racer, 48 * kMin));
+  OK(!sch.inBreak(p, quiet, racer, 52 * kMin));
+  OK(sch.inBreak(p, quiet, racer, 53 * kMin));
+  sch.reset(54 * kMin);
+  OK(!sch.inBreak(p, none, racer, 54 * kMin));
+  OK(sch.inBreak(p, none, racer, 55 * kMin));
   p.logoInBreaks = false;
   OK(!sch.inBreak(p, quiet, racer, 60 * kMin));
+  OK(!sch.inBreak(p, none, racer, 70 * kMin));
 
   // On for settings saved before there was a choice.
   Config c;
@@ -1015,7 +1045,13 @@ static void breaksInAMeeting() {
   live = fixture("live-racing.html");
   OK(!logoAfter(club, 10));
   site.setDay(14, 11, 347);  // no meeting
-  OK(!logoAfter(club, 10));
+  OK(!logoAfter(club, 0));
+  OK(logoAfter(club, 1));
+  OK(club.status == "No meeting on RC-Results today" && club.data.noneToday);
+  site.pages.clear();
+  Follower lost(clubProfile(), site.outside);  // never reached
+  OK(logoAfter(lost, 1));
+  OK(!lost.data.connected && !lost.data.noneToday);
 
   site.pages = {{"/boards/now-next", "{\"eventId\":7,\"eventName\":\"Club day\",\"nextRace\":{\"raceId\":502,\"roundType\":\"FINAL\",\"finalLetter\":\"A\"}}"},
                 {"/boards/ticker", fixture("ticker.json")}};
@@ -1035,6 +1071,9 @@ static void breaksInAMeeting() {
   site.pages.erase("/boards/ticker");
   OK(!rctcLogo("Nobody Listed"));
   OK(rctcLogo(""));
+  site.pages = {{"/boards/now-next", "{\"eventId\":null,\"eventName\":null}"}};
+  Follower idle(p, site.outside);
+  OK(logoAfter(idle, 1));
 }
 
 static void followWithoutAMeeting() {
