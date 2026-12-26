@@ -45,11 +45,7 @@ class Canvas {
   int text(const std::string& s, int x, int y, float size, uint32_t colour, textdatum_t datum = middle_left,
            int maxW = 0) {
     font(size);
-    std::string t = s;
-    if (maxW > 0 && g.textWidth(t.c_str()) > maxW) {
-      while (!t.empty() && g.textWidth((t + "..").c_str()) > maxW) t.pop_back();
-      t += "..";
-    }
+    const std::string t = maxW > 0 ? shorten(s, [&](const std::string& each) { return g.textWidth(each.c_str()) <= maxW; }) : s;
     g.setTextColor(g.color888(colour >> 16, colour >> 8, colour));
     g.setTextDatum(datum);
     g.drawString(t.c_str(), x, y - top_);
@@ -420,7 +416,8 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
     bool clock = !s.isSaved() && (r.onTrack || (i == 0 && s.clock.direction < 0)) && s.clock.known;
     int end = clock ? c.text(formatClock(s.clock.at(f.now)), right, mid, 13, kText, middle_right)
                     : c.text(r.round, right, mid, 11, r.mine ? kText : kDim, middle_right);
-    c.text(r.className, x, mid, 12, kText, middle_left, right - end - c.px(8) - x);
+    const int room = right - end - c.px(8) - x;
+    c.text(r.className, x, mid, std::max(10.f, c.fit(r.className, 12, room)), kText, middle_left, room);
     y += rowH;
   }
 }
@@ -599,7 +596,8 @@ void myDayView(Canvas& c, const Frame& f, int top, int bottom) {
       c.text(which, left, mid, 12, kText, middle_left, right - left - noteW - c.px(8));
       continue;
     }
-    c.text(which, left, mid, 12, kText, middle_left, pos - c.px(26) - left);
+    const int room = pos - c.px(26) - left;
+    c.text(which, left, mid, std::max(10.f, c.fit(which, 12, room)), kText, middle_left, room);
     const bool out = r.note == "Did not finish";
     c.text(out ? "DNF" : std::to_string(r.row.pos), pos, mid, out ? 10 : 13, out ? kAmber : r.row.pos == 1 ? kGreen : kText, middle_right);
     const std::string ran = std::to_string(r.row.laps) + " / " + formatSeconds(r.row.totalMs);
@@ -709,9 +707,9 @@ static int minutesUntil(const Snapshot& s, const ComingRace& race, int before, u
   return (int)((ms + 30000) / 60000);
 }
 
-// "9 minutes", and to the nearest 5 for more: "25 minutes", "1 h 10 min"
+// "9 minutes", and in fives for more: "25 minutes", "1 h 10 min". Down, as it is better to be early.
 static std::string longFor(int minutes) {
-  if (minutes >= 10) minutes = (minutes + 2) / 5 * 5;
+  if (minutes >= 10) minutes = minutes / 5 * 5;
   if (minutes < 60) return std::to_string(minutes) + (minutes == 1 ? " minute" : " minutes");
   return std::to_string(minutes / 60) + " h" + (minutes % 60 ? " " + std::to_string(minutes % 60) + " min" : "");
 }
@@ -755,7 +753,7 @@ NextRace nextRace(const Snapshot& s, const Frame* at) {
         options.twelveHour = at->twelveHour;
         tm t = at->local;
         int of = t.tm_hour * 60 + t.tm_min + minutes;
-        if (minutes >= 10) of = of / 5 * 5;  // down, as it is better to be early
+        if (minutes >= 10) of = of / 5 * 5;
         t.tm_hour = of / 60 % 24;
         t.tm_min = of % 60;
         then.setTime(t, options);
@@ -772,6 +770,20 @@ NextRace nextRace(const Snapshot& s, const Frame* at) {
                      : !s.listedAs.empty() ? "Your transponder is listed for " + s.listedAs
                                            : "Is your full name as in the race lists?";
   return {s.notComing, help, kDim, "", ""};
+}
+
+std::string shorten(const std::string& s, const std::function<bool(const std::string&)>& fits) {
+  if (fits(s)) return s;
+  // "2wd Buggy B Final" is no use without its end.
+  const size_t final = s.rfind(" Final");
+  if (final != std::string::npos && final > 2 && s[final - 2] == ' ') {
+    const std::string end = s.substr(final - 2);
+    for (size_t n = final - 3; n > 0; n--)
+      if (fits(s.substr(0, n) + ".." + end)) return s.substr(0, n) + ".." + end;
+  }
+  std::string t = s;
+  while (!t.empty() && !fits(t + "..")) t.pop_back();
+  return t + "..";
 }
 
 void Frame::setTime(const tm& t, const DisplayOptions& d) {

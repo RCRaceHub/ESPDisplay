@@ -1,6 +1,7 @@
 #pragma once
 #include <LovyanGFX.hpp>
 #include <ctime>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,9 @@ struct NextRace {
 };
 // `at` is the frame it goes in, whose clock is needed to say when.
 NextRace nextRace(const Snapshot& s, const Frame* at = nullptr);
+
+// Cut with ".." until it fits, before the end that says which final it is: "2wd Bug.. B Final".
+std::string shorten(const std::string& s, const std::function<bool(const std::string&)>& fits);
 
 // Draws the part of a w x h screen that starts at line `top` into g.
 void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f);

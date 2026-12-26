@@ -198,6 +198,16 @@ static void screens(int w, int h) {
   races("my-races-next", "Gus Example", on1);
   races("my-races-now", "Alex Example", on1);
   races("my-races-finals", "Hal Example", onLast);
+  {
+    racer = "Hal Example";
+    Snapshot s = myRaces(racer, onLast, false, "");
+    std::vector<ComingRace> longer = *s.coming;
+    for (ComingRace& r : longer)
+      if (r.className.compare(0, 6, "MicroB") == 0) r.className.replace(0, 6, "2wd Buggy");
+    s.coming = std::make_shared<const std::vector<ComingRace>>(longer);
+    view("my-races-long-names", View::MyRaces, s);
+    racer = "";
+  }
   races("my-races-moving-up", "Hal Example",
         replaced(replaced(replaced(fixture("live-finished.html"), "Round 2 (of 2)", "Round 1 (of 2)"),
                           "Race 3 (of 3) - MicroB - B Final", "Race 2 (of 3) - MicroB - C Final"), "Alex Example", "Hal Example"));
@@ -253,6 +263,10 @@ static void screens(int w, int h) {
   finals[1].letter = finals[2].letter = "B";
   finals[2].note = "Did not finish";
   day("my-day-finals", finals);
+  std::vector<DayRace> longer = {two[0], two[1], finals[1]};
+  for (DayRace& r : longer)
+    if (r.className == "MicroB") r.className = "2wd Buggy";
+  day("my-day-long-names", longer);
   day("my-day-none", {});
   racer = "";
   // Read twice by the follower, a few laps apart, so that it has some to show.

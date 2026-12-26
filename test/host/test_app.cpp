@@ -538,6 +538,16 @@ static void raceLightAgreesWithMyRaces() {
   OK(wrong == 0);
 }
 
+static void shortNames() {
+  auto to = [](const char* name, size_t most) { return shorten(name, [=](const std::string& s) { return s.size() <= most; }); };
+  OK(to("2wd Buggy B Final", 17) == "2wd Buggy B Final");
+  OK(to("2wd Buggy B Final", 16) == "2wd Bu.. B Final");
+  OK(to("Festive Team - B Final 2", 16) == "Fest.. B Final 2");
+  OK(to("2wd Buggy B Final", 9) == "2wd Bug..");  // no room for more than the end
+  OK(to("4wd Buggy Modified", 12) == "4wd Buggy ..");
+  OK(to("B Final", 5) == "B F.." && to("Final", 4) == "Fi..");
+}
+
 // When the racer is up, from how long the races have been taking.
 static void minutesToGo() {
   Snapshot s;
@@ -562,6 +572,8 @@ static void minutesToGo() {
   OK(up(3).big == "In about 25 minutes" && up(3).at == "00:05");
   OK(up(4).big == "In about 35 minutes");           // the next round follows on
   OK(up(5).big == "5 races before you");             // but there is a break before the finals
+  s.starts.everyMs = 11 * 60000;
+  OK(up(1).big == "In about 10 minutes" && up(1).at == "23:55");  // 14 minutes, down so as to be early
   s.starts.everyMs = 17 * 60000;
   OK(up(4).big == "In about 1 h 10 min");
   s.starts.everyMs = 8 * 60000;
@@ -1337,6 +1349,7 @@ int main() {
   drawingWithoutRoom();
   raceLightNeeds();
   raceLightAgreesWithMyRaces();
+  shortNames();
   minutesToGo();
   myDay();
   practice();
