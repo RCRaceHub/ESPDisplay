@@ -1,5 +1,7 @@
 #pragma once
+#include <functional>
 #include <string>
+#include <vector>
 
 #include "model.h"
 
@@ -16,12 +18,29 @@ std::string racePath(long raceId);
 std::string listingPath(long listingId);
 std::string driverPath(long raceId, long driverId);
 
+// Finds the links, "<a ..>..</a>", in a page that arrives in pieces. One with no end is given up to the next.
+class Links {
+ public:
+  void add(const char* piece, size_t size, const std::function<void(const std::string&)>& use);
+
+ private:
+  std::string link_;  // the one being read
+};
+
 struct Club {
   long id;  // its venueId
   std::string name;
 };
-// Every club on the site's front page. False when there are none.
-bool parseClubs(const std::string& html, std::vector<Club>& out);
+// Picks the clubs out of the site's front page as it arrives. There isn't always the memory to hold the page.
+class ClubPage {
+ public:
+  void add(const char* piece, size_t size);
+  std::vector<Club> clubs;
+
+ private:
+  void link(const std::string& html);
+  Links links_;
+};
 
 // The venue's meeting on the given day (1-31, 1-12, e.g. 2026); 0 when there is none.
 // False when the page isn't a venue page.
@@ -51,7 +70,7 @@ class MeetingPage {
 
  private:
   void link(const std::string& html);
-  std::string link_;  // the one being read
+  Links links_;
 };
 
 // A listing page, a table for each race or class. False when it has no drivers in it, or isn't a listing.

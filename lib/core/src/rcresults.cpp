@@ -31,25 +31,41 @@ std::string driverPath(long race, long driver) {
   return "/Viewer/Main/DriverResult?raceId=" + std::to_string(race) + "&driverId=" + std::to_string(driver);
 }
 
-bool parseClubs(const std::string& html, std::vector<Club>& out) {
-  const std::string link = "VenueMeetings?venueId=";
-  std::vector<Club> clubs;
-  for (size_t at = 0; (at = html.find(link, at)) != std::string::npos;) {
-    at += link.size();
-    size_t open = html.find('>', at);
-    size_t close = open == std::string::npos ? open : html.find("</a>", open);
-    if (close == std::string::npos) break;
-    Club c{atol(html.c_str() + at), htmlText(html.substr(open + 1, close - open - 1))};
-    at = close;
-    if (c.id <= 0 || c.name.empty()) continue;
-    // The live meetings come before the list of clubs, so the last link with a club's number has its name.
-    auto same = std::find_if(clubs.begin(), clubs.end(), [&](const Club& o) { return o.id == c.id; });
-    if (same == clubs.end()) clubs.push_back(std::move(c));
-    else same->name = c.name;
+void Links::add(const char* p, size_t size, const std::function<void(const std::string&)>& use) {
+  constexpr size_t kLongest = 1024;  // far more than a link takes, and a limit if one has no end
+  for (const char* end = p + size; p < end; p++) {
+    if (*p == '<' && link_.size() < 3) link_.clear();
+    link_ += *p;
+    const size_t n = link_.size();
+    if (n <= 3) {  // "<a " or nothing of interest
+      if (link_[n - 1] != "<a "[n - 1] && !(n == 3 && isspace((unsigned char)*p))) link_.clear();
+    } else if (*p == '>' && link_.compare(n - 4, 4, "</a>") == 0) {
+      use(link_);
+      link_.clear();
+    } else if (n > 5 && link_.compare(n - 3, 3, "<a ") == 0) {  // the last one had no end
+      use(link_);
+      link_ = "<a ";
+    } else if (n > kLongest) {
+      link_.clear();
+    }
   }
-  if (clubs.empty()) return false;
-  out = std::move(clubs);
-  return true;
+}
+
+void ClubPage::add(const char* piece, size_t size) {
+  links_.add(piece, size, [this](const std::string& html) { link(html); });
+}
+
+void ClubPage::link(const std::string& html) {
+  static const std::string kClub = "VenueMeetings?venueId=", kEnd = "</a>";
+  const size_t at = html.find(kClub);
+  const size_t open = at == std::string::npos ? at : html.find('>', at);
+  if (open == std::string::npos || html.compare(html.size() - kEnd.size(), kEnd.size(), kEnd) != 0) return;
+  Club c{atol(html.c_str() + at + kClub.size()), htmlText(html.substr(open + 1))};
+  if (c.id <= 0 || c.name.empty()) return;
+  // The live meetings come before the list of clubs, so the last link with a club's number has its name.
+  auto same = std::find_if(clubs.begin(), clubs.end(), [&](const Club& o) { return o.id == c.id; });
+  if (same == clubs.end()) clubs.push_back(std::move(c));
+  else same->name = std::move(c.name);
 }
 
 bool findMeeting(const std::string& html, int day, int month, int year, long& meetingId) {
@@ -225,24 +241,8 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* plac
   return true;
 }
 
-void MeetingPage::add(const char* p, size_t size) {
-  constexpr size_t kLongest = 1024;  // far more than a link takes, and a limit if one has no end
-  for (const char* end = p + size; p < end; p++) {
-    if (*p == '<' && link_.size() < 3) link_.clear();
-    link_ += *p;
-    const size_t n = link_.size();
-    if (n <= 3) {  // "<a " or nothing of interest
-      if (link_[n - 1] != "<a "[n - 1] && !(n == 3 && isspace((unsigned char)*p))) link_.clear();
-    } else if (*p == '>' && link_.compare(n - 4, 4, "</a>") == 0) {
-      link(link_);
-      link_.clear();
-    } else if (n > 5 && link_.compare(n - 3, 3, "<a ") == 0) {  // the last one had no end
-      link(link_);
-      link_ = "<a ";
-    } else if (n > kLongest) {
-      link_.clear();
-    }
-  }
+void MeetingPage::add(const char* piece, size_t size) {
+  links_.add(piece, size, [this](const std::string& html) { link(html); });
 }
 
 void MeetingPage::link(const std::string& html) {
