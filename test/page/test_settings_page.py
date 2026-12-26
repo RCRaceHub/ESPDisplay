@@ -378,7 +378,10 @@ class SettingsPageTest(unittest.TestCase):
         expect(message).to_have_text("Not saved: the test site of Club isn't a web address. Empty it for the real site")
         expect(site).to_be_visible()
         self.assertEqual(self.file.read_text(), before)
-        for address in "10.0.0.2:8000", "http://my-laptop.local:8000/", "":
+        site.fill("Exampletown")
+        self.page.click("#save")
+        expect(message).to_contain_text("the test site of Club isn't a web address")
+        for address in "10.0.0.2:8000", "HTTP://my-laptop:8000", "http://my-laptop.local:8000/", "":
             site.fill(address)
             self.assertEqual(self.save()["profiles"][0]["siteUrl"], address)
         self.page.select_option("#active", "1")
@@ -386,6 +389,12 @@ class SettingsPageTest(unittest.TestCase):
         self.page.click("#save")
         expect(message).to_have_text("Not saved: the RCTC address of <b>RCTC</b> isn't a web address")
         self.page.select_option("[data-k=source]", "rc-results")  # which doesn't use it
+        self.save()
+        self.load({"profiles": [profile(), profile(name="Other", siteUrl=123)]})  # not the one in use
+        self.page.click("#save")
+        expect(message).to_contain_text("the test site of Other isn't a web address")
+        self.page.select_option("#active", "1")
+        site.fill("")
         self.save()
 
     def test_loads_transponders_written_as_a_number(self):

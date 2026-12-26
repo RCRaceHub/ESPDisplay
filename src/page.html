@@ -238,7 +238,9 @@ $('#file').onchange=async e=>{try{const file=JSON.parse(await e.target.files[0].
 // Only the one that the profile uses, as the other can't be seen.
 function checkSites(){c.profiles.forEach((q,i)=>{
   const [k,what,hint]=q.source=='rctc'?['rctcUrl','RCTC address','']:['siteUrl','test site','. Empty it for the real site'];
-  if(!q[k]?.trim()||/^(https?:\/\/)?[a-z0-9._-]+(:\d+)?(\/\S*)?$/i.test(q[k].trim()))return;
+  const site=String(q[k]??'').trim(),host=site.match(/^(?:https?:\/\/)?([a-z0-9._-]+(?::\d+)?)(?:\/\S*)?$/i)?.[1];
+  // One word alone is more likely a town, but can be the name of the laptop with RCTC.
+  if(!site||host&&(k=='rctcUrl'||/[.:]|^localhost$/i.test(host)))return;
   const box=$('[data-k='+k+']').closest('details');if(box&&i==c.active)box.open=true;
   throw Error('the '+what+' of '+q.name+" isn't a web address"+hint)})}
 async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}

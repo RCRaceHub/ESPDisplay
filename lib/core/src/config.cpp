@@ -96,19 +96,22 @@ bool sameSource(const Profile& a, const Profile& b) {
 
 static std::string cleanUrl(std::string url) {
   url = trim(url);
-  if (!url.empty() && url.find("://") == std::string::npos) url = "http://" + url;
+  const size_t scheme = url.find("://");
+  if (!url.empty() && scheme == std::string::npos) url = "http://" + url;
+  else for (size_t i = 0; i < scheme && i < url.size(); i++) if (url[i] >= 'A' && url[i] <= 'Z') url[i] += 'a' - 'A';
   while (!url.empty() && url.back() == '/') url.pop_back();
   return url;
 }
 
-// Whether it can be the address of a site. As in src/page.html.
+// Whether it can be the address of a test site. One word alone is more likely a town. As in src/page.html.
 static bool isSite(const std::string& url) {
   auto plain = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); };
   const size_t from = url.rfind("http://", 0) == 0 ? 7 : url.rfind("https://", 0) == 0 ? 8 : 0;
   if (from == 0 || std::any_of(url.begin(), url.end(), [](unsigned char c) { return c <= ' '; })) return false;
   const std::string host = url.substr(from, url.find('/', from) - from), name = host.substr(0, host.find(':'));
   if (name.empty() || !std::all_of(name.begin(), name.end(), [&](char c) { return plain(c) || c == '.' || c == '-' || c == '_'; })) return false;
-  return host == name || (host.size() > name.size() + 1 && host.find_first_not_of("0123456789", name.size() + 1) == std::string::npos);
+  if (host == name) return name == "localhost" || name.find('.') != std::string::npos;
+  return host.size() > name.size() + 1 && host.find_first_not_of("0123456789", name.size() + 1) == std::string::npos;
 }
 
 bool configFromJson(const std::string& json, const Config& previous, Config& out, bool* leftOut) {
