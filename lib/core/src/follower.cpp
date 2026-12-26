@@ -103,6 +103,16 @@ void Follower::timeRaces(long race, bool counting) {
   data.starts = times_.next(out_.millis());
 }
 
+void Follower::setComing(std::vector<ComingRace> coming) {
+  if (!coming.empty()) {
+    const std::string part = partOf(coming.front());
+    // A break comes before the finals, and only a countdown says when it ends.
+    if (coming.front().onTrack) partRaced_ = part;
+    else if (!partRaced_.empty() && part != partRaced_ && !times_.countingDown()) data.starts = RaceStarts();
+  }
+  data.coming = std::make_shared<const std::vector<ComingRace>>(std::move(coming));
+}
+
 uint32_t Follower::stepRctc() {
   if (p_.rctcUrl.empty()) {
     status = "Set the RCTC address in the settings";
@@ -261,7 +271,7 @@ void Follower::listRctcRaces() {
                    : next.empty()   ? "Drivers not listed yet"
                    : driversOpen_   ? "Next drivers not final"
                                     : "Not in the next race";
-  data.coming = std::make_shared<const std::vector<ComingRace>>(std::move(coming));
+  setComing(std::move(coming));
 }
 
 void Follower::readOrder(const std::string& site) {
@@ -469,7 +479,7 @@ void Follower::listRaces(const std::string& site) {
   if (!known) data.notComing = "Drivers not listed yet";
   else if (!missing.empty() && (data.racerFound || coming.empty())) data.notComing = missing + " not listed yet";
   else data.notComing = data.racerFound || coming.empty() ? "No more races listed" : "Not in the races listed";
-  data.coming = std::make_shared<const std::vector<ComingRace>>(std::move(coming));
+  setComing(std::move(coming));
   listsRead = meetingRead_ && std::none_of(std::begin(lists_), std::end(lists_), [](const RaceList& l) { return l.failed; });
 }
 
@@ -498,6 +508,7 @@ uint32_t Follower::stepRcResults() {
       venueAt_ = 0;
       data = Snapshot();
       times_ = RaceTimes();
+      partRaced_.clear();
       listsRead = false;
       listings_ = Listings();
       meetingRead_ = false;

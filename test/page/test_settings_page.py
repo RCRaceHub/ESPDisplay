@@ -379,7 +379,7 @@ class SettingsPageTest(unittest.TestCase):
         rows = self.page.locator("#views .row")
         expect(rows).to_have_count(10)
         self.page.select_option("[data-k=source]", "rctc")
-        expect(rows).to_have_count(8)
+        expect(rows).to_have_count(9)
         expect(self.page.locator("#views")).not_to_contain_text("Now and next")
         self.page.locator("#views .row", has_text="2. Clock").get_by_role("button", name="Up").click()
         self.page.locator("#views .row", has_text="2. Live race").get_by_role("button", name="Remove").click()

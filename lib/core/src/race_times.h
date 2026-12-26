@@ -1,10 +1,14 @@
 #pragma once
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "model.h"
 
-// Learns how long it is from the start of one race to the start of the next, to tell when a later one is likely to be.
+// The part of the meeting a race is in: "Round 2" -> "Round", "Finals 1" -> "Finals".
+std::string partOf(const ComingRace& race);
+
+// Learns how long it takes from one race to the next, to tell when a later one is likely to start.
 // Neither source gives out a timetable.
 class RaceTimes {
  public:
@@ -18,14 +22,16 @@ class RaceTimes {
   // Call each time the race on track has been read.
   void see(const Now& n, uint32_t now);
   RaceStarts next(uint32_t now) const;
+  bool countingDown() const { return countdownMs_ >= 0; }
 
  private:
-  uint32_t every() const;
+  int32_t wait() const;
 
-  std::vector<uint32_t> gaps_;  // the latest, oldest first
+  std::vector<int32_t> waits_;  // from the end of a race's time to the next start, the latest ones, oldest first
   long race_ = 0;
   bool seen_ = false, racing_ = false;
   bool startKnown_ = false;
+  long elapsedMs_ = -1, startedLengthMs_ = 0;  // of the latest race
   uint32_t seenAt_ = 0, startedAt_ = 0;
   long lengthMs_ = 0, countdownMs_ = -1;
 };

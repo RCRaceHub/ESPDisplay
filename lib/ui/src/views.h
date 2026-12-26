@@ -7,6 +7,7 @@
 #include "config.h"
 #include "menu.h"
 #include "model.h"
+#include "race_times.h"
 
 constexpr uint32_t kPageMs = 5000;  // on each page of a long list
 
@@ -34,6 +35,7 @@ struct Frame {
 struct NextRace {
   std::string big, small;
   uint32_t colour;
+  std::string at;     // the time it is likely to start, empty when not known
   std::string check;  // why it might be somebody else's, empty for no doubt
 };
 // `at` is the frame it goes in, whose clock is needed to say when.

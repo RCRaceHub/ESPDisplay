@@ -558,8 +558,8 @@ static void minutesToGo() {
     return nextRace(s, &f);
   };
   OK(up(0).big == "You're next, about 3 min" && up(0).small.find("Car 5") != std::string::npos);
-  OK(up(1).big == "In about 10 minutes" && up(1).small == "About 23:50, 1 race before you, car 5");
-  OK(up(3).big == "In about 25 minutes" && up(3).small == "About 00:05, 3 races before you, car 5");
+  OK(up(1).big == "In about 10 minutes" && up(1).small == "  Round 1  Car 5  1 race before you" && up(1).at == "23:50");
+  OK(up(3).big == "In about 25 minutes" && up(3).at == "00:05");
   OK(up(4).big == "In about 35 minutes");           // the next round follows on
   OK(up(5).big == "5 races before you");             // but there is a break before the finals
   s.starts.everyMs = 17 * 60000;
@@ -572,9 +572,9 @@ static void minutesToGo() {
   DisplayOptions options;
   options.twelveHour = true;
   f.setTime(t, options);
-  OK(up(1).small == "About 11:49 pm, 1 race before you, car 5");
+  OK(up(1).at == "11:49pm");
   f.time.clear();
-  OK(up(1).small == "1 race before you, car 5");
+  OK(up(1).at.empty() && up(1).big == "In about 8 minutes");
   OK(nextRace(s).big == "1 race before you");
   s.connected = false;  // the list stands still while the clock goes on
   OK(up(1).big == "1 race before you");
@@ -613,10 +613,19 @@ static void myDay() {
   OK(fresh());
   day->push_back({"Round 2", "GT12", {}, "Did not start"});
   OK(fresh());
-  r.round = "";  // a source that says less
-  r.className = "2wd - A Final";
+  r.note = "Did not finish";
   day->push_back(r);
   OK(fresh());
+  day->back().note.clear();
+  OK(fresh());
+  day->back().letter = "B";
+  OK(fresh());
+  for (const char* round : {"", "Final"}) {  // a source that says less
+    r.round = round;
+    r.className = "2wd";
+    day->push_back(r);
+    OK(fresh());
+  }
 }
 
 static void practice() {

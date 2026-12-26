@@ -125,10 +125,11 @@ struct Practice {
 
 // A race the racer has finished today.
 struct DayRace {
-  std::string round;  // "Round 2" or "Final 1"
-  std::string className;
+  std::string round;  // "Round 2", "Final 1", or "Final" when there is no number
+  std::string className;  // without the final
   Row row;
-  std::string note;  // instead of a result, such as "Did not start"; empty for none
+  std::string note;  // such as "Did not start"; empty for none
+  std::string letter;  // of the final; empty for none
 };
 using DayRaces = std::shared_ptr<const std::vector<DayRace>>;  // in running order
 

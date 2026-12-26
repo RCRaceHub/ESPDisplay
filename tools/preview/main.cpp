@@ -249,6 +249,10 @@ static void screens(int w, int h) {
   shownMs = kPageMs;
   day("my-day-two-classes-page-2", two);
   shownMs = 0;
+  std::vector<DayRace> finals = {rounds[2], ran("Final 1", "MicroB", 1, 26, 303110, 10790), ran("Final 2", "MicroB", 5, 14, 171300, 10950)};
+  finals[1].letter = finals[2].letter = "B";
+  finals[2].note = "Did not finish";
+  day("my-day-finals", finals);
   day("my-day-none", {});
   racer = "";
   // Read twice by the follower, a few laps apart, so that it has some to show.

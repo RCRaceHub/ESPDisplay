@@ -71,6 +71,7 @@ class Follower {
   uint32_t notTheirs(const Driver& d) const;
   const Driver* canMoveUpTo(const Heat& race, const std::vector<Heat>& all) const;
   void timeRaces(long race, bool counting);
+  void setComing(std::vector<ComingRace> coming);
   bool due(uint32_t& last, uint32_t every);
   void result(bool ok, const std::string& problem);
 
@@ -82,6 +83,7 @@ class Follower {
   int day_ = -1;
   int failures_ = 0;
   RaceTimes times_;
+  std::string partRaced_;  // the part of the meeting the last race on track was in
   uint32_t venueAt_ = 0;
   uint32_t resultAt_ = 0;
   bool wasRacing_ = false;

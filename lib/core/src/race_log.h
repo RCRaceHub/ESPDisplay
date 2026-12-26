@@ -69,13 +69,13 @@ class RaceLog {
     long id = 0;
     std::string date;
     long long order = 0;
-    DayRace race;
   };
 
   void notice(const Follower& f);
   Result logRcResults(const Follower& f, Waiting& w, bool card);
   Result logRctc(const Follower& f, Waiting& w, bool card);
-  void keepForDay(const Race& race, long id, long long order);
+  bool keepForDay(const Race& race, long id, long long order);
+  void dropOldDays(const Follower& f);
   void dropFromDay(const std::function<bool(const DayEntry&)>& which);
   Result missed(Waiting& w);
   bool inFile(const std::string& id, bool& found);
@@ -85,7 +85,7 @@ class RaceLog {
   const File file_;
   std::string racer_;
   std::vector<DayEntry> entries_;
-  DayRaces day_;  // the same, for the screen
+  DayRaces day_;  // one for each entry
   std::vector<long> known_;     // every race that has been put in `waiting_`
   std::vector<Waiting> waiting_;
   bool cutOff_ = false;         // the file ends in part of a row, as when the power went while it was written
