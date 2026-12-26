@@ -368,6 +368,26 @@ class SettingsPageTest(unittest.TestCase):
         self.load({"profiles": [profile(meetingId=5)]})
         expect(meeting).to_be_visible()
 
+    def test_a_street_is_not_taken_for_a_site(self):  # as a browser can fill one in, in a closed part of the page
+        before = self.file.read_text()
+        site, message = self.page.locator("[data-k=siteUrl]"), self.page.locator("#msg")
+        self.page.fill("[data-g=racer]", "Zoe Mock")
+        expect(site).to_be_hidden()
+        site.evaluate("i => { i.value = '12 Example Street'; i.dispatchEvent(new Event('change')) }")
+        self.page.click("#save")
+        expect(message).to_have_text("Not saved: the test site of Club isn't a web address. Empty it for the real site")
+        expect(site).to_be_visible()
+        self.assertEqual(self.file.read_text(), before)
+        for address in "10.0.0.2:8000", "http://my-laptop.local:8000/", "":
+            site.fill(address)
+            self.assertEqual(self.save()["profiles"][0]["siteUrl"], address)
+        self.page.select_option("#active", "1")
+        self.page.fill("[data-k=rctcUrl]", "12 Example Street")
+        self.page.click("#save")
+        expect(message).to_have_text("Not saved: the RCTC address of <b>RCTC</b> isn't a web address")
+        self.page.select_option("[data-k=source]", "rc-results")  # which doesn't use it
+        self.save()
+
     def test_loads_transponders_written_as_a_number(self):
         self.load({"display": {"transponders": 1234567}, "profiles": [profile()]})
         self.assertEqual(self.save()["display"]["transponders"], "1234567")

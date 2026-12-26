@@ -101,6 +101,16 @@ static std::string cleanUrl(std::string url) {
   return url;
 }
 
+// Whether it can be the address of a site. As in src/page.html.
+static bool isSite(const std::string& url) {
+  auto plain = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'); };
+  const size_t from = url.rfind("http://", 0) == 0 ? 7 : url.rfind("https://", 0) == 0 ? 8 : 0;
+  if (from == 0 || std::any_of(url.begin(), url.end(), [](unsigned char c) { return c <= ' '; })) return false;
+  const std::string host = url.substr(from, url.find('/', from) - from), name = host.substr(0, host.find(':'));
+  if (name.empty() || !std::all_of(name.begin(), name.end(), [&](char c) { return plain(c) || c == '.' || c == '-' || c == '_'; })) return false;
+  return host == name || (host.size() > name.size() + 1 && host.find_first_not_of("0123456789", name.size() + 1) == std::string::npos);
+}
+
 bool configFromJson(const std::string& json, const Config& previous, Config& out, bool* leftOut) {
   JsonDocument doc;
   if (deserializeJson(doc, json) || !doc.is<JsonObject>()) return false;
@@ -127,6 +137,8 @@ bool configFromJson(const std::string& json, const Config& previous, Config& out
     p.venueId = o["venueId"] | 0L;
     p.meetingId = o["meetingId"] | 0L;
     p.siteUrl = cleanUrl(o["siteUrl"] | "");
+    // Such as a street, which a browser once filled in. Without this the real site is never asked.
+    if (!isSite(p.siteUrl)) p.siteUrl.clear();
     p.rctcUrl = cleanUrl(o["rctcUrl"] | "");
     p.eventId = o["eventId"] | 0L;
     if (o["views"].is<JsonArrayConst>()) {

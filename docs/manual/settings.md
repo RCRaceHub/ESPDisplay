@@ -66,7 +66,7 @@ A profile holds everything about following one club or system. **Add a copy** ma
 | Club | Tap it and type part of the club's name, then tap the club. The names come from [RC-Results](https://www.rc-results.com/Viewer/), so the display needs internet |
 | **Advanced**: Club number | For when the list can't be read. It's the number after `venueId=` in the club's address on RC-Results. Glasgow RC is 1057 |
 | **Advanced**: Meeting number | 0 finds today's meeting. A number follows that meeting. Choosing another club puts it back to 0 |
-| **Advanced**: Test address | Leave empty. Only for the [mock race day](../developer/simulator.md#mock-race-day-for-a-real-board) |
+| **Advanced**: Test site | Leave empty. Only for the [mock race day](../developer/simulator.md#mock-race-day-for-a-real-board) |
 
 ![Choosing a club](../images/settings-club.png)
 
