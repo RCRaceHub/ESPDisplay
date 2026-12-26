@@ -2,13 +2,25 @@
 
 #include <ArduinoJson.h>
 
+#include <new>
+
 #include "rcresults.h"
 
 std::string clubList(const Outside& out) {
   rcresults::ClubPage page;
   std::string problem;
+  bool noRoom = false;
   // Always the real site: a mock race day answers to any club number.
-  if (!out.read(rcresults::kHost + rcresults::clubsPath(), [&](const char* p, size_t n) { page.add(p, n); })) {
+  const bool whole = out.read(rcresults::kHost + rcresults::clubsPath(), [&](const char* p, size_t n) {
+    if (noRoom) return;
+    try {
+      page.add(p, n);
+    } catch (const std::bad_alloc&) {  // reading on would only say that it failed, as when the site is down
+      noRoom = true;
+    }
+  });
+  if (noRoom) throw std::bad_alloc();
+  if (!whole) {
     problem = "RC-Results not reachable";
     page.clubs.clear();  // some may be missing
   } else if (page.clubs.empty()) {
@@ -23,6 +35,7 @@ std::string clubList(const Outside& out) {
     JsonDocument o;
     o["id"] = c.id;
     o["name"] = c.name;
+    if (o.overflowed()) throw std::bad_alloc();  // it would be left out of the list without a word
     serializeJson(o, one);
     if (json.back() == '}') json += ',';
     json += one;
