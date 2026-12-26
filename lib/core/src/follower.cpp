@@ -91,6 +91,28 @@ void Follower::result(bool ok, const std::string& problem) {
   }
 }
 
+// `counting` is whether the clock can count down to the next race. RCTC's counts down the race itself.
+void Follower::timeRaces(long race, bool counting) {
+  RaceTimes::Now n;
+  n.race = race;
+  n.racing = data.phase == Phase::Racing || data.phase == Phase::Stopped;
+  n.elapsedMs = data.clock.elapsedMs;
+  n.lengthMs = data.clock.lengthMs;
+  if (counting && !n.racing && data.clock.known && data.clock.direction < 0) n.countdownMs = data.clock.at(out_.millis());
+  times_.see(n, out_.millis());
+  data.starts = times_.next(out_.millis());
+}
+
+void Follower::setComing(std::vector<ComingRace> coming) {
+  if (!coming.empty()) {
+    const std::string part = partOf(coming.front());
+    // A break comes before the finals, and only a countdown says when it ends.
+    if (coming.front().onTrack) partRaced_ = part;
+    else if (!partRaced_.empty() && part != partRaced_ && !times_.countingDown()) data.starts = RaceStarts();
+  }
+  data.coming = std::make_shared<const std::vector<ComingRace>>(std::move(coming));
+}
+
 uint32_t Follower::stepRctc() {
   if (p_.rctcUrl.empty()) {
     status = "Set the RCTC address in the settings";
@@ -111,8 +133,10 @@ uint32_t Follower::stepRctc() {
   if (ids_.currentId > 0) {
     std::string race = base + "/races/" + std::to_string(ids_.currentId);
     if (out_.get(race + "/live-timing", body, nullptr)) rctc::parseLive(body, data);
+    data.clock.elapsedMs = -1;  // of the race before, if this one's can't be read
     if (out_.get(race + "/clock", body, nullptr)) rctc::parseClock(body, out_.millis(), data);
   }
+  timeRaces(ids_.currentId, false);
   // Asked for again now and then, since a referee can change a result.
   if (ids_.lastId > 0 && (ids_.lastId != lastRace_ || data.lastResult.empty() || due(resultAt_, kMinute)) &&
       out_.get(base + "/results" + event, body, nullptr) && rctc::parseResults(body, data))
@@ -247,7 +271,7 @@ void Follower::listRctcRaces() {
                    : next.empty()   ? "Drivers not listed yet"
                    : driversOpen_   ? "Next drivers not final"
                                     : "Not in the next race";
-  data.coming = std::make_shared<const std::vector<ComingRace>>(std::move(coming));
+  setComing(std::move(coming));
 }
 
 void Follower::readOrder(const std::string& site) {
@@ -455,7 +479,7 @@ void Follower::listRaces(const std::string& site) {
   if (!known) data.notComing = "Drivers not listed yet";
   else if (!missing.empty() && (data.racerFound || coming.empty())) data.notComing = missing + " not listed yet";
   else data.notComing = data.racerFound || coming.empty() ? "No more races listed" : "Not in the races listed";
-  data.coming = std::make_shared<const std::vector<ComingRace>>(std::move(coming));
+  setComing(std::move(coming));
   listsRead = meetingRead_ && std::none_of(std::begin(lists_), std::end(lists_), [](const RaceList& l) { return l.failed; });
 }
 
@@ -483,6 +507,8 @@ uint32_t Follower::stepRcResults() {
       meeting_ = 0;
       venueAt_ = 0;
       data = Snapshot();
+      times_ = RaceTimes();
+      partRaced_.clear();
       listsRead = false;
       listings_ = Listings();
       meetingRead_ = false;
@@ -521,6 +547,7 @@ uint32_t Follower::stepRcResults() {
   bool got = out_.get(site + livePath(meeting_), body, "StatusLower");
   bool ok = got && parseLive(body, out_.millis(), data, &place_);
   result(ok, got ? "Can't read the RC-Results page" : "RC-Results not reachable");
+  if (ok) timeRaces((partIndex(place_.part) + 1) * 1000000L + place_.round * 1000L + place_.race, true);
   bool racing = data.phase == Phase::Racing;
   if (wasRacing_ && !racing) resultAt_ = 0;  // look for the new result at once
   wasRacing_ = racing;

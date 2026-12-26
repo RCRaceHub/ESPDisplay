@@ -12,7 +12,7 @@ Loading a file on the settings page replaces the profiles and display settings. 
 |---|---|---|---|
 | `version` | 2 | | The layout of the file. Files from before it had one still load |
 | **`display`** | | | For the whole display |
-| `racer` | empty | Page | Your whole name, as the race lists show it, for `my-races` |
+| `racer` | empty | Page | Your whole name, as the race lists show it, for `my-races` and `my-day` |
 | `transponders` | empty | Page | Your transponder numbers, such as `1234567, 7654321`. RC-Results only |
 | `brightness` | 80 | Menu, page | 5 to 100 |
 | `led` | 50 | Menu, page | 0 to 100, the brightness of the [race light](using.md#the-race-light). 0 is off |
@@ -35,7 +35,7 @@ Loading a file on the settings page replaces the profiles and display settings. 
 | `siteUrl` | empty | Page | RC-Results: only for the mock race day |
 | `rctcUrl` | empty | Page | RCTC: such as `http://192.168.1.50:8080` |
 | `eventId` | 0 | Page | RCTC: 0 follows the event that is on |
-| `views` | now-next, last-result, clock | Menu, page | What **Automatic** steps through, in order: `my-races`, `live`, `now-next`, `last-result`, `qualifying`, `next-drivers`, `clock`, `weather`, `picture`. Any the `source` can't show are kept but skipped |
+| `views` | now-next, last-result, clock | Menu, page | What **Automatic** steps through, in order: `my-races`, `my-day`, `live`, `now-next`, `last-result`, `qualifying`, `next-drivers`, `clock`, `weather`, `picture`. Any the `source` can't show are kept but skipped |
 | `followRace` | true | Menu, page | Whether **Automatic** goes to the live race while one is on |
 | `logoInBreaks` | true | Menu, page | Whether **Automatic** shows `logo.jpg`, and `logo2.jpg` to `logo4.jpg`, [in breaks](using.md#the-logo-in-breaks) |
 | `dwellSec` | 10 | Menu, page | Seconds on each screen, 3 to 600 |

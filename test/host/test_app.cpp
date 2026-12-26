@@ -147,6 +147,17 @@ struct Device {
     OK(press(x, y));
   }
 
+  // Taps the tile with this name, on the menu or another page that is open.
+  void pick(const std::string& name, Page page = Page::Views) {
+    const Menu menu = makeMenu(page, config, Scheduler(), "", "");
+    for (int y = 239; y > 0; y--)
+      for (int x : {80, 240}) {
+        const int item = menuItemAt(320, 240, menu, x, y);
+        if (item >= 0 && menu.items[item].text == name) return tap(x, y);
+      }
+    OK(false);
+  }
+
   std::string screen(const std::string& status = "") {
     app.draw(data, status, now);
     size_t len = 0;
@@ -158,15 +169,14 @@ struct Device {
 };
 
 // Middles of the tiles: on the menu, which has six rows, and on the Display page, which has five.
-constexpr int kLeft = 80, kRight = 240, kView1 = 51, kView2 = 85, kView3 = 119, kView4 = 153, kView5 = 187, kView6 = 221;
+constexpr int kLeft = 80, kRight = 240, kView2 = 85, kView3 = 119, kView6 = 221;
 constexpr int kRow1 = 54, kRow2 = 95, kRow3 = 136, kRow4 = 177;
-// Middles of the rows of the Settings list, and of the tiles on its Screens page.
+// Middles of the rows of the Settings list.
 constexpr int kProfile = 49, kScreens = 83, kDisplay = 117, kWifi = 151, kCard = 185, kBack = 219;
-constexpr int kTile1 = 48, kTile2 = 77, kTile4 = 135, kTile5 = 164, kTile6 = 193, kTile7 = 222;
 
 static void openSettings(Device& d, int row) {
   d.tap(160, 120);
-  d.tap(d.config.profile().source == Source::Rctc ? kRight : kLeft, kView6);  // it has one more screen
+  d.pick("Settings");
   d.tap(160, row);
 }
 
@@ -179,11 +189,11 @@ static void views() {
   d.tap(300, 10);  // Close
   OK(d.screen() == live);
 
-  const int tiles[][2] = {{kLeft, kView1}, {kLeft, kView2}, {kRight, kView2}, {kLeft, kView3}, {kRight, kView3}, {kLeft, kView4}, {kRight, kView4}, {kLeft, kView5}};
+  const char* const names[] = {"My races", "My day", "Now and next", "Last result", "Qualifying", "Next drivers", "Clock", "Weather", "Picture"};
   std::string before = live;
-  for (auto& t : tiles) {
+  for (const char* name : names) {
     d.tap(160, 120);
-    d.tap(t[0], t[1]);
+    d.pick(name);
     std::string shown = d.screen();
     OK(shown != before && shown != menu);
     d.now += 600000;
@@ -192,7 +202,7 @@ static void views() {
   }
   d.tap(160, 120);
   OK(d.screen() != menu);  // the chosen one is marked instead of Automatic
-  d.tap(kRight, kView5);
+  d.pick("Automatic");
   OK(d.screen() == live);
 
   d.tap(160, 120);
@@ -206,7 +216,7 @@ static void settings() {
   Device d;
   d.tap(160, 120);
   const std::string menu = d.screen();
-  d.tap(kLeft, kView6);
+  d.pick("Settings");
   const std::string settings = d.screen();
   OK(settings != menu);
   d.tap(160, kBack);
@@ -236,31 +246,32 @@ static void screenSettings() {
   openSettings(d, kScreens);
   const std::string before = d.screen();
   auto p = [&]() -> const Profile& { return d.config.profile(); };
-  d.tap(kRight, kTile1);  // Live race goes last
+  auto tile = [&](const char* name) { d.pick(name, Page::Screens); };
+  tile("Live race");  // Live race goes last
   OK(p().views == (std::vector<View>{View::NowNext, View::LastResult, View::Clock, View::Live}));
   OK(d.screen() != before);  // still open, with the new value
-  d.tap(kRight, kTile1);
+  tile("Live race");
   OK(d.screen() == before);
-  d.tap(kLeft, kTile2);
-  d.tap(kRight, kTile2);
+  tile("Now and next");
+  tile("Last result");
   int saves = d.saves;
-  d.tap(kLeft, kTile4);  // the only one left stays
+  tile("Clock");  // the only one left stays
   OK(p().views == std::vector<View>{View::Clock} && d.saves == saves);
-  d.tap(kRight, kTile5);
+  tile("Go to live race");
   OK(!p().followRace);
   for (int want : {15, 20, 30, 60, 5}) {
-    d.tap(kLeft, kTile6);
+    tile("Change after");
     OK(p().dwellSec == want);
   }
   for (int want : {3, 4, 5, 6, 0}) {
-    d.tap(kRight, kTile6);
+    tile("Drivers listed");
     OK(p().rows == want);
   }
   OK(!d.config.profiles[1].followRace && d.config.profiles[1].dwellSec == 10);  // the other profile is left alone
-  d.tap(kLeft, kTile7);
+  tile("Logo in breaks");
   OK(!p().logoInBreaks);
   d.now += 15000;
-  d.tap(kRight, kTile7);  // Back, as each tap starts the 20 seconds again
+  tile("Back");  // Back, as each tap starts the 20 seconds again
   d.now += 15000;
   d.tap(160, kDisplay);
   d.tap(kRight, kRow1);
@@ -301,7 +312,7 @@ static void pages() {
   Device d;
   auto choose = [&] {
     d.tap(160, 120);
-    d.tap(kLeft, kView3);
+    d.pick("Qualifying");
   };
   OK(d.app.needed() == Views(0b1011));  // the profile's three
   choose();
@@ -315,7 +326,7 @@ static void pages() {
   OK(turn() == first);
   turn();
   d.tap(160, 120);
-  d.tap(kRight, kView3);
+  d.pick("Next drivers");
   d.screen();
   choose();
   OK(d.screen() == first);
@@ -345,7 +356,7 @@ static void pages() {
   h.data.current.className = "Truck";
   h.data.qualifying = std::make_shared<const std::vector<Table>>(std::vector<Table>{{0, "Buggy", h.data.drivers}, one, two});
   h.tap(160, 120);
-  h.tap(kLeft, kView3);
+  h.pick("Qualifying");
   const std::string heat1 = h.screen();
   h.now += 5000;
   OK(h.screen() != heat1);
@@ -362,7 +373,7 @@ static void myRaces() {
   d.data.notComing = "Finals not listed yet";
   d.data.racerFound = true;
   d.tap(160, 120);
-  d.tap(kLeft, kView1);
+  d.pick("My races");
   auto turn = [&] {
     d.now += 5000;
     return d.screen();
@@ -422,7 +433,7 @@ static void myRaces() {
 static void weather() {
   Device d;
   d.tap(160, 120);
-  d.tap(kRight, kView4);
+  d.pick("Weather");
   const std::string none = d.screen();
   WeatherLog log;
   auto after = [&](uint32_t ms, float celsius) {
@@ -491,7 +502,7 @@ static void raceLightNeeds() {
   d.config.active = 1;
   needs("Alex Example", 50);
   d.tap(160, 120);
-  d.tap(kLeft, kView4);  // the clock
+  d.pick("Clock");
   OK(d.app.needed()[(size_t)View::Practice]);
   needs("", 50);
   OK(!d.app.needed()[(size_t)View::Practice]);
@@ -527,13 +538,103 @@ static void raceLightAgreesWithMyRaces() {
   OK(wrong == 0);
 }
 
+// When the racer is up, from how long the races have been taking.
+static void minutesToGo() {
+  Snapshot s;
+  std::vector<ComingRace> races(6);
+  for (size_t i = 0; i < races.size(); i++) races[i].round = i < 4 ? "Round 1" : i == 4 ? "Round 2" : "Finals 1";
+  Frame f;
+  tm t = {};
+  t.tm_hour = 23;
+  t.tm_min = 41;
+  f.setTime(t, DisplayOptions());
+  f.now = 1000;
+  s.starts = {8 * 60000, 1000 + 3 * 60000};
+  auto up = [&](size_t mine) {
+    std::vector<ComingRace> list = races;
+    list[mine].mine = true;
+    list[mine].car = "5";
+    s.coming = std::make_shared<const std::vector<ComingRace>>(std::move(list));
+    return nextRace(s, &f);
+  };
+  OK(up(0).big == "You're next, about 3 min" && up(0).small.find("Car 5") != std::string::npos);
+  OK(up(1).big == "In about 10 minutes" && up(1).small == "  Round 1  Car 5  1 race before you" && up(1).at == "23:50");
+  OK(up(3).big == "In about 25 minutes" && up(3).at == "00:05");
+  OK(up(4).big == "In about 35 minutes");           // the next round follows on
+  OK(up(5).big == "5 races before you");             // but there is a break before the finals
+  s.starts.everyMs = 17 * 60000;
+  OK(up(4).big == "In about 1 h 10 min");
+  s.starts.everyMs = 8 * 60000;
+  f.now += 2 * 60000;
+  OK(up(1).big == "In about 9 minutes");
+  f.now += 10 * 60000;  // the next one is late, so the time stands still
+  OK(up(0).big == "You're next" && up(1).big == "In about 8 minutes");
+  DisplayOptions options;
+  options.twelveHour = true;
+  f.setTime(t, options);
+  OK(up(1).at == "11:49pm");
+  f.time.clear();
+  OK(up(1).at.empty() && up(1).big == "In about 8 minutes");
+  OK(nextRace(s).big == "1 race before you");
+  s.connected = false;  // the list stands still while the clock goes on
+  OK(up(1).big == "1 race before you");
+  s.connected = true;
+  s.starts = {};
+  OK(up(1).big == "1 race before you");
+  s.starts = {8 * 60000, f.now};
+  races[1].maybe = true;
+  races[1].mine = false;
+  s.coming = std::make_shared<const std::vector<ComingRace>>(races);
+  OK(nextRace(s, &f).big == "1 race, if you move up");
+}
+
+static void myDay() {
+  Device d;
+  d.config.display.racer = "Alex Example";
+  d.config.profiles[0].views = {View::MyDay};
+  d.config.profiles[0].followRace = false;
+  d.app.setConfig(d.config, d.now);
+  const std::string clock = d.screen();  // nothing to show yet
+  auto day = std::make_shared<std::vector<DayRace>>();
+  std::vector<std::string> seen = {clock};
+  auto fresh = [&] {
+    d.data.day = std::make_shared<const std::vector<DayRace>>(*day);
+    std::string s = d.screen();
+    bool is = std::find(seen.begin(), seen.end(), s) == seen.end();
+    seen.push_back(s);
+    return is;
+  };
+  DayRace r{"Round 1", "GT12", {}, ""};
+  r.row.pos = 2;
+  r.row.laps = 20;
+  r.row.totalMs = 300000;
+  r.row.bestMs = 14000;
+  day->push_back(r);
+  OK(fresh());
+  day->push_back({"Round 2", "GT12", {}, "Did not start"});
+  OK(fresh());
+  r.note = "Did not finish";
+  day->push_back(r);
+  OK(fresh());
+  day->back().note.clear();
+  OK(fresh());
+  day->back().letter = "B";
+  OK(fresh());
+  for (const char* round : {"", "Final"}) {  // a source that says less
+    r.round = round;
+    r.className = "2wd";
+    day->push_back(r);
+    OK(fresh());
+  }
+}
+
 static void practice() {
   Device d;
   d.config.active = 1;  // RCTC
   d.config.display.racer = "Alex Example";
   d.app.setConfig(d.config, d.now);
   const Menu menu = makeMenu(Page::Views, d.config, Scheduler(), "", "");
-  OK(menu.items[9].text == "Practice" && menu.items.size() == 12);
+  OK(menu.items[10].text == "Practice" && menu.items.size() == 13);
   for (const MenuItem& i : makeMenu(Page::Screens, d.config, Scheduler(), "", "").items) OK(i.text != "Practice");
   d.data.phase = Phase::None;
   auto p = std::make_shared<Practice>();
@@ -599,7 +700,7 @@ static void clockStyles() {
     return d.screen();
   };
   d.tap(160, 120);
-  d.tap(kLeft, kView4);  // the clock
+  d.pick("Clock");
   const std::string unknown = d.screen();
   OK(choose(kLeft) == unknown);  // no hands until the time is known
   OK(d.config.display.analogueClock);
@@ -639,7 +740,7 @@ static void clockStyles() {
 
   // The choice of 12 or 24 hours shows in the corner of a race screen too.
   d.tap(160, 120);
-  d.tap(kLeft, kView1);
+  d.pick("My races");
   const std::string live = d.screen();
   OK(choose(kRight) != live);
 }
@@ -737,16 +838,16 @@ static void clumsyTaps() {
   const std::string menu = d.screen();
   OK(!d.press(kRight, kView3));  // a bounce chooses nothing
   OK(d.screen() == menu);
-  d.tap(kLeft, kBoth);
+  d.tap(kRight, kBoth);
   const std::string settings = d.screen();
-  OK(!d.press(kLeft, kBoth));
+  OK(!d.press(kRight, kBoth));
   OK(d.screen() == settings);
-  d.tap(kLeft, kBoth);
+  d.tap(kRight, kBoth);
   OK(d.screen() == menu);
-  d.tap(kLeft, kBoth);
+  d.tap(kRight, kBoth);
   OK(!d.press(kLeft, kWifi));  // which would restart the display
   OK(d.wifiSetups == 0 && d.screen() == settings);
-  d.tap(kLeft, kBoth);
+  d.tap(kRight, kBoth);
 
   d.now += 500;
   OK(d.press(kRight, kView3, 2000));  // a long press counts once
@@ -755,13 +856,13 @@ static void clumsyTaps() {
   // Just past the edge is still the tile there.
   const std::string clock = d.screen();
   d.tap(160, 120);
-  d.tap(330, kView1);
+  d.tap(-10, kView2);
   OK(d.screen() == live);
   d.tap(160, 120);
   d.tap(330, kView3);
   OK(d.screen() == clock);
   d.tap(160, 120);
-  d.tap(-10, 250);
+  d.tap(330, 250);
   OK(d.screen() == settings);
 }
 
@@ -835,7 +936,7 @@ static void picture() {
   const char *kLogo = "tools/mock/card/logo.jpg", *kMap = "tools/mock/card/picture.jpg";
   auto choose = [](Device& d) {
     d.tap(160, 120);
-    d.tap(kLeft, kView5);
+    d.pick("Picture");
   };
   Device d;
   d.card.files["/logo.jpg"] = kLogo;
@@ -966,18 +1067,18 @@ static void logoInBreaks() {
   d.card.files["/logo.jpg"] = "tools/mock/card/logo.jpg";
   d.card.files["/picture.jpg"] = "tools/mock/card/picture.jpg";
   d.tap(160, 120);
-  d.tap(kLeft, kView5);
+  d.pick("Picture");
   const std::string map = d.screen();
   d.card.files.erase("/picture.jpg");
   d.tap(160, 120);
-  d.tap(kLeft, kView5);
+  d.pick("Picture");
   const std::string logo = d.screen();
   OK(logo != map);
   d.card.files["/picture.jpg"] = "tools/mock/card/picture.jpg";
   d.config.profiles[0].views = {View::NowNext, View::Clock};
   d.app.setConfig(d.config, d.now);
   d.tap(160, 120);
-  d.tap(kRight, kView5);  // Automatic
+  d.pick("Automatic");
   d.data.event = "Club round 3";
   d.data.phase = Phase::Waiting;
   const std::string first = d.screen();
@@ -1025,7 +1126,7 @@ static void newPictures() {
   const char *kLogo = "tools/mock/card/logo.jpg", *kMap = "tools/mock/card/picture.jpg";
   Device d;
   d.tap(160, 120);
-  d.tap(kLeft, kView5);
+  d.pick("Picture");
   const std::string none = d.screen();
   const int reads = d.reads;
   d.card.files["/picture.jpg"] = kMap;
@@ -1061,7 +1162,7 @@ static void severalLogos() {
     Device d;
     d.card.files["/picture.jpg"] = file;
     d.tap(160, 120);
-    d.tap(kLeft, kView5);
+    d.pick("Picture");
     return d.screen();
   };
   const std::string a = picture(kA), b = picture(kB), c = picture(kC);
@@ -1210,6 +1311,8 @@ int main() {
   drawingWithoutRoom();
   raceLightNeeds();
   raceLightAgreesWithMyRaces();
+  minutesToGo();
+  myDay();
   practice();
   practiceInLittleRoom();
   updating();

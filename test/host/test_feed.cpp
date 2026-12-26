@@ -267,6 +267,30 @@ static void changingSettings() {
   OK(data.coming && std::none_of(data.coming->begin(), data.coming->end(), [](const ComingRace& r) { return r.mine; }));
 }
 
+static void myDay() {
+  config.display.racer = "Zoe Example";
+  feed::setConfig(config);
+  feed::need(views({View::MyDay}));
+  pages["/api/v1/results/500"] = fixture("race-result.json");
+  // Between races, and on the day of the pretend clock.
+  const std::string race = pages["/now-next"], result = "2026-12-23T", today = "2026-12-13T";
+  std::string& page = pages["/api/v1/results/500"];
+  for (size_t at; (at = page.find(result)) != std::string::npos;) page.replace(at, result.size(), today);
+  const std::string running = "\"RUNNING\"";
+  pages["/now-next"].replace(race.find(running), running.size(), "\"STOPPED\"");
+  for (int i = 0; i < 3; i++) pass(5000);
+  look();
+  OK(data.day && data.day->size() == 1 && data.day->front().row.laps == 3);
+  config.display.racer = "Somebody Else";
+  feed::setConfig(config);
+  look();
+  OK(!data.day);
+  for (int i = 0; i < 3; i++) pass(5000);
+  look();
+  OK(!data.day);
+  pages["/now-next"] = race;
+}
+
 static void lookups() {
   const std::string waiting = "{\"done\":false}";
   OK(feed::findClubs() == waiting);
@@ -316,6 +340,7 @@ int main() {
   restingAfterRunningOut();
   changingSettingsWithoutRoom();
   changingSettings();
+  myDay();
   lookups();
   largePages();
   printf("%d checks, %d failed\n", checks, failures);

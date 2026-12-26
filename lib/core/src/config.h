@@ -3,8 +3,8 @@
 #include <string>
 #include <vector>
 
-enum class View { Clock, NowNext, Live, LastResult, Qualifying, NextDrivers, Weather, MyRaces, Picture, Practice };
-using Views = std::bitset<10>;  // by View
+enum class View { Clock, NowNext, Live, LastResult, Qualifying, NextDrivers, Weather, MyRaces, Picture, Practice, MyDay };
+using Views = std::bitset<11>;  // by View
 enum class Source { RcResults, Rctc };
 
 const char* viewId(View v);

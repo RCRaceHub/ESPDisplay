@@ -39,6 +39,8 @@ struct RaceClock {
   long ms = 0;
   int direction = 0;  // 1 counting up, -1 counting down, 0 stopped
   uint32_t readAt = 0;  // device millis() when ms was right
+  long elapsedMs = -1;  // of the race on track; -1 = not known
+  long lengthMs = 0;    // of the race; 0 = not known
 
   long at(uint32_t now) const {
     long v = ms + direction * (long)(now - readAt);
@@ -96,6 +98,12 @@ struct ComingRace {
   bool open = false;  // more drivers can still be added; RCTC only
 };
 
+// When races are likely to start, worked out from the ones before.
+struct RaceStarts {
+  uint32_t everyMs = 0;  // from one to the next; 0 = not known, and then neither is `nextAt`
+  uint32_t nextAt = 0;   // device millis() at which the next one to start does
+};
+
 // Open practice, which has no heats: each car's laps, for as long as the session lasts. RCTC only.
 struct PracticeRow {
   std::string name;
@@ -115,6 +123,16 @@ struct Practice {
   std::vector<long> recent;  // the racer's latest laps, newest first; 0 for one that went by unseen
 };
 
+// A race the racer has finished today.
+struct DayRace {
+  std::string round;  // "Round 2", "Final 1", or "Final" when there is no number
+  std::string className;  // without the final
+  Row row;
+  std::string note;  // such as "Did not start"; empty for none
+  std::string letter;  // of the final; empty for none
+};
+using DayRaces = std::shared_ptr<const std::vector<DayRace>>;  // in running order
+
 struct Snapshot {
   std::string event;
   bool connected = true;  // false while the source can't be read, so the rest may be out of date
@@ -130,6 +148,7 @@ struct Snapshot {
   RaceLabel driversRace;  // the next race to start, for `drivers`
   Rows drivers;
   std::shared_ptr<const std::vector<ComingRace>> coming;  // in running order; null until known
+  RaceStarts starts;
   std::string notComing;   // what to say when the racer is in none of them
   bool racerFound = false;  // in any list, so the name is right
   tm savedAt = {};          // when `coming` was read, if it is from before a restart; tm_mday 0 = it is up to date
@@ -138,6 +157,7 @@ struct Snapshot {
   bool practising() const { return practice && practice->running && !raceOn(); }  // a race goes first
   std::string listedAs;     // who has the racer's transponder in the lists, when the racer isn't in them
   std::shared_ptr<const Practice> practice;  // on now, or the latest that has ended; null for none
+  DayRaces day;  // null for none
   std::shared_ptr<const Weather> weather;  // from the stand, whichever the source; null with no sensor
   bool picture = false;  // whether there may be one to show; App keeps it
 };

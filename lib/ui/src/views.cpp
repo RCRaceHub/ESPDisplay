@@ -388,15 +388,15 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
     c.text("Add your name in the settings to find yours", left, y + c.px(31), 10, kDim, middle_left, right - left);
     y += c.px(44);
   } else {
-    const NextRace up = nextRace(s);
+    const NextRace up = nextRace(s, &f);
     // A warning is worth more of the line than the name.
-    const std::string label = !up.check.empty() ? up.check : !saved.empty() ? saved : "YOUR NEXT RACE";
+    const std::string label = !up.check.empty() ? up.check : !saved.empty() ? saved : up.at.empty() ? "YOUR NEXT RACE" : "YOUR NEXT RACE, ABOUT " + up.at;
     const bool warn = !up.check.empty() || !saved.empty();
-    int name = !warn ? c.w / 2 : right - left - c.width(label, 10) - c.px(8);
+    int name = !warn && up.at.empty() ? c.w / 2 : right - left - c.width(label, 10) - c.px(8);
     name = name < c.px(24) ? 0 : c.text(f.racer, right, y + c.px(12), 10, kDim, middle_right, name);
     c.text(label, left, y + c.px(12), 10, warn ? kAmber : kBlue, middle_left, right - left - name - c.px(8));
     c.text(up.big, left, y + c.px(34), c.fit(up.big, 20, right - left), up.colour);
-    c.text(up.small, left, y + c.px(57), 11, kDim, middle_left, right - left);
+    c.text(up.small, left, y + c.px(57), std::max(9.f, c.fit(up.small, 11, right - left - c.px(4))), kDim, middle_left, right - left);
     y += c.px(69);
   }
 
@@ -535,6 +535,80 @@ void practiceView(Canvas& c, const Frame& f, int top, int bottom) {
   practiceTable(c, f, listTop, bottom, page);
 }
 
+// Roughly, as the total starts with the start and not with the first crossing. 0 when there is none.
+long averageLap(const DayRace& r) { return r.row.laps > 0 ? r.row.totalMs / r.row.laps : 0; }
+
+void myDayView(Canvas& c, const Frame& f, int top, int bottom) {
+  if (f.racer.empty()) return emptyView(c, "Add your name in the settings", top, bottom);
+  if (!f.data->day) return emptyView(c, "No results of yours yet", top, bottom);
+  const std::vector<DayRace>& races = *f.data->day;
+  const int left = c.px(10), right = c.w - c.px(8);
+  // Only laps in the same class compare, so with two the figures are for the one raced last.
+  const std::string className = races.back().className;
+  bool several = false;
+  long best = 0;
+  std::vector<long> averages;
+  for (const DayRace& r : races) {
+    if (r.className != className) {
+      several = true;
+      continue;
+    }
+    if (r.row.bestMs > 0 && (best == 0 || r.row.bestMs < best)) best = r.row.bestMs;
+    if (averageLap(r) > 0) averages.push_back(averageLap(r));
+  }
+  const int name = c.text(f.racer, right, top + c.px(12), 10, kDim, middle_right, c.w / 2);
+  c.text(className.empty() ? "MY DAY" : "MY DAY  " + className, left, top + c.px(12), 10, kBlue, middle_left, right - left - name - c.px(8));
+
+  // In hundredths, as they are shown, so that the difference is that of the figures beside it.
+  auto shown = [](long ms) { return (ms + 5) / 10 * 10; };
+  const size_t n = averages.size();
+  const long change = n > 1 ? shown(averages[n - 1]) - shown(averages[n - 2]) : 0;
+  const std::string by = n < 2 ? "-" : (change > 0 ? "+" : change < 0 ? "-" : "") + formatLap(labs(change));
+  const struct {
+    const char* label;
+    std::string value;
+    uint32_t colour;
+  } tiles[] = {{"Best lap", best > 0 ? formatLap(best) : "-", best > 0 ? kGreen : kDim},
+               {"Last average", n > 0 ? formatLap(averages[n - 1]) : "-", n > 0 ? kText : kDim},
+               {"Since race before", by, change < 0 ? kGreen : change > 0 ? kAmber : kDim}};
+  const int gap = c.px(6), w = (c.w - 4 * gap) / 3;
+  for (int i = 0; i < 3; i++) {
+    const int x = gap + i * (w + gap);
+    c.box(x, top + c.px(23), w, c.px(46), kPanel, c.px(5));
+    c.text(tiles[i].label, x + w / 2, top + c.px(33), c.fit(tiles[i].label, 9, w - c.px(8)), kDim, middle_center);
+    c.text(tiles[i].value, x + w / 2, top + c.px(54), c.fit(tiles[i].value, 17, w - c.px(8)), tiles[i].colour, middle_center);
+  }
+
+  const int y0 = top + c.px(88), rowH = c.px(24), pos = c.px(several ? 150 : 112), result = c.w - c.px(72);
+  const int fit = std::max(1, (bottom - y0) / rowH), pages = ((int)races.size() + fit - 1) / fit;
+  const int page = f.shownMs / kPageMs % pages;
+  c.text(pages > 1 ? std::to_string(page + 1) + " of " + std::to_string(pages) : "", left, y0 - c.px(9), 9, kDim);
+  c.text("Pos", pos, y0 - c.px(9), 9, kDim, middle_right);
+  c.text("Laps / time", result, y0 - c.px(9), 9, kDim, middle_right);
+  c.text("Best lap", right, y0 - c.px(9), 9, kDim, middle_right);
+  for (int i = 0; i < fit && page * fit + i < (int)races.size(); i++) {
+    const DayRace& r = races[page * fit + i];
+    const int y = y0 + i * rowH, mid = y + rowH / 2;
+    if (i % 2 == 0) c.box(0, y, c.w, rowH, kPanel);
+    // "B Final 1", or "BF1 GT12" with several classes.
+    const size_t space = r.round.rfind(' ');
+    const std::string shortened = r.round.substr(0, 1) + (space == std::string::npos ? "" : r.round.substr(space + 1));
+    const std::string which = several ? r.letter + shortened + " " + r.className : r.letter + (r.letter.empty() ? "" : " ") + r.round;
+    if (r.row.laps == 0) {
+      const int noteW = c.text(r.note.empty() ? "No laps" : r.note, right, mid, 11, kDim, middle_right, c.w * 2 / 3);
+      c.text(which, left, mid, 12, kText, middle_left, right - left - noteW - c.px(8));
+      continue;
+    }
+    c.text(which, left, mid, 12, kText, middle_left, pos - c.px(26) - left);
+    const bool out = r.note == "Did not finish";
+    c.text(out ? "DNF" : std::to_string(r.row.pos), pos, mid, out ? 10 : 13, out ? kAmber : r.row.pos == 1 ? kGreen : kText, middle_right);
+    const std::string ran = std::to_string(r.row.laps) + " / " + formatSeconds(r.row.totalMs);
+    c.text(ran, result, mid, c.fit(ran, 12, result - pos - c.px(10)), kText, middle_right);
+    if (r.row.bestMs > 0)
+      c.text(formatLap(r.row.bestMs), right, mid, 12, r.row.bestMs == best && r.className == className ? kGreen : kDim, middle_right);
+  }
+}
+
 std::string number(float v, int decimals) {
   char b[16];
   snprintf(b, sizeof b, "%.*f", decimals, v);
@@ -626,8 +700,24 @@ int menuRowHeight(int h, const Menu& m) {
 
 }  // namespace
 
-NextRace nextRace(const Snapshot& s) {
-  if (!s.coming) return {"", "", kDim, ""};
+// How long until the race after `before` others; 0 when there is no telling or it is any minute.
+static int minutesUntil(const Snapshot& s, const ComingRace& race, int before, uint32_t now) {
+  if (s.starts.everyMs == 0 || !s.connected || s.isSaved()) return 0;
+  // There is a break before the finals, and it can be of any length.
+  if (partOf(race) != partOf(s.coming->front())) return 0;
+  const int64_t ms = std::max<int32_t>(0, (int32_t)(s.starts.nextAt - now)) + (int64_t)before * s.starts.everyMs;
+  return (int)((ms + 30000) / 60000);
+}
+
+// "9 minutes", and to the nearest 5 for more: "25 minutes", "1 h 10 min"
+static std::string longFor(int minutes) {
+  if (minutes >= 10) minutes = (minutes + 2) / 5 * 5;
+  if (minutes < 60) return std::to_string(minutes) + (minutes == 1 ? " minute" : " minutes");
+  return std::to_string(minutes / 60) + " h" + (minutes % 60 ? " " + std::to_string(minutes % 60) + " min" : "");
+}
+
+NextRace nextRace(const Snapshot& s, const Frame* at) {
+  if (!s.coming) return {"", "", kDim, "", ""};
   int before = 0;
   NextRace ran;
   for (const ComingRace& r : *s.coming) {
@@ -646,22 +736,42 @@ NextRace nextRace(const Snapshot& s) {
       const std::string about = r.maybe ? "If you move up" : r.onTrack ? "On track when saved" : "Your next when saved";
       NextRace n{r.title + "  " + r.round, check.empty() ? about + (r.car.empty() ? "" : "  Car " + r.car) +
                                                                (r.className.empty() ? "" : "  " + r.className)
-                                                         : check, kText, ""};
+                                                         : check, kText, "", ""};
       if (!r.onTrack) return n;
       ran = n;  // it will be over by now, so one after it is of more use
       continue;
     }
     const std::string wait = before == 1 ? "1 race" : std::to_string(before) + " races";
-    if (r.maybe) return {before == 0 ? "Next, if you move up" : wait + ", if you move up", where, before == 0 ? kAmber : kText, check};
-    if (r.onTrack) return {"You're racing now", where, kGreen, check};
-    if (before > 0) return {wait + " before you", where, kText, check};
-    return {s.phase == Phase::Grid ? "On the grid now" : "You're next", where, kAmber, check};
+    if (r.maybe) return {before == 0 ? "Next, if you move up" : wait + ", if you move up", where, before == 0 ? kAmber : kText, "", check};
+    if (r.onTrack) return {"You're racing now", where, kGreen, "", check};
+    const int minutes = at ? minutesUntil(s, r, before, at->now) : 0;
+    if (before > 0 && minutes > 0) {
+      // The number is what gets called out, so it stays.
+      NextRace n{"In about " + longFor(minutes), r.title + "  " + r.round + (r.car.empty() ? "" : "  Car " + r.car) + "  " + wait + " before you",
+                 kText, "", check};
+      if (!at->time.empty()) {
+        Frame then;
+        DisplayOptions options;
+        options.twelveHour = at->twelveHour;
+        tm t = at->local;
+        int of = t.tm_hour * 60 + t.tm_min + minutes;
+        if (minutes >= 10) of = of / 5 * 5;  // down, as it is better to be early
+        t.tm_hour = of / 60 % 24;
+        t.tm_min = of % 60;
+        then.setTime(t, options);
+        n.at = then.time + then.half;
+      }
+      return n;
+    }
+    if (before > 0) return {wait + " before you", where, kText, "", check};
+    if (minutes > 1 && s.phase != Phase::Grid) return {"You're next, about " + std::to_string(minutes) + " min", where, kAmber, "", check};
+    return {s.phase == Phase::Grid ? "On the grid now" : "You're next", where, kAmber, "", check};
   }
   if (!ran.big.empty()) return ran;
   std::string help = s.racerFound            ? ""
                      : !s.listedAs.empty() ? "Your transponder is listed for " + s.listedAs
                                            : "Is your full name as in the race lists?";
-  return {s.notComing, help, kDim, ""};
+  return {s.notComing, help, kDim, "", ""};
 }
 
 void Frame::setTime(const tm& t, const DisplayOptions& d) {
@@ -691,6 +801,7 @@ void drawFrame(LovyanGFX& g, int w, int h, int top, const Frame& f) {
     case View::Weather: weatherView(c, f, y, bottom); break;
     case View::Picture: pictureView(c, f, y, bottom); break;
     case View::Practice: practiceView(c, f, y, bottom); break;
+    case View::MyDay: myDayView(c, f, y, bottom); break;
   }
 }
 

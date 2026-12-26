@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/RCRaceHub/ESPDisplay/actions/workflows/tests.yml/badge.svg)](https://github.com/RCRaceHub/ESPDisplay/actions/workflows/tests.yml)
 
-A small ESP32 screen for an RC car stand. It shows when you race next and what is happening at the race meeting: the live race, what's next, the last result and the time.
+A small ESP32 screen for an RC car stand. It shows when you race next, how your day is going and what is happening at the race meeting: the live race, what's next, the last result and the time.
 
 | My races | Live race | Last result |
 |---|---|---|

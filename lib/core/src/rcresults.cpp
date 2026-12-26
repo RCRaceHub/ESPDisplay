@@ -144,6 +144,15 @@ static std::string afterDash(const std::string& s) {
   return at == std::string::npos ? "" : trim(s.substr(at + 3));
 }
 
+// "1:17" or "1:00:00"
+static bool clockTime(const char* text, long& ms) {
+  int a = 0, b = 0, c = 0;
+  const int parts = sscanf(text, "%d:%d:%d", &a, &b, &c);
+  if (parts < 2) return false;
+  ms = (parts == 3 ? a * 3600L + b * 60L + c : a * 60L + b) * 1000L;
+  return true;
+}
+
 bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* place) {
   size_t at = html.find("id=\"Content\"");
   if (at == std::string::npos) return false;
@@ -192,15 +201,17 @@ bool parseLive(const std::string& html, uint32_t now, Snapshot& out, Place* plac
   else if (colour == "Orange" || colour == "Red") s.phase = Phase::Grid;
   else s.phase = Phase::Waiting;
 
+  long lengthMs = 0;
+  size_t duration = details.find("Duration:");
+  if (duration != std::string::npos && clockTime(details.c_str() + duration + 9, lengthMs)) s.clock.lengthMs = lengthMs;
+
   std::string text = htmlText(clock);  // "Race 3 1:17"
   size_t space = text.rfind(' ');
-  int a = 0, b = 0, c = 0;
-  int parts = space == std::string::npos ? 0 : sscanf(text.c_str() + space + 1, "%d:%d:%d", &a, &b, &c);
-  if (parts >= 2) {
+  if (space != std::string::npos && clockTime(text.c_str() + space + 1, s.clock.ms)) {
     s.clock.known = true;
-    s.clock.ms = (parts == 3 ? a * 3600L + b * 60L + c : a * 60L + b) * 1000L;
     s.clock.readAt = now;
     s.clock.direction = s.phase == Phase::Racing ? 1 : s.clock.ms > 0 ? -1 : 0;
+    if (s.phase == Phase::Racing) s.clock.elapsedMs = s.clock.ms;
   }
 
   if (s.phase == Phase::Racing) {

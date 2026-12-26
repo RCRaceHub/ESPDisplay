@@ -65,10 +65,10 @@ static void savePicture(const std::string& name, int w, int h, const mock::Card&
     app.touch(true, 10, 100, 1000);  // chosen from the menu, so that it says when there is none
     app.touch(false, 0, 0, 1100);
     const Menu menu = makeMenu(Page::Views, c, Scheduler(), "", "");
-    for (int y = h - 1; y > 0; y--) {
-      int item = menuItemAt(w, h, menu, 10, y);
+    for (int at = 2 * h - 1; at > 0; at--) {  // both columns
+      const int x = at % 2 ? 10 : w - 10, y = at / 2, item = menuItemAt(w, h, menu, x, y);
       if (item < 0 || menu.items[item].action != Action::ShowView || menu.items[item].arg != (int)View::Picture) continue;
-      app.touch(true, 10, y, 2000);
+      app.touch(true, x, y, 2000);
       app.touch(false, 0, 0, 2100);
       break;
     }
@@ -222,6 +222,39 @@ static void screens(int w, int h) {
   savedRaces("my-races-saved", "Gus Example", countdown);
   savedRaces("my-races-saved-other-transponder", "Alex Example", countdown, "1234567");
   view("my-races-none", View::MyRaces, nothing);
+
+  // In the order raced, with made-up results.
+  auto day = [&](const char* name, const std::vector<DayRace>& races, const char* status = "") {
+    Snapshot s = waiting;
+    if (!races.empty()) s.day = std::make_shared<const std::vector<DayRace>>(races);
+    view(name, View::MyDay, s, status);
+  };
+  auto ran = [](const char* round, const char* className, int pos, int laps, long totalMs, long bestMs) {
+    DayRace r{round, className, {}, laps ? "" : "Did not start"};
+    r.row.pos = pos;
+    r.row.laps = laps;
+    r.row.totalMs = totalMs;
+    r.row.bestMs = bestMs;
+    return r;
+  };
+  const std::vector<DayRace> rounds = {ran("Round 1", "MicroB", 4, 25, 304100, 11050), ran("Round 2", "MicroB", 3, 26, 309720, 10880),
+                                       ran("Round 3", "MicroB", 2, 27, 311550, 10720)};
+  day("my-day-no-name", rounds);
+  racer = "Alex Example";
+  day("my-day", rounds);
+  day("my-day-first", {rounds[0]});
+  std::vector<DayRace> two = {rounds[0], ran("Round 1", "GT12", 5, 21, 303400, 13980), rounds[1], ran("Round 2", "GT12", 6, 0, 0, 0),
+                              rounds[2], ran("Round 3", "GT12", 4, 21, 306010, 14020)};
+  day("my-day-two-classes", two);
+  shownMs = kPageMs;
+  day("my-day-two-classes-page-2", two);
+  shownMs = 0;
+  std::vector<DayRace> finals = {rounds[2], ran("Final 1", "MicroB", 1, 26, 303110, 10790), ran("Final 2", "MicroB", 5, 14, 171300, 10950)};
+  finals[1].letter = finals[2].letter = "B";
+  finals[2].note = "Did not finish";
+  day("my-day-finals", finals);
+  day("my-day-none", {});
+  racer = "";
   // Read twice by the follower, a few laps apart, so that it has some to show.
   auto practice = [&](const char* name, const char* who, uint32_t turn, const std::string& page, const char* status = "") {
     Profile p;
