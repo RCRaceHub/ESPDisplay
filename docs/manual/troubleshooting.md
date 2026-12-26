@@ -13,7 +13,7 @@
 | Waiting for the time | It needs the date to find the meeting. This should clear a few seconds after it joins the WiFi |
 | Can't reach the internet | It has joined the WiFi, but neither the time servers nor RC-Results answer. Check that the network has internet and that its name server (DNS) isn't blocking the display, or try a phone hotspot. For the time and date alone, open the settings page on your phone, which gives the display the phone's time |
 | Choose your club in the settings | The profile has no club. [Choose one](settings.md#rc-results) on the settings page |
-| RC-Results not reachable | The WiFi has no internet, or the site is down |
+| RC-Results not reachable | The WiFi has no internet, the site is down, or **Test site** under **Advanced** on the settings page isn't empty |
 | Can't read the RC-Results page | The site has changed, and the firmware needs updating |
 | Set the RCTC address in the settings | The profile has no address for the timing laptop. [Add it](settings.md#rctc) on the settings page |
 | RCTC not reachable | Check the address, that the display is on the same network as the laptop, and that the laptop's firewall allows port 8080. Some venue WiFi stops devices talking to each other |

@@ -217,7 +217,7 @@ def main():
 
   On the display's settings page, use one of these, with the display on the same WiFi:
     RCTC:        RCTC address  {address}
-    RC-Results:  Test address  {address}   and any club number, such as 1
+    RC-Results:  Test site  {address}   and any club number, such as 1
 """, flush=True)
     try:
         server.serve_forever()

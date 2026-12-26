@@ -32,7 +32,7 @@ Loading a file on the settings page replaces the profiles and display settings. 
 | `source` | rc-results | Page | `rc-results` or `rctc` |
 | `venueId` | 0 | Page | RC-Results: the club's number, which the page shows as its name |
 | `meetingId` | 0 | Page | RC-Results: 0 finds today's meeting |
-| `siteUrl` | empty | Page | RC-Results: only for the mock race day |
+| `siteUrl` | empty | Page | RC-Results: only for the mock race day. One that isn't a web address is ignored |
 | `rctcUrl` | empty | Page | RCTC: such as `http://192.168.1.50:8080` |
 | `eventId` | 0 | Page | RCTC: 0 follows the event that is on |
 | `views` | now-next, last-result, clock | Menu, page | What **Automatic** steps through, in order: `my-races`, `my-day`, `live`, `now-next`, `last-result`, `qualifying`, `next-drivers`, `clock`, `weather`, `picture`. Any the `source` can't show are kept but skipped |

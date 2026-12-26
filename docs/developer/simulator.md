@@ -30,7 +30,7 @@ To try a board when no meeting is on:
 python dev.py mock
 ```
 
-It prints an address for this PC. On the display's settings page, put it in **RCTC address** for an RCTC profile, or **Test address** for an RC-Results one. The board must be on the same WiFi as the PC, and Windows will ask to let Python through the firewall: allow it on private networks.
+It prints an address for this PC. On the display's settings page, put it in **RCTC address** for an RCTC profile, or **Test site** for an RC-Results one. The board must be on the same WiFi as the PC, and Windows will ask to let Python through the firewall: allow it on private networks.
 
 This needs only Python, not WSL. It uses the same port as the simulator, so run one at a time.
 

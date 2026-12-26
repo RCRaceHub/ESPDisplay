@@ -400,6 +400,21 @@ static void config() {
   EQ(back.profile().rctcUrl, "http://10.0.0.2:8080");
   EQ(back.profile().dwellSec, 3);
   EQ(back.profile().views.size(), 1u);
+  auto siteFrom = [&](const std::string& url) {
+    OK(configFromJson("{\"profiles\":[{\"venueId\":7,\"siteUrl\":\"" + url + "\"}]}", Config(), back));
+    EQ(back.profile().venueId, 7);
+    return back.profile().siteUrl;
+  };
+  EQ(siteFrom(" 10.0.0.2:8000/ "), "http://10.0.0.2:8000");
+  EQ(siteFrom("https://my-laptop.local/day"), "https://my-laptop.local/day");
+  EQ(siteFrom("HTTP://10.0.0.2:8000"), "http://10.0.0.2:8000");
+  EQ(siteFrom("my-laptop:8000"), "http://my-laptop:8000");
+  EQ(siteFrom("localhost"), "http://localhost");
+  // A street that a browser filled in, also as it was saved. The real site is used.
+  for (const char* bad : {"12 Example Street", "http://12 Example Street", "ftp://10.0.0.2", "http://", "http://a:b", "http://a:", "http://a.b/b c", "Exampletown", "12"})
+    EQ(siteFrom(bad), "");
+  OK(configFromBackup("{\"profiles\":[{\"venueId\":7,\"siteUrl\":\"12 Example Street\"}]}", Config(), "", back));
+  OK(back.profile().siteUrl.empty() && back.profile().venueId == 7);
   OK(configFromJson("{}", c, back));
   EQ(back.profiles.size(), 2u);
   OK(!configFromJson("nonsense", c, back));

@@ -30,10 +30,10 @@ small{display:block;opacity:.7}
 <details><summary>Advanced</summary>
 <label>Club number<input data-k="venueId" type="number" min="0"><small>The number after venueId= in the club's address on rc-results.com, for when the list of clubs can't be read</small></label>
 <label>Meeting number<input data-k="meetingId" type="number" min="0"><small>0 finds today's meeting</small></label>
-<label>Test address<input data-k="siteUrl" placeholder="Empty for the real site" autocapitalize="off"><small>Only for trying the display with a mock race day</small></label></details>
+<label>Test site<input data-k="siteUrl" placeholder="Empty for the real site" autocapitalize="off" autocomplete="off"><small>Only for trying the display with a mock race day</small></label></details>
 </div>
 <div data-for="rctc">
-<label>RCTC address<input data-k="rctcUrl" placeholder="http://192.168.1.50:8080" autocapitalize="off"><small>Shown on RCTC's About page</small></label>
+<label>RCTC address<input data-k="rctcUrl" placeholder="http://192.168.1.50:8080" autocapitalize="off" autocomplete="off"><small>Shown on RCTC's About page</small></label>
 <details><summary>Advanced</summary>
 <label>Event number<input data-k="eventId" type="number" min="0"><small>0 follows the event that is on</small></label></details>
 </div>
@@ -234,6 +234,15 @@ $('#file').onchange=async e=>{try{const file=JSON.parse(await e.target.files[0].
   delete n.display.pin;delete n.display.pinSet;
   Object.assign(n.display,{hostName:g.hostName},g.pin!==undefined&&{pin:g.pin},g.pinSet&&{pinSet:true},!file.display?.timeZone&&{timeZone:g.timeZone});
   n.networks=[...c.networks.filter(k=>!extra.some(w=>w.ssid==k.ssid)),...extra];c=n;clearFound();draw();$('#msg').textContent='Loaded. Press Save to use it.'}catch{$('#msg').textContent="That isn't a settings file"}e.target.value=''};
+// A browser can fill in somebody's home address, also in a part of the page that is closed. As in lib/core/src/config.cpp.
+// Only the one that the profile uses, as the other can't be seen.
+function checkSites(){c.profiles.forEach((q,i)=>{
+  const [k,what,hint]=q.source=='rctc'?['rctcUrl','RCTC address','']:['siteUrl','test site','. Empty it for the real site'];
+  const site=String(q[k]??'').trim(),host=site.match(/^(?:https?:\/\/)?([a-z0-9._-]+(?::\d+)?)(?:\/\S*)?$/i)?.[1];
+  // One word alone is more likely a town, but can be the name of the laptop with RCTC.
+  if(!site||host&&(k=='rctcUrl'||/[.:]|^localhost$/i.test(host)))return;
+  const box=$('[data-k='+k+']').closest('details');if(box&&i==c.active)box.open=true;
+  throw Error('the '+what+' of '+q.name+" isn't a web address"+hint)})}
 async function current(){const r=await fetch('/api/config');if(!r.ok)throw Error('the display did not answer');return r.text()}
 let pin='';  // the one to change settings with
 function use(text){seen=text;c=complete(JSON.parse(text));draw()}
@@ -246,6 +255,7 @@ async function change(url,method,type,body){
   $('#given').value='';$('#ask').hidden=true;return r.text()}
 $('#save').onclick=async()=>{const old=JSON.parse(seen??'{}').display?.hostName;$('#msg').textContent='Saving';try{
   const next=c.display.pin;if(next&&!/^\d{4,8}$/.test(next))throw Error('the PIN needs 4 to 8 digits');
+  checkSites();
   const now=await current();
   if(now!=seen){seen=now;throw Error('the settings were changed on the display. Reload the page to see them, or press Save again to replace them.')}
   use(await change('/api/config','PUT','application/json',JSON.stringify(c)));
