@@ -25,7 +25,7 @@ struct Profile {
   // May hold screens the source can't show, kept for when the source is changed back.
   std::vector<View> views = {View::NowNext, View::LastResult, View::Clock};
   bool followRace = true;  // go to the live race while one is on
-  bool logoInBreaks = true;  // logo.jpg from the memory card, while no race is on or about to start
+  bool logoInBreaks = true;  // logo.jpg from the memory card, while no race is on or about to start, or with no meeting
   int dwellSec = 10;
   int rows = 0;  // 0 = as many as fit
 

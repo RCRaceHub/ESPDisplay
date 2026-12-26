@@ -289,7 +289,8 @@ void App::draw(const Snapshot& data, const std::string& status, uint32_t now) {
   }
   Frame f;
   data_.picture = !picture_.resting(kPictureRetryMs, now);
-  bool picture = scheduler_.inBreak(config_.profile(), data_, !config_.display.racer.empty(), now) && showLogo(status, now);
+  bool picture = scheduler_.inBreak(config_.profile(), data_, !config_.display.racer.empty(), now) &&
+                 showLogo(data_.noneToday && data_.connected ? "" : status, now);  // no meeting isn't a problem
   if (picture) {
     scheduler_.rewind(now);  // so that racing starts with the first screen
     f.view = View::Picture;

@@ -135,6 +135,7 @@ using DayRaces = std::shared_ptr<const std::vector<DayRace>>;  // in running ord
 
 struct Snapshot {
   std::string event;
+  bool noneToday = false;  // no meeting is on
   bool connected = true;  // false while the source can't be read, so the rest may be out of date
   uint32_t readAt = 0;    // device millis() when the race on track was last read
   Phase phase = Phase::None;

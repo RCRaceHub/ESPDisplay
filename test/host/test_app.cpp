@@ -1195,6 +1195,32 @@ static void severalLogos() {
   OK(three.screen() != b);  // back to the screens, whichever logo was up
   three.now += 5 * 60000;
   OK(turns(three, 2) == "bc");
+  // The same with no meeting, sooner.
+  Device none;
+  none.card.files = three.card.files;
+  none.config.profiles[0].dwellSec = 10;
+  none.app.setConfig(none.config, none.now);
+  none.data = Snapshot();
+  const std::string clock = none.screen();
+  none.now += 59000;
+  OK(none.screen() == clock);
+  none.now += 1000;
+  OK(turns(none, 4) == "abca");
+  none.data.noneToday = true;
+  const std::string status = "No meeting on RC-Results today";
+  const std::string logo = none.screen(status);
+  OK(logo == a || logo == b || logo == c);  // that isn't a problem, so it doesn't go over the logo
+  none.data.connected = false;
+  OK(none.screen("WiFi lost, reconnecting") != logo);
+  none.data.connected = true;
+  none.tap(160, 120);
+  OK(none.screen(status) != clock);  // but over the clock it does
+  none.now += 60000;
+  OK(none.screen(status) == a || none.screen(status) == b || none.screen(status) == c);
+  none.data = Snapshot();
+  none.data.event = "Club round 3";  // one is found
+  none.data.phase = Phase::Waiting;
+  OK(none.screen() != a && none.screen() != b && none.screen() != c);
   // A problem along the bottom, which goes again.
   OK(three.screen("Slow") != a);
   OK(turns(three, 3).find('-') == std::string::npos);
