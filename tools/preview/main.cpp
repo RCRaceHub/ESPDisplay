@@ -304,6 +304,7 @@ static void screens(int w, int h) {
   view("weather-12-hour", View::Weather, evening);
   options = {};
   view("weather-start", View::Weather, justOn);
+  view("weather-message", View::Weather, evening, "No meeting on RC-Results today");
   view("weather-none", View::Weather, racing);
 
   const mock::Card both{{{"/logo.jpg", "tools/mock/card/logo.jpg"}, {"/picture.jpg", "tools/mock/card/picture.jpg"}}},

@@ -20,6 +20,14 @@ struct Weather {
   std::vector<Point> temperatures;  // oldest first; the last is `now`
 };
 
+// Whole degrees for the side of a graph, with a line every `step`.
+struct Scale {
+  int low, high, step;
+};
+// Takes in every temperature from `min` to `max`, in at most `lines` steps (two or more). It covers
+// at least 4 degrees, so that a steady temperature looks steady.
+Scale temperatureScale(float min, float max, int lines);
+
 // Remembers the last few hours. Lost when the power goes.
 class WeatherLog {
  public:
