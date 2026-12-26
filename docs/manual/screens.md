@@ -20,7 +20,11 @@ When you race next, for the name in the [settings](settings.md#the-whole-display
 - **Never somebody else's race:** it goes by your whole name, so "Smith" or "Alex" on its own finds nobody. Capitals and the order of the names don't matter.
 - **Your transponders:** with your numbers in the [settings](settings.md#find-your-transponders), it warns you when the lists have your name with another number: that may be another driver of the same name, or the club may have the wrong number for you. It never goes by a number alone, as drivers lend each other transponders. It also says so if two drivers in a race have your name and it can't tell which is you. RCTC doesn't give the numbers out, so with it there is only your name.
 - If it can't find your name in any list, it asks you to check it, or says whose name your transponder is listed for.
-- **The time is a rough guess**, in fives when it is 10 minutes or more and rounded down so that you are early rather than late, and the order can change on the day. Listen for the call too.
+- **The time is a rough guess**, rounded down, and in fives when it is 10 minutes or more, so that you are early rather than late, and the order can change on the day. Listen for the call too.
+
+A long class name is in smaller type. If it still doesn't fit, it is cut in the middle, so that you can see which final it is:
+
+![Long class names](../images/my-races-long-names.png)
 
 ### How it works out the time
 
@@ -31,10 +35,6 @@ Neither system gives out a timetable, so the display times how far apart the rac
 - **It doesn't know about breaks.** It gives no time for a final until the finals have a countdown or have started, nor once any break has gone on for long, and says how many races are before yours instead. It does the same while the connection is lost.
 - It starts again with the guess when the display restarts.
 - **RCTC** needs its public data API on for this, as without it only the next race is known. Then it can still say "You're next, about 4 min".
-
-A long class name is cut in the middle, so that you can still see which final it is:
-
-![Long class names](../images/my-races-long-names.png)
 
 | A place still to be won | Your name with another transponder | Your transponder with another name |
 |---|---|---|

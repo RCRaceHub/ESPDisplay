@@ -417,7 +417,7 @@ void myRacesView(Canvas& c, const Frame& f, int top, int bottom) {
     int end = clock ? c.text(formatClock(s.clock.at(f.now)), right, mid, 13, kText, middle_right)
                     : c.text(r.round, right, mid, 11, r.mine ? kText : kDim, middle_right);
     const int room = right - end - c.px(8) - x;
-    c.text(r.className, x, mid, std::max(10.f, c.fit(r.className, 12, room)), kText, middle_left, room);
+    c.text(r.className, x, mid, std::max(10.f, c.fit(r.className, 12, room * 19 / 20)), kText, middle_left, room);
     y += rowH;
   }
 }
@@ -597,7 +597,7 @@ void myDayView(Canvas& c, const Frame& f, int top, int bottom) {
       continue;
     }
     const int room = pos - c.px(26) - left;
-    c.text(which, left, mid, std::max(10.f, c.fit(which, 12, room)), kText, middle_left, room);
+    c.text(which, left, mid, std::max(10.f, c.fit(which, 12, room * 19 / 20)), kText, middle_left, room);
     const bool out = r.note == "Did not finish";
     c.text(out ? "DNF" : std::to_string(r.row.pos), pos, mid, out ? 10 : 13, out ? kAmber : r.row.pos == 1 ? kGreen : kText, middle_right);
     const std::string ran = std::to_string(r.row.laps) + " / " + formatSeconds(r.row.totalMs);
@@ -704,10 +704,10 @@ static int minutesUntil(const Snapshot& s, const ComingRace& race, int before, u
   // There is a break before the finals, and it can be of any length.
   if (partOf(race) != partOf(s.coming->front())) return 0;
   const int64_t ms = std::max<int32_t>(0, (int32_t)(s.starts.nextAt - now)) + (int64_t)before * s.starts.everyMs;
-  return (int)((ms + 30000) / 60000);
+  return (int)(ms / 60000);  // down, as it is better to be early
 }
 
-// "9 minutes", and in fives for more: "25 minutes", "1 h 10 min". Down, as it is better to be early.
+// "9 minutes", and in fives for more, also down: "25 minutes", "1 h 10 min"
 static std::string longFor(int minutes) {
   if (minutes >= 10) minutes = minutes / 5 * 5;
   if (minutes < 60) return std::to_string(minutes) + (minutes == 1 ? " minute" : " minutes");

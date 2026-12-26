@@ -574,6 +574,14 @@ static void minutesToGo() {
   OK(up(5).big == "5 races before you");             // but there is a break before the finals
   s.starts.everyMs = 11 * 60000;
   OK(up(1).big == "In about 10 minutes" && up(1).at == "23:55");  // 14 minutes, down so as to be early
+  s.starts.everyMs = 16 * 60000 - 1000;
+  OK(up(1).big == "In about 15 minutes");
+  s.starts.everyMs = 6 * 60000 + 59000;
+  OK(up(1).big == "In about 9 minutes");  // and 59 seconds
+  s.starts.everyMs = 14 * 60000;
+  OK(up(4).big == "In about 55 minutes");  // 59
+  s.starts.everyMs = 15 * 60000 + 15000;
+  OK(up(4).big == "In about 1 h");  // 64
   s.starts.everyMs = 17 * 60000;
   OK(up(4).big == "In about 1 h 10 min");
   s.starts.everyMs = 8 * 60000;

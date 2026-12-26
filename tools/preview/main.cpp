@@ -203,7 +203,7 @@ static void screens(int w, int h) {
     Snapshot s = myRaces(racer, onLast, false, "");
     std::vector<ComingRace> longer = *s.coming;
     for (ComingRace& r : longer)
-      if (r.className.compare(0, 6, "MicroB") == 0) r.className.replace(0, 6, "2wd Buggy");
+      if (r.className.compare(0, 6, "MicroB") == 0) r.className.replace(0, 6, &r == &longer.back() ? "Touring Car Stock" : "2wd Buggy");
     s.coming = std::make_shared<const std::vector<ComingRace>>(longer);
     view("my-races-long-names", View::MyRaces, s);
     racer = "";
