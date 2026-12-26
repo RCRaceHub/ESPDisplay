@@ -31,7 +31,8 @@ Put the sensor outside the case or by a vent, out of the sun. Heat from the disp
 
 Tap the screen, then **Weather**. To have it come up by itself, [add it to **Automatic**](settings.md#on-the-display).
 
-- It takes a reading every 10 seconds. The graph is the last 3 hours, and starts again when the display is switched off.
+- It takes a reading every 10 seconds. The graph is the last 3 hours, with the lowest and highest above it, and starts again when the display is switched off.
+- The scale is in whole degrees C and fits itself to the readings. It never covers less than 4 degrees, so a small wobble looks small.
 - It measures the air, not the track surface.
 - The pressure is what it is at the stand. Forecasts adjust theirs to sea level, so they are higher, by about 12 hPa for every 100 m you are above it.
 

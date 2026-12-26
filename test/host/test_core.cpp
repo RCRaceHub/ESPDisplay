@@ -665,6 +665,27 @@ static void breaks() {
   OK(configFromJson(configToJson(c, false), Config(), c) && !c.profile().logoInBreaks);
 }
 
+static void weatherScale() {
+  auto scale = [](float min, float max, int lines) {
+    Scale s = temperatureScale(min, max, lines);
+    return std::to_string(s.low) + " to " + std::to_string(s.high) + " by " + std::to_string(s.step);
+  };
+  EQ(scale(14.2f, 18.3f, 4), "14 to 20 by 2");
+  EQ(scale(14.2f, 17.9f, 4), "14 to 18 by 1");
+  EQ(scale(20.4f, 20.6f, 4), "19 to 23 by 1");  // steady
+  EQ(scale(20, 20, 4), "18 to 22 by 1");
+  EQ(scale(20.4f, 20.6f, 2), "18 to 22 by 2");  // less room, with a message along the bottom
+  EQ(scale(-1.5f, 0.5f, 4), "-2 to 2 by 1");
+  EQ(scale(8, 31, 4), "0 to 40 by 10");
+  for (int lines = 2; lines <= 12; lines++)
+    for (float min = -40; min <= 85; min += 0.7f)
+      for (float max = min; max <= 85; max += 0.9f) {
+        Scale s = temperatureScale(min, max, lines);
+        if (s.low > min || s.high < max || s.high - s.low < 4 || s.high - s.low > lines * s.step || (s.high - s.low) % s.step)
+          EQ(scale(min, max, lines), "in range");
+      }
+}
+
 static void weatherLog() {
   WeatherLog log;
   OK(!log.latest(0));
@@ -2662,6 +2683,7 @@ int main() {
   scheduler();
   breaks();
   breaksInAMeeting();
+  weatherScale();
   weatherLog();
   screensPerSource();
   followRcResults();

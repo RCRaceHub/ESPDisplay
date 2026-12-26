@@ -556,22 +556,20 @@ std::string hoursBefore(const Frame& f, int hours) {
 void temperatureGraph(Canvas& c, const Frame& f, int top, int bottom) {
   const auto& points = f.data->weather->temperatures;
   c.box(c.px(6), top, c.w - c.px(12), bottom - top, kPanel, c.px(5));
-  c.text("Temperature, last 3 hours", c.px(14), top + c.px(12), 10, kDim);
   auto cooler = [](const Weather::Point& a, const Weather::Point& b) { return a.celsius < b.celsius; };
   auto ends = std::minmax_element(points.begin(), points.end(), cooler);
-  float low = ends.first->celsius, high = ends.second->celsius;
-  if (high - low < 1) {  // so a steady temperature looks steady
-    low = (low + high) / 2 - 0.5f;
-    high = low + 1;
-  }
-  const int left = c.px(50), right = c.w - c.px(16), y0 = top + c.px(32), y1 = bottom - c.px(26);
+  const float lowest = ends.first->celsius, highest = ends.second->celsius;
+  const int left = c.px(38), right = c.w - c.px(16), y0 = top + c.px(31), y1 = bottom - c.px(25);
+  c.text("Temperature", c.px(14), top + c.px(12), 10, kDim);
+  c.text("Low " + number(lowest, 1) + "   High " + number(highest, 1), right, top + c.px(12), 10, kDim, middle_right);
+  const Scale scale = temperatureScale(lowest, highest, std::max(2, (y1 - y0) / c.px(16)));
   auto xOf = [&](const Weather::Point& p) {
     float ago = std::min(1.f, (float)(f.now - p.at) / WeatherLog::kHistoryMs);
     return right - (int)((right - left) * ago);
   };
-  auto yOf = [&](float v) { return y1 - (int)((y1 - y0) * (v - low) / (high - low) + 0.5f); };
-  for (float v : {low, high}) {
-    c.text(number(v, 1), left - c.px(6), yOf(v), 10, kDim, middle_right);
+  auto yOf = [&](float v) { return y1 - (int)((y1 - y0) * (v - scale.low) / (scale.high - scale.low) + 0.5f); };
+  for (int v = scale.low; v <= scale.high; v += scale.step) {
+    c.text(std::to_string(v), left - c.px(6), yOf(v), 10, kDim, middle_right);
     c.box(left, yOf(v), right - left, std::max(1, c.px(1)), kLine);
   }
   for (size_t i = 1; i < points.size(); i++) {
