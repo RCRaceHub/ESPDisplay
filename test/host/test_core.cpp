@@ -886,11 +886,10 @@ static void followRcResults() {
   EQ(site.asked[0], "https://www.rc-results.com/Viewer/Main/VenueMeetings?venueId=1057");
   EQ(site.count("MeetingSummary"), 0);  // no results needed while racing
 
-  // One or two failures keep quiet and keep the data; the third says so, and it recovers.
+  // In a race, up to three failures keep quiet and keep the data; the fourth says so, and it recovers.
   auto live = site.pages["LiveRace?meetingId=22334"];
   site.pages.erase("LiveRace?meetingId=22334");
-  f.step();
-  f.step();
+  for (int i = 0; i < 3; i++) f.step();
   EQ(f.status, "");
   OK(f.data.connected);
   f.step();
@@ -964,35 +963,47 @@ static void rcResultsPace() {
   EQ(waits("live-countdown.html", 5000), 5000u);
   EQ(waits("live-orange.html", 5000), 2000u);
   EQ(waits("live-red.html", 2000), 2000u);
+  EQ(waits(nullptr, 2000), 3000u);  // one that fails just before the start
   EQ(waits("live-racing.html", 2000), 2000u);
   EQ(waits(nullptr, 2000), 3000u);  // one that fails in a race
   EQ(waits("live-racing.html", 3000), 2000u);
 
-  // The result isn't in yet, so it looks every 10 seconds until it is.
-  int before = site.count("MeetingSummary");
+  // It looks for the result every 10 seconds, also after finding one, which can be of the race before.
+  const int before = site.count("MeetingSummary");
   waits("live-finished.html", 2000);
   EQ(site.count("MeetingSummary"), before + 1);
   waits("live-finished.html", 5000);
   EQ(site.count("MeetingSummary"), before + 1);
+  site.pages["MeetingSummary?meetingId=22334"] = changed(fixture("meeting.html"), "raceId=465402", "raceId=465500");
   waits("live-finished.html", 5000);
   EQ(site.count("MeetingSummary"), before + 2);
-  site.pages["MeetingSummary?meetingId=22334"] = changed(fixture("meeting.html"), "raceId=465402", "raceId=465500");
-  waits("live-finished.html", 10000);
-  EQ(site.count("MeetingSummary"), before + 3);
   EQ(site.count("raceId="), 2);
   waits("live-finished.html", 10000);
-  EQ(site.count("MeetingSummary"), before + 3);  // it has it, so back to every 30
-  waits("live-finished.html", 20000);
-  EQ(site.count("MeetingSummary"), before + 4);
+  EQ(site.count("MeetingSummary"), before + 3);
 
-  // One that never comes isn't looked for like that for long.
+  // After 3 minutes it is every 30 again.
+  waits("live-finished.html", 180000);
+  EQ(site.count("MeetingSummary"), before + 4);
+  waits("live-finished.html", 10000);
+  EQ(site.count("MeetingSummary"), before + 4);
+  waits("live-finished.html", 20000);
+  EQ(site.count("MeetingSummary"), before + 5);
+
+  // Once cars are racing again it stops looking.
   waits("live-racing.html", 5000);
   waits("live-finished.html", 2000);
-  site.now += 180000;
-  f.step();
-  before = site.count("MeetingSummary");
-  waits("live-finished.html", 10000);
-  EQ(site.count("MeetingSummary"), before);
+  EQ(site.count("MeetingSummary"), before + 6);
+  waits("live-racing.html", 2000);
+  waits("live-racing.html", 30000);
+  EQ(site.count("MeetingSummary"), before + 6);
+
+  // Between races the third failure says so.
+  waits("live-finished.html", 2000);
+  waits(nullptr, 5000);
+  EQ(waits(nullptr, 5000), 5000u);
+  OK(f.data.connected);
+  waits(nullptr, 5000);
+  OK(!f.data.connected);
 }
 
 static void followRcResultsLists() {

@@ -15,7 +15,8 @@ static constexpr uint32_t kQuietMs = 10 * kMinute, kLongQuietMs = 60 * kMinute;
 // The live page. While cars are racing it changes with every lap; the rest of the time the clock is what moves, and the
 // display keeps that going by itself.
 static constexpr uint32_t kLiveMs = 5 * kSecond, kRacingMs = 2 * kSecond;
-// A club publishes the result some time after the race, so for a while it is looked for more often.
+// A club publishes the result some time after the race, so for a while it is looked for more often. For all of that
+// time, as the first new one to be found can be of the race before.
 static constexpr uint32_t kResultSoonMs = 3 * kMinute;
 static constexpr size_t kMaxComing = 80;  // a long day, and a limit if a page is misread
 
@@ -83,14 +84,17 @@ void Follower::mark(ComingRace& race, const std::vector<Driver>& drivers) const 
   if (d->transponder > 0) race.otherTransponder = notTheirs(*d);  // else what the list said stays
 }
 
-// One failed request is common on track WiFi, so only a run of them is worth showing.
+// The live page changes most in a race, and just before one the start is not to be missed.
+bool Follower::raceIsClose() const { return data.phase == Phase::Racing || data.phase == Phase::Grid; }
+
+// One failed request is common on track WiFi, so only a run of them, about 10 seconds long, is worth showing.
 void Follower::result(bool ok, const std::string& problem) {
   failures_ = ok ? 0 : failures_ + 1;
   if (ok) {
     status.clear();
     data.connected = true;
     data.readAt = out_.millis();
-  } else if (failures_ >= 3 || (data.event.empty() && !data.practice)) {
+  } else if (failures_ >= (p_.source == Source::RcResults && raceIsClose() ? 4 : 3) || (data.event.empty() && !data.practice)) {
     status = problem;
     data.connected = false;
   }
@@ -581,24 +585,21 @@ uint32_t Follower::stepRcResults() {
       finishedKnown = true;
     }
     if (newest > 0 && newest != lastRace_ && out_.get(site + racePath(newest), body, "<footer") &&
-        parseRace(body, data)) {
+        parseRace(body, data))
       lastRace_ = newest;
-      resultSoon_ = false;
-    }
   }
   std::string().swap(body);  // its memory is needed for a long listing
   if (need[(size_t)View::Qualifying]) readOrder(site);
   if (need[(size_t)View::NextDrivers]) readDrivers(site);
   if (need[(size_t)View::MyRaces]) listRaces(site);
-  return ok ? untilNext() : racing ? 3 * kSecond : kLiveMs;
+  return ok ? untilNext() : raceIsClose() ? 3 * kSecond : kLiveMs;
 }
 
 // How long to wait after reading the live page.
 uint32_t Follower::untilNext() {
   if (data.phase != Phase::Waiting || data.clock.direction != 0) {
     quietSince_ = 0;
-    // The last seconds of the countdown too, so that the start isn't seen late.
-    return data.phase == Phase::Racing || data.phase == Phase::Grid ? kRacingMs : kLiveMs;
+    return raceIsClose() ? kRacingMs : kLiveMs;
   }
   const uint32_t now = out_.millis();
   if (quietSince_ == 0) quietSince_ = std::max<uint32_t>(now, 1);
