@@ -879,7 +879,7 @@ static void followRcResults() {
                 {"MeetingSummary?meetingId=22334", fixture("meeting.html")},
                 {"raceId=465402", fixture("race.html")}};
   Follower f(clubProfile(), site.outside);
-  EQ(f.step(), 5000u);
+  EQ(f.step(), 2000u);  // more often while cars are racing
   EQ(f.status, "");
   OK(f.data.phase == Phase::Racing);
   OK(f.data.connected);
@@ -944,6 +944,55 @@ static std::string changed(std::string page, const std::string& from, const std:
   size_t at = page.find(from);
   OK(at != std::string::npos);
   return at == std::string::npos ? page : page.replace(at, from.size(), to);
+}
+
+// How soon it asks again, for the live page and for the result of a race that has just ended.
+static void rcResultsPace() {
+  FakeSite site;
+  std::string& live = site.pages["LiveRace?meetingId=22334"];
+  site.pages["venueId=1057"] = fixture("venue.html");
+  site.pages["MeetingSummary?meetingId=22334"] = fixture("meeting.html");
+  site.pages["raceId=465402"] = site.pages["raceId=465500"] = fixture("race.html");
+  Follower f(clubProfile(), site.outside);
+  auto waits = [&](const char* page, uint32_t later) {
+    live = page ? fixture(page) : "<html>back soon</html>";
+    site.now += later;
+    return f.step();
+  };
+  EQ(waits("live-finished.html", 0), 5000u);
+  EQ(site.count("raceId="), 1);
+  EQ(waits("live-countdown.html", 5000), 5000u);
+  EQ(waits("live-orange.html", 5000), 2000u);
+  EQ(waits("live-red.html", 2000), 2000u);
+  EQ(waits("live-racing.html", 2000), 2000u);
+  EQ(waits(nullptr, 2000), 3000u);  // one that fails in a race
+  EQ(waits("live-racing.html", 3000), 2000u);
+
+  // The result isn't in yet, so it looks every 10 seconds until it is.
+  int before = site.count("MeetingSummary");
+  waits("live-finished.html", 2000);
+  EQ(site.count("MeetingSummary"), before + 1);
+  waits("live-finished.html", 5000);
+  EQ(site.count("MeetingSummary"), before + 1);
+  waits("live-finished.html", 5000);
+  EQ(site.count("MeetingSummary"), before + 2);
+  site.pages["MeetingSummary?meetingId=22334"] = changed(fixture("meeting.html"), "raceId=465402", "raceId=465500");
+  waits("live-finished.html", 10000);
+  EQ(site.count("MeetingSummary"), before + 3);
+  EQ(site.count("raceId="), 2);
+  waits("live-finished.html", 10000);
+  EQ(site.count("MeetingSummary"), before + 3);  // it has it, so back to every 30
+  waits("live-finished.html", 20000);
+  EQ(site.count("MeetingSummary"), before + 4);
+
+  // One that never comes isn't looked for like that for long.
+  waits("live-racing.html", 5000);
+  waits("live-finished.html", 2000);
+  site.now += 180000;
+  f.step();
+  before = site.count("MeetingSummary");
+  waits("live-finished.html", 10000);
+  EQ(site.count("MeetingSummary"), before);
 }
 
 static void followRcResultsLists() {
@@ -3054,6 +3103,7 @@ int main() {
   weatherLog();
   screensPerSource();
   followRcResults();
+  rcResultsPace();
   followRcResultsLists();
   followWithoutAMeeting();
   followRctc();

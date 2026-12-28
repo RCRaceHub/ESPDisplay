@@ -87,6 +87,8 @@ class Follower {
   uint32_t venueAt_ = 0;
   uint32_t resultAt_ = 0;
   bool wasRacing_ = false;
+  bool resultSoon_ = false;  // RC-Results: a race has just ended and its result isn't in yet
+  uint32_t racedAt_ = 0;     // when it was seen to have ended
   uint32_t quietSince_ = 0;  // RC-Results: with no race on and no countdown; 0 = there is one
   // The qualifying order, and the races' drivers. The listings are RC-Results' only.
   uint32_t orderAt_ = 0;

@@ -12,6 +12,11 @@ static const char* const kNoMeeting = "No meeting on RC-Results today";
 // How long with no race and no countdown before it asks RC-Results less often: on a phone's hotspot, a display left on
 // after the last race costs data for nothing. Never so seldom that a race could start unseen for long.
 static constexpr uint32_t kQuietMs = 10 * kMinute, kLongQuietMs = 60 * kMinute;
+// The live page. While cars are racing it changes with every lap; the rest of the time the clock is what moves, and the
+// display keeps that going by itself.
+static constexpr uint32_t kLiveMs = 5 * kSecond, kRacingMs = 2 * kSecond;
+// A club publishes the result some time after the race, so for a while it is looked for more often.
+static constexpr uint32_t kResultSoonMs = 3 * kMinute;
 static constexpr size_t kMaxComing = 80;  // a long day, and a limit if a page is misread
 
 bool Follower::due(uint32_t& last, uint32_t every) {
@@ -552,11 +557,17 @@ uint32_t Follower::stepRcResults() {
   result(ok, got ? "Can't read the RC-Results page" : "RC-Results not reachable");
   if (ok) timeRaces((partIndex(place_.part) + 1) * 1000000L + place_.round * 1000L + place_.race, true);
   bool racing = data.phase == Phase::Racing;
-  if (wasRacing_ && !racing) resultAt_ = 0;  // look for the new result at once
+  if (racing) resultSoon_ = false;
+  if (wasRacing_ && !racing) {
+    resultAt_ = 0;  // look for the new result at once
+    resultSoon_ = true;
+    racedAt_ = out_.millis();
+  }
+  if (resultSoon_ && out_.millis() - racedAt_ >= kResultSoonMs) resultSoon_ = false;
   wasRacing_ = racing;
   reached = ok;
   bool lists = need[(size_t)View::Qualifying] || need[(size_t)View::NextDrivers] || need[(size_t)View::MyRaces];
-  if ((!racing || (lists && !meetingRead_)) && due(resultAt_, kMinute / 2)) {
+  if ((!racing || (lists && !meetingRead_)) && due(resultAt_, resultSoon_ ? 10 * kSecond : kMinute / 2)) {
     std::string().swap(body);  // its memory is needed for the connection
     MeetingPage page;
     const bool whole = out_.read(site + meetingPath(meeting_), [&](const char* p, size_t n) { page.add(p, n); });
@@ -570,24 +581,27 @@ uint32_t Follower::stepRcResults() {
       finishedKnown = true;
     }
     if (newest > 0 && newest != lastRace_ && out_.get(site + racePath(newest), body, "<footer") &&
-        parseRace(body, data))
+        parseRace(body, data)) {
       lastRace_ = newest;
+      resultSoon_ = false;
+    }
   }
   std::string().swap(body);  // its memory is needed for a long listing
   if (need[(size_t)View::Qualifying]) readOrder(site);
   if (need[(size_t)View::NextDrivers]) readDrivers(site);
   if (need[(size_t)View::MyRaces]) listRaces(site);
-  return ok ? untilNext() : 5000;
+  return ok ? untilNext() : racing ? 3 * kSecond : kLiveMs;
 }
 
 // How long to wait after reading the live page.
 uint32_t Follower::untilNext() {
   if (data.phase != Phase::Waiting || data.clock.direction != 0) {
     quietSince_ = 0;
-    return 5000;
+    // The last seconds of the countdown too, so that the start isn't seen late.
+    return data.phase == Phase::Racing || data.phase == Phase::Grid ? kRacingMs : kLiveMs;
   }
   const uint32_t now = out_.millis();
   if (quietSince_ == 0) quietSince_ = std::max<uint32_t>(now, 1);
   const uint32_t quiet = now - quietSince_;
-  return quiet < kQuietMs ? 5000 : quiet < kLongQuietMs ? 15000 : 30000;
+  return quiet < kQuietMs ? kLiveMs : quiet < kLongQuietMs ? 15000 : 30000;
 }
