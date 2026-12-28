@@ -118,7 +118,7 @@ def meeting(day):
 def race(day, race_id):
     for r in day.finished:
         if r.id == race_id:
-            return _page(f"{_heading()}<h3>{r.phase} - Round {r.round}</h3>\n<h3>Race {r.number} - {_name(r)}</h3>\n"
+            return _page(f"{_heading()}<h4>{r.phase} - Round {r.round}</h4>\n<h4>Race {r.number} - {_name(r)}</h4>\n"
                          + _table(r.order(r.length), False, r.id))
     return None
 
@@ -129,7 +129,7 @@ def driver(day, race_id, driver_id):
         for _, name, crossings in r.cars if r.id == race_id else []:
             if TRANSPONDERS[name] == driver_id:
                 rows = "".join(f'<tr>\n<td>{n}</td>\n<td class="text-right">{lap:.2f}</td>\n</tr>\n' for n, (_, lap) in enumerate(crossings, 1))
-                return _page(f"{_heading()}<h3>{r.phase} - Round {r.round}</h3>\n<h3>Race {r.number} - {_name(r)}</h3>\n"
+                return _page(f"{_heading()}<h4>{r.phase} - Round {r.round}</h4>\n<h4>Race {r.number} - {_name(r)}</h4>\n"
                              f"<table>\n<tbody>\n<tr>\n<td><b>Driver</b> </td>\n<td>{escape(name)}</td>\n</tr>\n</tbody>\n</table>\n"
                              '<table>\n<thead>\n<tr>\n<th scope="col">\nLap            </th>\n<th scope="col">\nTime            </th>\n'
                              f"</tr>\n</thead>\n<tbody>\n{rows}</tbody>\n</table>")

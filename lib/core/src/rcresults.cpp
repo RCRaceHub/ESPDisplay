@@ -292,16 +292,40 @@ bool parseListing(const std::string& html, std::vector<Table>& out) {
   return true;
 }
 
+// The headings "Finals - Round 2" and "Race 3 - MicroB - B Final", one after the other. Found by their words, as the site
+// has changed the size of them. Moves `from` past them.
+static bool raceHeadings(const std::string& html, size_t& from, std::string& round, std::string& race) {
+  std::string before;
+  for (size_t at = from; (at = html.find("<h", at)) != std::string::npos;) {
+    const char size = at + 2 < html.size() ? html[at + 2] : 0;
+    if (size < '1' || size > '6') {  // such as "<head>"
+      at += 2;
+      continue;
+    }
+    std::string text;
+    if (!between(html, "<h", std::string("</h") + size, at, text)) return false;
+    text = htmlText("<h" + text);
+    int n = 0;
+    if (sscanf(text.c_str(), "Race %d", &n) == 1 && !before.empty()) {
+      from = at;
+      round = std::move(before);
+      race = std::move(text);
+      return true;
+    }
+    before = std::move(text);
+  }
+  return false;
+}
+
 bool parseRace(const std::string& html, Snapshot& out) {
   size_t at = 0;
   std::string round, race;
-  if (!between(html, "<h3>", "</h3>", at, round) || !between(html, "<h3>", "</h3>", at, race)) return false;
+  if (!raceHeadings(html, at, round, race)) return false;
   std::vector<Row> rows;
   if (!parseTable(html, at, std::string::npos, true, rows)) return false;
-  race = htmlText(race);
   out.lastRace.title = race.substr(0, race.find(" - "));
   out.lastRace.className = afterDash(race);
-  out.lastRace.round = htmlText(round);
+  out.lastRace.round = round;
   out.lastResult = std::move(rows);
   return true;
 }

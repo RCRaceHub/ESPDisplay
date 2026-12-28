@@ -872,6 +872,33 @@ static Profile clubProfile() {
   return p;
 }
 
+static std::string changed(std::string page, const std::string& from, const std::string& to) {
+  size_t at = page.find(from);
+  OK(at != std::string::npos);
+  return at == std::string::npos ? page : page.replace(at, from.size(), to);
+}
+
+// The site has had the headings of a result in another size.
+static void raceHeadingSizes() {
+  std::string page = fixture("race.html");
+  Snapshot s;
+  OK(rcresults::parseRace(page, s));
+  const RaceLabel now = s.lastRace;
+  EQ(now.title, "Race 3");
+  EQ(now.className, "MicroB - B Final");
+  EQ(now.round, "Finals - Round 2");
+  for (const char* text : {"Finals - Round 2", "Race 3 - MicroB - B Final"})
+    page = changed(page, "<h4>" + std::string(text) + "</h4>", "<h3 class=\"x\">" + std::string(text) + "</h3>");
+  s = Snapshot();
+  OK(rcresults::parseRace(page, s));
+  EQ(s.lastRace.title, now.title);
+  EQ(s.lastRace.className, now.className);
+  EQ(s.lastRace.round, now.round);
+  EQ(s.lastResult.size(), 6u);
+  OK(!rcresults::parseRace(changed(page, "\"x\">Race 3 - MicroB - B Final", ">Lap Charts"), s));
+  OK(!rcresults::parseRace("<h4>Finals", s));
+}
+
 static void followRcResults() {
   FakeSite site;
   site.pages = {{"venueId=1057", fixture("venue.html")},
@@ -879,18 +906,17 @@ static void followRcResults() {
                 {"MeetingSummary?meetingId=22334", fixture("meeting.html")},
                 {"raceId=465402", fixture("race.html")}};
   Follower f(clubProfile(), site.outside);
-  EQ(f.step(), 5000u);
+  EQ(f.step(), 2000u);  // more often while cars are racing
   EQ(f.status, "");
   OK(f.data.phase == Phase::Racing);
   OK(f.data.connected);
   EQ(site.asked[0], "https://www.rc-results.com/Viewer/Main/VenueMeetings?venueId=1057");
   EQ(site.count("MeetingSummary"), 0);  // no results needed while racing
 
-  // One or two failures keep quiet and keep the data; the third says so, and it recovers.
+  // In a race, up to three failures keep quiet and keep the data; the fourth says so, and it recovers.
   auto live = site.pages["LiveRace?meetingId=22334"];
   site.pages.erase("LiveRace?meetingId=22334");
-  f.step();
-  f.step();
+  for (int i = 0; i < 3; i++) f.step();
   EQ(f.status, "");
   OK(f.data.connected);
   f.step();
@@ -940,10 +966,65 @@ static void followRcResults() {
   OK(f.data.lastResult.empty());
 }
 
-static std::string changed(std::string page, const std::string& from, const std::string& to) {
-  size_t at = page.find(from);
-  OK(at != std::string::npos);
-  return at == std::string::npos ? page : page.replace(at, from.size(), to);
+// How soon it asks again, for the live page and for the result of a race that has just ended.
+static void rcResultsPace() {
+  FakeSite site;
+  std::string& live = site.pages["LiveRace?meetingId=22334"];
+  site.pages["venueId=1057"] = fixture("venue.html");
+  site.pages["MeetingSummary?meetingId=22334"] = fixture("meeting.html");
+  site.pages["raceId=465402"] = site.pages["raceId=465500"] = fixture("race.html");
+  Follower f(clubProfile(), site.outside);
+  auto waits = [&](const char* page, uint32_t later) {
+    live = page ? fixture(page) : "<html>back soon</html>";
+    site.now += later;
+    return f.step();
+  };
+  EQ(waits("live-finished.html", 0), 5000u);
+  EQ(site.count("raceId="), 1);
+  EQ(waits("live-countdown.html", 5000), 5000u);
+  EQ(waits("live-orange.html", 5000), 2000u);
+  EQ(waits("live-red.html", 2000), 2000u);
+  EQ(waits(nullptr, 2000), 3000u);  // one that fails just before the start
+  EQ(waits("live-racing.html", 2000), 2000u);
+  EQ(waits(nullptr, 2000), 3000u);  // one that fails in a race
+  EQ(waits("live-racing.html", 3000), 2000u);
+
+  // It looks for the result every 10 seconds, also after finding one, which can be of the race before.
+  const int before = site.count("MeetingSummary");
+  waits("live-finished.html", 2000);
+  EQ(site.count("MeetingSummary"), before + 1);
+  waits("live-finished.html", 5000);
+  EQ(site.count("MeetingSummary"), before + 1);
+  site.pages["MeetingSummary?meetingId=22334"] = changed(fixture("meeting.html"), "raceId=465402", "raceId=465500");
+  waits("live-finished.html", 5000);
+  EQ(site.count("MeetingSummary"), before + 2);
+  EQ(site.count("raceId="), 2);
+  waits("live-finished.html", 10000);
+  EQ(site.count("MeetingSummary"), before + 3);
+
+  // After 3 minutes it is every 30 again.
+  waits("live-finished.html", 180000);
+  EQ(site.count("MeetingSummary"), before + 4);
+  waits("live-finished.html", 10000);
+  EQ(site.count("MeetingSummary"), before + 4);
+  waits("live-finished.html", 20000);
+  EQ(site.count("MeetingSummary"), before + 5);
+
+  // Once cars are racing again it stops looking.
+  waits("live-racing.html", 5000);
+  waits("live-finished.html", 2000);
+  EQ(site.count("MeetingSummary"), before + 6);
+  waits("live-racing.html", 2000);
+  waits("live-racing.html", 30000);
+  EQ(site.count("MeetingSummary"), before + 6);
+
+  // Between races the third failure says so.
+  waits("live-finished.html", 2000);
+  waits(nullptr, 5000);
+  EQ(waits(nullptr, 5000), 5000u);
+  OK(f.data.connected);
+  waits(nullptr, 5000);
+  OK(!f.data.connected);
 }
 
 static void followRcResultsLists() {
@@ -2860,7 +2941,7 @@ static void myDay() {
   site.pages = {{"venueId=1057", fixture("venue.html")},
                 {live, fixture("live-finished.html")},
                 {meeting, list + race + "465398\">Race 2</a>" + race + "465400\">Race 1</a>" + race + "465402\">Race 3</a>"},
-                {"RaceResult?raceId=465398", changed(fixture("race.html"), "<h3>Finals - Round 2", "<h3>Qualifying - Round 1")},
+                {"RaceResult?raceId=465398", changed(fixture("race.html"), "<h4>Finals - Round 2", "<h4>Qualifying - Round 1")},
                 {"RaceResult?raceId=465400", changed(fixture("race.html"), "Alex Example", "Someone Else")}};
   Follower f(clubProfile(), site.outside);
   f.racer = "Alex Example";
@@ -3054,6 +3135,8 @@ int main() {
   weatherLog();
   screensPerSource();
   followRcResults();
+  raceHeadingSizes();
+  rcResultsPace();
   followRcResultsLists();
   followWithoutAMeeting();
   followRctc();
