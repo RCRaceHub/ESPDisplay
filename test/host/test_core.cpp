@@ -872,6 +872,33 @@ static Profile clubProfile() {
   return p;
 }
 
+static std::string changed(std::string page, const std::string& from, const std::string& to) {
+  size_t at = page.find(from);
+  OK(at != std::string::npos);
+  return at == std::string::npos ? page : page.replace(at, from.size(), to);
+}
+
+// The site has had the headings of a result in another size.
+static void raceHeadingSizes() {
+  std::string page = fixture("race.html");
+  Snapshot s;
+  OK(rcresults::parseRace(page, s));
+  const RaceLabel now = s.lastRace;
+  EQ(now.title, "Race 3");
+  EQ(now.className, "MicroB - B Final");
+  EQ(now.round, "Finals - Round 2");
+  for (const char* text : {"Finals - Round 2", "Race 3 - MicroB - B Final"})
+    page = changed(page, "<h4>" + std::string(text) + "</h4>", "<h3 class=\"x\">" + std::string(text) + "</h3>");
+  s = Snapshot();
+  OK(rcresults::parseRace(page, s));
+  EQ(s.lastRace.title, now.title);
+  EQ(s.lastRace.className, now.className);
+  EQ(s.lastRace.round, now.round);
+  EQ(s.lastResult.size(), 6u);
+  OK(!rcresults::parseRace(changed(page, "\"x\">Race 3 - MicroB - B Final", ">Lap Charts"), s));
+  OK(!rcresults::parseRace("<h4>Finals", s));
+}
+
 static void followRcResults() {
   FakeSite site;
   site.pages = {{"venueId=1057", fixture("venue.html")},
@@ -937,12 +964,6 @@ static void followRcResults() {
   EQ(f.status, "No meeting on RC-Results today");
   OK(f.data.connected);
   OK(f.data.lastResult.empty());
-}
-
-static std::string changed(std::string page, const std::string& from, const std::string& to) {
-  size_t at = page.find(from);
-  OK(at != std::string::npos);
-  return at == std::string::npos ? page : page.replace(at, from.size(), to);
 }
 
 // How soon it asks again, for the live page and for the result of a race that has just ended.
@@ -2920,7 +2941,7 @@ static void myDay() {
   site.pages = {{"venueId=1057", fixture("venue.html")},
                 {live, fixture("live-finished.html")},
                 {meeting, list + race + "465398\">Race 2</a>" + race + "465400\">Race 1</a>" + race + "465402\">Race 3</a>"},
-                {"RaceResult?raceId=465398", changed(fixture("race.html"), "<h3>Finals - Round 2", "<h3>Qualifying - Round 1")},
+                {"RaceResult?raceId=465398", changed(fixture("race.html"), "<h4>Finals - Round 2", "<h4>Qualifying - Round 1")},
                 {"RaceResult?raceId=465400", changed(fixture("race.html"), "Alex Example", "Someone Else")}};
   Follower f(clubProfile(), site.outside);
   f.racer = "Alex Example";
@@ -3114,6 +3135,7 @@ int main() {
   weatherLog();
   screensPerSource();
   followRcResults();
+  raceHeadingSizes();
   rcResultsPace();
   followRcResultsLists();
   followWithoutAMeeting();
